@@ -26,5 +26,14 @@ final expensesProvider = NotifierProvider<ExpensesNotifier, List<Expense>>(
   ExpensesNotifier.new,
 );
 
+/// Total spent this month, in kuruş.
+final monthlySpentProvider = Provider<int>((ref) {
+  final now = DateTime.now();
+  return ref
+      .watch(expensesProvider)
+      .where((e) => e.date.year == now.year && e.date.month == now.month)
+      .fold(0, (sum, e) => sum + e.amountKurus);
+});
+
 /// Monthly income in kuruş (₺22.000). Static until the income feature exists.
 final monthlyIncomeProvider = Provider<int>((ref) => 2200000);

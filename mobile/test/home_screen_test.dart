@@ -43,6 +43,6 @@ void main() {
     await tester.tap(find.text('Tümü'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Harcama Geçmişi'), findsOneWidget);
+    expect(find.text('Mağaza veya ürün ara'), findsOneWidget);
   });
 }

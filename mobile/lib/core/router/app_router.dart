@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/expenses/presentation/add_expense_screen.dart';
+import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
@@ -43,8 +44,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.history,
-                builder: (context, state) =>
-                    const PlaceholderScreen(title: 'Harcama Geçmişi'),
+                builder: (context, state) => const HistoryScreen(),
               ),
             ],
           ),

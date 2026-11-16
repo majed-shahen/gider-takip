@@ -5,9 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/expense_list_tile.dart';
-import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
@@ -91,19 +89,9 @@ class HomeScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final (i, e) in expenses.indexed)
-                        ExpenseListTile(
-                          leading: e.badge != null
-                              ? IconTile.text(
-                                  e.badge!,
-                                  colors: e.category.colors,
-                                )
-                              : IconTile.icon(
-                                  e.category.icon,
-                                  colors: e.category.colors,
-                                ),
-                          title: e.title,
+                        ExpenseListTile.fromExpense(
+                          e,
                           subtitle: '${e.category.label} · ${e.source.label}',
-                          amount: formatKurus(-e.amountKurus),
                           showDivider: i < expenses.length - 1,
                         ),
                     ],

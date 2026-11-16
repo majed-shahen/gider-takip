@@ -28,10 +28,7 @@ class HomeSummary {
 final homeSummaryProvider = Provider<HomeSummary>((ref) {
   final now = DateTime.now();
   final income = ref.watch(monthlyIncomeProvider);
-  final spent = ref
-      .watch(expensesProvider)
-      .where((e) => e.date.year == now.year && e.date.month == now.month)
-      .fold(0, (sum, e) => sum + e.amountKurus);
+  final spent = ref.watch(monthlySpentProvider);
 
   return HomeSummary(
     monthLabel: formatTrMonth(now),

@@ -26,5 +26,6 @@ abstract final class AppSpacing {
   static const double toggleHeight = 52;
   static const double inputHeight = 48;
   static const double chipHeight = 40;
+  static const double filterChipHeight = 36;
   static const double minTouch = 44;
 }

@@ -2,13 +2,16 @@ import 'expense_category.dart';
 
 /// Where an expense came from.
 enum ExpenseSource {
-  receipt('Fişten okundu'),
-  bank('Banka mesajı'),
-  manual('Elle eklendi');
+  receipt('Fişten okundu', 'Fiş'),
+  bank('Banka mesajı', 'Banka'),
+  manual('Elle eklendi', 'Elle');
 
-  const ExpenseSource(this.label);
+  const ExpenseSource(this.label, this.shortLabel);
 
   final String label;
+
+  /// Compact form used in History subtitles.
+  final String shortLabel;
 }
 
 /// "Bu gider kime ait?"
