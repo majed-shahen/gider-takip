@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/icon_tile.dart';
+import 'widgets/onboarding_slides.dart';
+
+/// Karşılama — docs/design/screens/Onboarding.dc.html
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const double _gap = 28;
+  static const _slides = OnboardingSlide.slides;
+
+  final _pageController = PageController();
+  int _page = 0;
+
+  bool get _isLastPage => _page == _slides.length - 1;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_isLastPage) {
+      context.push(AppRoutes.login);
+    } else {
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const sidePadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.onboardingPaddingH,
+    );
+
+    // White status bar icons on the green background.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.primary,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              top: AppSpacing.screenPaddingTop,
+              bottom: AppSpacing.screenPaddingBottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(padding: sidePadding, child: _buildLogo()),
+                const SizedBox(height: _gap),
+                // Full width so slides swipe edge to edge; each slide
+                // pads itself.
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: (page) => setState(() => _page = page),
+                    children: _slides,
+                  ),
+                ),
+                const SizedBox(height: _gap),
+                _PageDots(count: _slides.length, active: _page),
+                const SizedBox(height: _gap),
+                Padding(padding: sidePadding, child: _buildButtons()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogo() {
+    return Row(
+      children: [
+        const IconTile.icon(
+          Icons.receipt_long_outlined,
+          colors: CategoryColor(AppColors.surface, AppColors.primary),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          'Gider Takip',
+          style: AppTextStyles.logo.copyWith(color: AppColors.surface),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildButtons() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          onPressed: _next,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.primaryDark,
+          ),
+          child: const Text('Başlayalım'),
+        ),
+        const SizedBox(height: 12),
+        TextButton(
+          onPressed: () => context.push(AppRoutes.login),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.surface,
+            textStyle: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500),
+          ),
+          child: const Text('Zaten hesabım var'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Page indicator: the active dot is wide.
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.count, required this.active});
+
+  final int count;
+  final int active;
+
+  @override
+  Widget build(BuildContext context) {
+    final inactive = AppColors.surface.withValues(alpha: 0.4);
+
+    return Semantics(
+      label: 'Sayfa ${active + 1} / $count',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            AnimatedContainer(
+              key: ValueKey('dot-$i'),
+              duration: const Duration(milliseconds: 200),
+              width: i == active ? 24 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == active ? AppColors.surface : inactive,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

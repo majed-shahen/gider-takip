@@ -1,6 +1,8 @@
 /// Shape and spacing values from docs/design/design-system.md.
 abstract final class AppSpacing {
   static const double screenPaddingH = 20;
+  static const double onboardingPaddingH = 28;
+  static const double authPaddingH = 24;
 
   /// Space below the SafeArea. The mockups use 56 because their top padding
   /// includes the status bar; screens wrap their content in SafeArea instead,

@@ -14,6 +14,38 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// "Gider Takip" next to the logo.
+  static TextStyle get logo => GoogleFonts.spaceGrotesk(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
+  /// Onboarding slide titles (34px, on green).
+  static TextStyle get onboardingTitle => GoogleFonts.spaceGrotesk(
+    fontSize: 34,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.68,
+    height: 1.1,
+    color: AppColors.surface,
+  );
+
+  /// Login / register title, e.g. "Tekrar hoş geldin".
+  static TextStyle get authTitle => GoogleFonts.spaceGrotesk(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.6,
+    color: AppColors.textPrimary,
+  );
+
+  /// Longer intro text, e.g. under onboarding titles.
+  static TextStyle get lead => GoogleFonts.inter(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    height: 1.5,
+    color: AppColors.textPrimary,
+  );
+
   /// The big amount field on Gider Ekle.
   static TextStyle get amountInput => GoogleFonts.spaceGrotesk(
     fontSize: 44,

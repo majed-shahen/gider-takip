@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/text_utils.dart';
 
 /// Round avatar showing the user's initial.
 class UserAvatar extends StatelessWidget {
@@ -14,7 +15,7 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final initial = name.isEmpty ? '?' : trUpper(name.characters.first);
 
     return Semantics(
       label: 'Profil',

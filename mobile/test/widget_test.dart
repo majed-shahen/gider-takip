@@ -1,18 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import 'package:mobile/main.dart';
+import 'helpers/pump_app.dart';
 
 void main() {
-  setUpAll(() {
-    // Tests have no network; fall back to the default font.
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
   testWidgets('App starts on Home with the bottom nav', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: App()));
-    await tester.pumpAndSettle();
+    await pumpApp(tester);
 
     expect(find.text('Ana Sayfa'), findsOneWidget);
     expect(find.text('Geçmiş'), findsOneWidget);

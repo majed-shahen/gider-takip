@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/expense.dart';
 import '../../../core/utils/date_format.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 
 /// Numbers shown on the balance card. Money is in kuruş.
@@ -32,8 +33,7 @@ final homeSummaryProvider = Provider<HomeSummary>((ref) {
 
   return HomeSummary(
     monthLabel: formatTrMonth(now),
-    // TODO: read from the signed-in user once auth is added.
-    userName: 'Majed',
+    userName: ref.watch(authProvider)?.displayName ?? '',
     remainingKurus: income - spent,
     spentRatio: income == 0 ? 0 : (spent / income).clamp(0.0, 1.0),
     incomeKurus: income,

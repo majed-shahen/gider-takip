@@ -132,6 +132,8 @@ abstract final class AppTheme {
         focusedBorder: inputBorder(AppColors.primary, 2),
         errorBorder: inputBorder(AppColors.danger, 1.5),
         focusedErrorBorder: inputBorder(AppColors.danger, 2),
+        errorStyle: AppTextStyles.small.copyWith(color: AppColors.danger),
+        errorMaxLines: 2,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,

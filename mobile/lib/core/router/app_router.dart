@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/onboarding_screen.dart';
+import '../../features/auth/presentation/register_screen.dart';
+import '../../features/auth/providers/auth_provider.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -9,20 +13,43 @@ import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
 import 'placeholder_screen.dart';
 
-/// Exposed as a provider so auth redirects can read other providers later.
+/// Screens you can open while signed out.
+const _signedOutRoutes = {
+  AppRoutes.onboarding,
+  AppRoutes.login,
+  AppRoutes.register,
+};
+
 final routerProvider = Provider<GoRouter>((ref) {
+  // Re-run the redirect whenever the user signs in or out, without
+  // rebuilding the router.
+  final authChanges = ValueNotifier(0);
+  ref.listen(authProvider, (_, _) => authChanges.value++);
+  ref.onDispose(authChanges.dispose);
+
   return GoRouter(
-    // TODO: switch to AppRoutes.onboarding once auth is added.
-    initialLocation: AppRoutes.home,
+    initialLocation: AppRoutes.onboarding,
+    refreshListenable: authChanges,
+    redirect: (context, state) {
+      final signedIn = ref.read(authProvider) != null;
+      final onAuthScreen = _signedOutRoutes.contains(state.matchedLocation);
+
+      if (!signedIn && !onAuthScreen) return AppRoutes.onboarding;
+      if (signedIn && onAuthScreen) return AppRoutes.home;
+      return null;
+    },
     routes: [
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (context, state) =>
-            const PlaceholderScreen(title: 'Karşılama'),
+        builder: (context, state) => const OnboardingScreen(),
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => const PlaceholderScreen(title: 'Giriş'),
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (context, state) => const RegisterScreen(),
       ),
 
       // The four tabs. indexedStack keeps each tab's state when switching.
