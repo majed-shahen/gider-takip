@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bütçe Limitleri</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7A5F}a:hover{color:#0A5C47}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F7F5; font-family: Inter, sans-serif; color: #12201B; display: flex; flex-direction: column; padding: 56px 20px 32px; gap: 18px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="Profile.dc.html" aria-label="Geri" style="width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E8E5; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#12201B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">Bütçe limitleri</span>
+    <span style="width: 44px"></span>
+  </div>
+
+  <div style="display: flex; gap: 10px; align-items: flex-start; background: #FCEBDD; border-radius: 16px; padding: 14px">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A4A12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M12 3 2 20h20zM12 10v4M12 17h.01"></path></svg>
+    <div style="font-size: 14px; color: #6B3410; line-height: 1.45"><strong>Yeme-İçme</strong> limitinin %86'sını kullandın. Ay bitimine 14 gün var.</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">Market</span><span style="font-size: 14px; color: #5B6B65"><strong style="color: #12201B">₺2.140</strong> / ₺4.000</span></div>
+      <div style="height: 10px; border-radius: 5px; background: #EEF1EF; overflow: hidden"><div style="width: 54%; height: 100%; background: #0E7A5F; border-radius: 5px"></div></div>
+      <span style="font-size: 12px; color: #5B6B65">₺1.860 kaldı</span>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">Yeme-İçme</span><span style="font-size: 14px; color: #5B6B65"><strong style="color: #12201B">₺1.290</strong> / ₺1.500</span></div>
+      <div style="height: 10px; border-radius: 5px; background: #EEF1EF; overflow: hidden"><div style="width: 86%; height: 100%; background: #E8772E; border-radius: 5px"></div></div>
+      <span style="font-size: 12px; font-weight: 600; color: #B85410">₺210 kaldı · dikkat</span>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">Eğlence</span><span style="font-size: 14px; color: #5B6B65"><strong style="color: #C2362B">₺720</strong> / ₺600</span></div>
+      <div style="height: 10px; border-radius: 5px; background: #EEF1EF; overflow: hidden"><div style="width: 100%; height: 100%; background: #C2362B; border-radius: 5px"></div></div>
+      <span style="font-size: 12px; font-weight: 600; color: #C2362B">₺120 aşıldı</span>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 700">Ulaşım</span><span style="font-size: 14px; color: #5B6B65"><strong style="color: #12201B">₺400</strong> / ₺800</span></div>
+      <div style="height: 10px; border-radius: 5px; background: #EEF1EF; overflow: hidden"><div style="width: 50%; height: 100%; background: #0E7A5F; border-radius: 5px"></div></div>
+      <span style="font-size: 12px; color: #5B6B65">₺400 kaldı</span>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+  <button type="button" style="height: 54px; border-radius: 16px; border: 1.5px dashed #0E7A5F; background: transparent; color: #0E7A5F; font: 700 16px Inter, sans-serif">+ Yeni limit ekle</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

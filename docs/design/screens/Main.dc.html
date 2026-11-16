@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Tasarım Dili</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7A5F}a:hover{color:#0A5C47}
+</style>
+</helmet>
+<div style="width: 900px; height: 844px; box-sizing: border-box; padding: 48px 56px; background: #F6F7F5; font-family: Inter, sans-serif; color: #12201B; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #0E7A5F">Gider Takip · Tasarım Dili</div>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700; letter-spacing: -0.02em">Sakin, net, güven veren</h1>
+    <p style="margin: 0; font-size: 15px; color: #5B6B65; max-width: 620px">Para uygulaması: yeşil = gelir ve tasarruf, turuncu = harcama ve dikkat, kırmızı = limit aşımı ve borç. Rakamlar her zaman en büyük ve en net öğe.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 13px; font-weight: 600; color: #5B6B65">Renkler</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #0E7A5F"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Ana Yeşil</div><div style="font-size: 12px; color: #5B6B65">#0E7A5F · butonlar, gelir</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #E8772E"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Turuncu</div><div style="font-size: 12px; color: #5B6B65">#E8772E · harcama, uyarı</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #C2362B"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Kırmızı</div><div style="font-size: 12px; color: #5B6B65">#C2362B · limit aşımı, borç</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #12201B"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Metin</div><div style="font-size: 12px; color: #5B6B65">#12201B · başlık, rakam</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #F6F7F5; border-bottom: 1px solid #E3E8E5"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Arka Plan</div><div style="font-size: 12px; color: #5B6B65">#F6F7F5</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #FFFFFF; border-bottom: 1px solid #E3E8E5"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Kart</div><div style="font-size: 12px; color: #5B6B65">#FFFFFF</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #5B6B65"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">İkincil Metin</div><div style="font-size: 12px; color: #5B6B65">#5B6B65</div></div></div>
+      <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; border: 1px solid #E3E8E5"><div style="height: 64px; background: #E3F2EC"></div><div style="padding: 10px 12px"><div style="font-size: 14px; font-weight: 600">Yeşil Zemin</div><div style="font-size: 12px; color: #5B6B65">#E3F2EC · etiket, vurgu</div></div></div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 13px; font-weight: 600; color: #5B6B65">Yazı tipleri</div>
+      <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E3E8E5; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 40px; font-weight: 700; letter-spacing: -0.02em">₺12.450,00</div>
+        <div style="font-size: 12px; color: #5B6B65">Space Grotesk · başlıklar ve rakamlar</div>
+        <div style="font-size: 16px; margin-top: 6px">Bu ay market harcaman geçen aya göre azaldı.</div>
+        <div style="font-size: 12px; color: #5B6B65">Inter · metin ve etiketler</div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 13px; font-weight: 600; color: #5B6B65">Bileşenler</div>
+      <div style="background: #FFFFFF; border-radius: 16px; border: 1px solid #E3E8E5; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px">
+          <button type="button" style="flex: 1; height: 48px; border: 0; border-radius: 14px; background: #0E7A5F; color: #FFFFFF; font: 600 15px Inter, sans-serif">Kaydet</button>
+          <button type="button" style="flex: 1; height: 48px; border: 1.5px solid #0E7A5F; border-radius: 14px; background: #FFFFFF; color: #0E7A5F; font: 600 15px Inter, sans-serif">Vazgeç</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <span style="padding: 6px 12px; border-radius: 999px; background: #E3F2EC; color: #0A5C47; font-size: 13px; font-weight: 600">Market</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #E4ECF7; color: #1F4F8A; font-size: 13px; font-weight: 600">Fatura</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #F3E8DA; color: #7A4A12; font-size: 13px; font-weight: 600">Kira</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #FCEBDD; color: #9A4A12; font-size: 13px; font-weight: 600">Yeme-İçme</span>
+          <span style="padding: 6px 12px; border-radius: 999px; background: #ECE7F6; color: #4B3A8A; font-size: 13px; font-weight: 600">Ulaşım</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

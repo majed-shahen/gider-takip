@@ -1,0 +1,50 @@
+# Requirements — Gider Takip
+
+## Users
+- Individuals tracking their own monthly spending.
+- Students / roommates living together (dorm rooms, shared houses) who split costs.
+
+## 1. Personal expenses
+- **AI receipt scanner:** user photographs a receipt (BİM, ŞOK, any market).
+  The app reads every line item, its price and the total, and assigns each item
+  to a category (Market, Sebze-Meyve, Temizlik, Kişisel bakım, ...).
+  User can review and correct items before saving.
+- **Manual entry:** amount, category, date, note, "only me" or "shared house".
+- **Bills:** water, electricity, natural gas, internet — amount + due date + paid status.
+- **Recurring expenses:** rent entered once, added automatically every month.
+
+## 2. Income and budget
+- User enters monthly salary/income.
+- Home screen shows: income, total spent, remaining this month.
+- **Category limits:** a monthly limit per category, with warnings at 80% and when exceeded.
+
+## 3. Bank message reading (Android only)
+- Read bank SMS and/or bank app notifications, extract amount and merchant,
+  add as an expense automatically.
+- Only bank messages are processed; processing happens on the device.
+- **Duplicate detection:** if a bank transaction matches a scanned receipt
+  (same amount, merchant, close time), ask the user to merge instead of counting twice.
+
+## 4. Shared house (groups)
+- Create a group or join with an invite code.
+- Members add shared expenses; the app computes who owes whom.
+- **Item-level split:** after scanning a receipt, each item can be marked "mine" or "shared".
+- **Settle up:** mark a debt as paid.
+- Shared shopping list (optional).
+
+## 5. Reports
+- Monthly report: total, breakdown by category, comparison with last month.
+- **AI insights:** short comments (e.g. "café spending up compared to last month"),
+  end-of-month savings estimate.
+
+## Optional (if time allows)
+- Bill due-date reminders (notifications)
+- Price comparison of the same product across markets
+- Web admin panel (postponed)
+
+## Development phases
+1. Foundation: auth, manual expense, income, rent, home screen
+2. AI: receipt scanning and item categorization
+3. Shared house: groups, balances, settle up, item split
+4. Bank: SMS/notification reading, duplicate detection
+5. Extras: reports, limits/alerts, then web panel

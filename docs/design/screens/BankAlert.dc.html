@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Banka Mesajı Algılandı</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7A5F}a:hover{color:#0A5C47}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #5E6662; font-family: Inter, sans-serif; color: #12201B; position: relative; overflow: hidden">
+  <div style="position: absolute; left: 16px; right: 16px; top: 56px; background: rgba(255,255,255,0.94); border-radius: 18px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start">
+    <span style="width: 36px; height: 36px; border-radius: 10px; background: #12201B; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path></svg></span>
+    <div style="flex: 1"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700"><span>Banka</span><span style="font-weight: 500; color: #5B6B65">şimdi</span></div><div style="font-size: 13px; color: #33403B; line-height: 1.4">**** 4417 kartınızla ŞOK MARKET'ten 380,05 TL harcama yapılmıştır.</div></div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 28px 28px 0 0; padding: 12px 20px 36px; display: flex; flex-direction: column; gap: 16px">
+    <span style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #D5DDD9"></span>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="width: 44px; height: 44px; border-radius: 14px; background: #FCEBDD; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A4A12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h12M8 7l3-3M8 7l3 3M16 17H4M16 17l-3-3M16 17l-3 3"></path></svg></span>
+      <div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 19px; font-weight: 700">Bu harcama zaten kayıtlı olabilir</div></div>
+    </div>
+    <p style="margin: 0; font-size: 14px; color: #5B6B65; line-height: 1.5">Banka mesajındaki tutar, 2 dakika önce taradığın fişle eşleşiyor. İki kez sayılmasın mı?</p>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 12px; border: 1.5px solid #E3E8E5; border-radius: 16px; padding: 12px 14px">
+        <span style="font-size: 12px; font-weight: 700; color: #5B6B65; width: 58px">Banka</span>
+        <div style="flex: 1; font-size: 14px; font-weight: 600">ŞOK Market · 14:32</div>
+        <span style="font-size: 15px; font-weight: 700">₺380,05</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; border: 1.5px solid #E3E8E5; border-radius: 16px; padding: 12px 14px">
+        <span style="font-size: 12px; font-weight: 700; color: #5B6B65; width: 58px">Fiş</span>
+        <div style="flex: 1; font-size: 14px; font-weight: 600">ŞOK Market · 6 ürün</div>
+        <span style="font-size: 15px; font-weight: 700">₺380,05</span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #0A5C47; font-weight: 600">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+      Tutar, mağaza ve saat eşleşiyor
+    </div>
+
+    <a href="Home.dc.html" style="height: 54px; border-radius: 16px; background: #0E7A5F; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">Aynı harcama, birleştir</a>
+    <a href="Home.dc.html" style="height: 50px; border-radius: 16px; border: 1.5px solid #D5DDD9; color: #12201B; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-decoration: none">Farklı harcama, ayrı ekle</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
