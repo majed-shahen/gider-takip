@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Elektrik faturası'), findsOneWidget);
-    expect(find.text('İnternet faturası'), findsOneWidget);
+    expect(find.text('Doğalgaz faturası'), findsOneWidget);
     expect(find.text('ŞOK Market'), findsNothing);
   });
 

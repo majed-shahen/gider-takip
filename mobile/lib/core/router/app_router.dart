@@ -6,6 +6,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/bills/presentation/bills_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -123,8 +124,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.bills,
-        builder: (context, state) =>
-            const PlaceholderScreen(title: 'Faturalar'),
+        builder: (context, state) => const BillsScreen(),
       ),
       GoRoute(
         path: AppRoutes.budget,

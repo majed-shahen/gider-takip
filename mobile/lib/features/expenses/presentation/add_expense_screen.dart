@@ -8,11 +8,12 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
+import '../../../core/widgets/amount_input_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
+import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/segmented_toggle.dart';
 import '../providers/expenses_provider.dart';
-import 'widgets/amount_input_card.dart';
 import 'widgets/entry_mode_tabs.dart';
 
 /// Gider Ekle — docs/design/screens/AddExpense.dc.html
@@ -170,7 +171,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   Widget _buildCategories() {
-    return _LabeledSection(
+    return LabeledSection(
       label: 'Kategori',
       child: Wrap(
         spacing: 8,
@@ -197,7 +198,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: _LabeledSection(
+          child: LabeledSection(
             label: 'Tarih',
             gap: 6,
             child: TextField(
@@ -209,7 +210,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: _LabeledSection(
+          child: LabeledSection(
             label: 'Not',
             gap: 6,
             child: TextField(
@@ -224,7 +225,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 
   Widget _buildOwner() {
-    return _LabeledSection(
+    return LabeledSection(
       label: 'Bu gider kime ait?',
       child: SegmentedToggle<ExpenseOwner>(
         options: const [
@@ -234,31 +235,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         selected: _owner,
         onChanged: (owner) => setState(() => _owner = owner),
       ),
-    );
-  }
-}
-
-/// A form label with its control below.
-class _LabeledSection extends StatelessWidget {
-  const _LabeledSection({
-    required this.label,
-    required this.child,
-    this.gap = 10,
-  });
-
-  final String label;
-  final Widget child;
-  final double gap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTextStyles.fieldLabel),
-        SizedBox(height: gap),
-        child,
-      ],
     );
   }
 }

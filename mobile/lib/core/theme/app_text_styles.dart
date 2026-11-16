@@ -53,6 +53,20 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// Mid-size totals, e.g. "Bu ay sabit giderler ₺9.115".
+  static TextStyle get amountMedium => GoogleFonts.spaceGrotesk(
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
+  /// Secondary totals next to a bigger one, e.g. "Bekleyen ₺475".
+  static TextStyle get amountSmall => GoogleFonts.inter(
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   static TextStyle get screenTitle => GoogleFonts.spaceGrotesk(
     fontSize: 26,
     fontWeight: FontWeight.w700,

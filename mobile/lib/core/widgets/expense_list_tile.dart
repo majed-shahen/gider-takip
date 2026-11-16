@@ -18,6 +18,9 @@ class ExpenseListTile extends StatelessWidget {
     required this.amount,
     this.showDivider = true,
     this.onTap,
+    this.caption,
+    this.captionColor = AppColors.textSecondary,
+    this.verticalPadding = 12,
   });
 
   /// Row for an [Expense]: its badge (or category icon) on the left and the
@@ -50,10 +53,17 @@ class ExpenseListTile extends StatelessWidget {
   final bool showDivider;
   final VoidCallback? onTap;
 
+  /// Small status line under the amount, e.g. "Ödendi", "3 gün kaldı".
+  final String? caption;
+  final Color captionColor;
+  final double verticalPadding;
+
   @override
   Widget build(BuildContext context) {
+    final amountText = Text(amount, style: AppTextStyles.bodyBold);
+
     final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: EdgeInsets.symmetric(vertical: verticalPadding),
       decoration: showDivider
           ? const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.divider)),
@@ -83,7 +93,22 @@ class ExpenseListTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Text(amount, style: AppTextStyles.bodyBold),
+          if (caption == null)
+            amountText
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                amountText,
+                Text(
+                  caption!,
+                  style: AppTextStyles.caption.copyWith(
+                    color: captionColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );

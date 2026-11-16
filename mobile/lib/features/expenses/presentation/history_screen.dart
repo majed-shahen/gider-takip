@@ -86,8 +86,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             style: labelStyle,
             children: [
               TextSpan(
-                // Whole lira unless there are kuruş to show.
-                text: formatKurus(total, showDecimals: total % 100 != 0),
+                text: formatKurusCompact(total),
                 style: AppTextStyles.control.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -171,10 +170,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         children: [
           IconTile.icon(
             hasExpenses ? Icons.search_off : Icons.receipt_long_outlined,
-            colors: const CategoryColor(
-              AppColors.divider,
-              AppColors.textSecondary,
-            ),
+            colors: CategoryColor.neutral,
           ),
           const SizedBox(height: 12),
           Text(

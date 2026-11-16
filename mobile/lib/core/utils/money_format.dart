@@ -22,6 +22,10 @@ String formatKurus(int kurus, {bool showDecimals = true}) {
   return '$sign₺$grouped$fraction';
 }
 
+/// Like [formatKurus] but hides ",00": `₺9.115`, `₺183,40`.
+String formatKurusCompact(int kurus) =>
+    formatKurus(kurus, showDecimals: kurus % 100 != 0);
+
 /// Reads the kuruş value from any text by keeping only its digits:
 /// `₺183,40` → 18340, `''` → 0.
 int parseKurus(String text) {

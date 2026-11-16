@@ -1,37 +1,40 @@
-import 'dart:math';
-
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
+import '../../../core/utils/date_utils.dart';
+import '../../bills/data/sample_bills.dart';
 
 /// In-memory seed data until Supabase is added. Newest first.
 ///
 /// The first three rows are the ones in docs/design/screens/Home.dc.html, and
 /// the amounts add up to ₺13.680 so the balance card matches the mockup.
+/// Elektrik, Doğalgaz and Kira are linked to the seed bills / rent in
+/// features/bills/data/sample_bills.dart.
 /// Dates are relative to [now] but stay inside the current month, so the
 /// monthly totals never drop to 0.
 List<Expense> buildSampleExpenses(DateTime now) {
-  DateTime daysAgo(int days) =>
-      DateTime(now.year, now.month, max(1, now.day - days));
-
   Expense sample(
     String id,
     String title,
     int amountKurus,
     ExpenseCategory category,
-    int days,
+    int daysAgo,
     ExpenseSource source, {
     String? badge,
     ExpenseOwner owner = ExpenseOwner.me,
+    String? billId,
+    String? recurringId,
   }) {
     return Expense(
       id: 'sample-$id',
       title: title,
       amountKurus: amountKurus,
       category: category,
-      date: daysAgo(days),
+      date: dayInThisMonth(now, -daysAgo),
       owner: owner,
       source: source,
       badge: badge,
+      billId: billId,
+      recurringId: recurringId,
     );
   }
 
@@ -63,6 +66,7 @@ List<Expense> buildSampleExpenses(DateTime now) {
       ExpenseSource.manual,
       badge: 'El',
       owner: ExpenseOwner.shared,
+      billId: sampleElektrikBillId,
     ),
     sample(
       '4',
@@ -84,16 +88,6 @@ List<Expense> buildSampleExpenses(DateTime now) {
     ),
     sample(
       '6',
-      'İnternet faturası',
-      34990,
-      ExpenseCategory.fatura,
-      5,
-      ExpenseSource.manual,
-      badge: 'İn',
-      owner: ExpenseOwner.shared,
-    ),
-    sample(
-      '7',
       'Yemekhane',
       120000,
       ExpenseCategory.yemeIcme,
@@ -102,14 +96,26 @@ List<Expense> buildSampleExpenses(DateTime now) {
       badge: 'Ym',
     ),
     sample(
+      '7',
+      'Doğalgaz faturası',
+      50000,
+      ExpenseCategory.fatura,
+      8,
+      ExpenseSource.manual,
+      badge: 'Dğ',
+      owner: ExpenseOwner.shared,
+      billId: sampleDogalgazBillId,
+    ),
+    sample(
       '8',
       'Migros',
-      306540,
+      291530,
       ExpenseCategory.market,
       9,
       ExpenseSource.receipt,
       badge: 'Mg',
     ),
+    // Day 1 of the month, generated from the seed rent.
     sample(
       '9',
       'Kira',
@@ -119,6 +125,7 @@ List<Expense> buildSampleExpenses(DateTime now) {
       ExpenseSource.manual,
       badge: 'Ki',
       owner: ExpenseOwner.shared,
+      recurringId: sampleRentId,
     ),
   ];
 }

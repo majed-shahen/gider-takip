@@ -28,6 +28,8 @@ class Expense {
     required this.source,
     this.note,
     this.badge,
+    this.billId,
+    this.recurringId,
   });
 
   final String id;
@@ -44,4 +46,10 @@ class Expense {
   /// Short text for the icon tile, e.g. "ŞOK". When null the category icon
   /// is shown instead.
   final String? badge;
+
+  /// Set when this expense was created by paying a bill.
+  final String? billId;
+
+  /// Set when this expense was generated from a recurring expense (rent...).
+  final String? recurringId;
 }

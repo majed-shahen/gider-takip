@@ -44,4 +44,10 @@ class CategoryColor {
   static const ulasim = CategoryColor(Color(0xFFECE7F6), Color(0xFF4B3A8A));
   static const temizlik = CategoryColor(Color(0xFFE2F1F4), Color(0xFF1D5C66));
   static const eglence = CategoryColor(Color(0xFFFBE7EF), Color(0xFF8A2E5C));
+
+  /// Grey pair for "Diğer" and empty states.
+  static const neutral = CategoryColor(
+    AppColors.divider,
+    AppColors.textSecondary,
+  );
 }

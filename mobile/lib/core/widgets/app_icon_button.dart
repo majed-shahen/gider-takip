@@ -11,11 +11,15 @@ class AppIconButton extends StatelessWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onTap,
+    this.filled = false,
   });
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback onTap;
+
+  /// Primary background with a white icon (e.g. "+" on Faturalar).
+  final bool filled;
 
   static const double _iconSize = 20;
 
@@ -24,17 +28,23 @@ class AppIconButton extends StatelessWidget {
     return Tooltip(
       message: semanticLabel,
       child: Material(
-        color: AppColors.surface,
+        color: filled ? AppColors.primary : AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.iconTileRadius),
-          side: const BorderSide(color: AppColors.border),
+          side: filled
+              ? BorderSide.none
+              : const BorderSide(color: AppColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: SizedBox.square(
             dimension: AppSpacing.minTouch,
-            child: Icon(icon, size: _iconSize, color: AppColors.textPrimary),
+            child: Icon(
+              icon,
+              size: _iconSize,
+              color: filled ? AppColors.surface : AppColors.textPrimary,
+            ),
           ),
         ),
       ),
