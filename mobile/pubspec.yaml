@@ -67,6 +67,8 @@ flutter:
   assets:
     # Onboarding logo (green receipt in a white tile).
     - assets/splash/splash_logo.png
+    # First frame of the Flutter splash: same image as the native splash.
+    - assets/splash/splash_android12.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -109,11 +111,13 @@ flutter_launcher_icons:
   remove_alpha_ios: true
 
 # Native splash: `dart run flutter_native_splash:create`
-# splash_android12.png (white receipt) is used on all Android versions:
-# splash_logo.png is a green receipt and would not show on the green color.
+# Both images show the same white receipt at 240 dp: Android 12+ always
+# draws the icon at 240 dp; older Android treats the image as 4x, so the
+# 960 px pre-12 image is 960 / 4 = 240 dp. The Flutter splash's first frame
+# relies on this (see SplashGeometry).
 flutter_native_splash:
   color: "#0E7A5F"
-  image: assets/splash/splash_android12.png
+  image: assets/splash/splash_native_pre12.png
   android_12:
     image: assets/splash/splash_android12.png
     icon_background_color: "#0E7A5F"

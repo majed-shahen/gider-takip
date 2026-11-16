@@ -1,12 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/splash/providers/splash_image_provider.dart';
 
-void main() {
-  runApp(const ProviderScope(child: App()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Draw behind the status and navigation bars, like the native splash, so
+  // the Flutter splash's screen center is the display center.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  // Decode the splash image before the first frame (the native splash is
+  // still showing), so the Flutter splash can draw it immediately.
+  final splashImage = await decodeSplashImage();
+
+  runApp(
+    ProviderScope(
+      overrides: [splashImageProvider.overrideWithValue(splashImage)],
+      child: const App(),
+    ),
+  );
 }
 
 class App extends ConsumerWidget {

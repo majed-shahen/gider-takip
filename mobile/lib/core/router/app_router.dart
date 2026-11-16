@@ -24,6 +24,18 @@ const _signedOutRoutes = {
   AppRoutes.register,
 };
 
+/// Fades the page in instead of the platform slide, e.g. splash → Onboarding
+/// or Home (also used for sign-in → Home and sign-out → Onboarding).
+CustomTransitionPage<void> fadePage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 400),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+        FadeTransition(opacity: animation, child: child),
+  );
+}
+
 /// Where the app starts. Tests override it to skip the splash.
 final initialLocationProvider = Provider<String>((ref) => AppRoutes.splash);
 
@@ -55,7 +67,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) =>
+            fadePage(state, const OnboardingScreen()),
       ),
       GoRoute(
         path: AppRoutes.login,
@@ -68,9 +81,12 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // The four tabs. indexedStack keeps each tab's state when switching.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) => Scaffold(
-          body: navigationShell,
-          bottomNavigationBar: AppBottomNav(navigationShell: navigationShell),
+        pageBuilder: (context, state, navigationShell) => fadePage(
+          state,
+          Scaffold(
+            body: navigationShell,
+            bottomNavigationBar: AppBottomNav(navigationShell: navigationShell),
+          ),
         ),
         branches: [
           StatefulShellBranch(

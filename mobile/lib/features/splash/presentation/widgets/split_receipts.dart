@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// The three split receipts from docs/design/screens/SplashB.dc.html,
-/// drawn in Flutter so each receipt can be animated on its own.
+/// The two side receipts from docs/design/screens/SplashB.dc.html, in the
+/// 300×230 receipts box. The middle receipt is drawn by the splash screen
+/// itself, because it moves in from the native splash position.
 ///
 /// [progress] 0 → 1 moves the side receipts out from behind the middle one
 /// (it may overshoot slightly above 1 with a "back" curve).
@@ -33,16 +34,8 @@ class SplitReceipts extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Sides first, so they start hidden behind the middle receipt.
           _side(finalLeft: 14, angle: -_sideAngle, origin: const Offset(1, 5)),
           _side(finalLeft: 196, angle: _sideAngle, origin: const Offset(-1, 5)),
-          const Positioned(
-            left: _middleLeft,
-            top: _top - _middleLift,
-            width: _receiptWidth,
-            height: _receiptHeight,
-            child: _Receipt(badge: _Badge.pie),
-          ),
         ],
       ),
     );
@@ -66,19 +59,20 @@ class SplitReceipts extends StatelessWidget {
         child: Transform.rotate(
           angle: angle * t,
           origin: origin,
-          child: const _Receipt(badge: _Badge.avatar),
+          child: const SplashReceipt(badge: ReceiptBadge.avatar),
         ),
       ),
     );
   }
 }
 
-enum _Badge { avatar, pie }
+enum ReceiptBadge { avatar, pie }
 
-class _Receipt extends StatelessWidget {
-  const _Receipt({required this.badge});
+/// One SplashB receipt, drawn to fill its box (designed for 90×170).
+class SplashReceipt extends StatelessWidget {
+  const SplashReceipt({super.key, required this.badge});
 
-  final _Badge badge;
+  final ReceiptBadge badge;
 
   @override
   Widget build(BuildContext context) =>
@@ -90,7 +84,7 @@ class _Receipt extends StatelessWidget {
 class _ReceiptPainter extends CustomPainter {
   const _ReceiptPainter(this.badge);
 
-  final _Badge badge;
+  final ReceiptBadge badge;
 
   static const _badgeCenter = Offset(45, 130);
 
@@ -123,7 +117,7 @@ class _ReceiptPainter extends CustomPainter {
     }
 
     switch (badge) {
-      case _Badge.avatar:
+      case ReceiptBadge.avatar:
         canvas.drawCircle(
           _badgeCenter,
           15,
@@ -136,7 +130,7 @@ class _ReceiptPainter extends CustomPainter {
           ),
           Paint()..color = AppColors.primaryDark,
         );
-      case _Badge.pie:
+      case ReceiptBadge.pie:
         canvas.drawCircle(_badgeCenter, 17, Paint()..color = AppColors.warning);
         // White quarter, top-right: "your share".
         canvas.drawArc(

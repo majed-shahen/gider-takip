@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,19 +8,22 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../providers/splash_image_provider.dart';
+import 'splash_geometry.dart';
 import 'widgets/split_receipts.dart';
 
 /// Açılış — docs/design/screens/SplashB.dc.html
 ///
-/// Shown right after the native splash (same green background). The side
-/// receipts slide out, then the app continues to Onboarding or Home.
+/// The first frame looks exactly like the native splash (same image, same
+/// size, screen center — see SplashGeometry). Then the receipt moves up and
+/// turns into the middle SplashB receipt, the side receipts slide out, the
+/// text fades in, and the app continues to Onboarding or Home.
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
-  static const animationDuration = Duration(milliseconds: 600);
+  static const animationDuration = Duration(milliseconds: 900);
 
   /// How long the splash stays visible, counted from its first frame.
   static const totalDuration = Duration(milliseconds: 1800);
@@ -35,19 +39,27 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     duration: SplashScreen.animationDuration,
   );
 
-  late final _progress = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutBack,
-  );
+  // Timeline within the 900 ms (fractions of it).
+  late final _move = _interval(0, 500, Curves.easeInOutCubic);
+  late final _crossFade = _interval(150, 450, Curves.easeInOut);
+  late final _sides = _interval(300, 800, Curves.easeOutBack);
+  late final _text = _interval(450, 900, Curves.easeOut);
 
   Timer? _timer;
+
+  CurvedAnimation _interval(int startMs, int endMs, Curve curve) {
+    final total = SplashScreen.animationDuration.inMilliseconds;
+    return CurvedAnimation(
+      parent: _controller,
+      curve: Interval(startMs / total, endMs / total, curve: curve),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     // Start only once the first frame is on screen. The native splash stays
-    // until then, and in debug builds the first frame can take a second, so
-    // starting in initState would spend most of the time behind it.
+    // until then, and in debug builds the first frame can take a second.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _controller.forward();
@@ -55,7 +67,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     });
   }
 
-  /// go() replaces the stack, so Back cannot return to the splash.
+  /// go() replaces the stack, so Back cannot return to the splash. The
+  /// target route fades in (see fadePage in app_router.dart).
   void _continue() {
     if (!mounted) return;
     final signedIn = ref.read(authProvider) != null;
@@ -65,61 +78,131 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    _progress.dispose();
+    for (final a in [_move, _crossFade, _sides, _text]) {
+      a.dispose();
+    }
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // White status bar icons on the green background.
+    // Full screen, not the SafeArea: the native splash is centered on the
+    // whole display.
+    final geometry = SplashGeometry(
+      screenSize: MediaQuery.sizeOf(context),
+      padding: MediaQuery.paddingOf(context),
+    );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.primary,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.onboardingPaddingH,
-              0,
-              AppSpacing.onboardingPaddingH,
-              48,
-            ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Scales down on narrow screens instead of overflowing.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: AnimatedBuilder(
-                          animation: _progress,
-                          builder: (context, _) =>
-                              SplitReceipts(progress: _progress.value),
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      Text('Payım', style: AppTextStyles.splashWordmark),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Her fişte herkesin payı belli.',
-                        style: AppTextStyles.body.copyWith(
-                          color: AppColors.surface.withValues(alpha: 0.88),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
+        body: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => Stack(
+            children: [
+              // Side receipts, behind the middle one.
+              Positioned.fromRect(
+                rect: geometry.receiptsBoxRect,
+                child: FittedBox(child: SplitReceipts(progress: _sides.value)),
+              ),
+              ..._movingReceipt(geometry),
+              _fadingIn(
+                top: geometry.wordmarkTop,
+                child: Text(
+                  'Payım',
+                  style: AppTextStyles.splashWordmark,
+                  textAlign: TextAlign.center,
                 ),
-                const _Dots(),
-              ],
-            ),
+              ),
+              _fadingIn(
+                top: geometry.taglineTop,
+                child: Text(
+                  'Her fişte herkesin payı belli.',
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.surface.withValues(alpha: 0.88),
+                    height: 1.3,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                ),
+              ),
+              _fadingIn(top: geometry.dotsTop, child: const _Dots()),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  /// The receipt moving from the native splash position to the middle of the
+  /// SplashB layout: the native PNG cross-fading into the drawn receipt.
+  /// Both are sized by the receipt body width, so they move together.
+  List<Widget> _movingReceipt(SplashGeometry geometry) {
+    final start = geometry.nativeBodyRect;
+    final end = geometry.finalBodyRect;
+    final t = _move.value;
+    final left = lerpDouble(start.left, end.left, t)!;
+    final top = lerpDouble(start.top, end.top, t)!;
+    final width = lerpDouble(start.width, end.width, t)!;
+
+    // Image scale: the receipt body in the PNG fills [width].
+    final s = width / SplashGeometry.bodyInImagePx.width;
+    final body = SplashGeometry.bodyInImagePx;
+    final imageSize = SplashGeometry.imagePx * s;
+
+    return [
+      Positioned(
+        key: const ValueKey('splash-native-image'),
+        left: left - body.left * s,
+        top: top - body.top * s,
+        width: imageSize,
+        height: imageSize,
+        child: Opacity(
+          opacity: 1 - _crossFade.value,
+          child: const _NativeSplashImage(),
+        ),
+      ),
+      Positioned(
+        key: const ValueKey('splash-middle-receipt'),
+        left: left,
+        top: top,
+        width: width,
+        height: width * end.height / end.width,
+        child: Opacity(
+          opacity: _crossFade.value,
+          child: const SplashReceipt(badge: ReceiptBadge.pie),
+        ),
+      ),
+    ];
+  }
+
+  /// Full-width, centered, fading in with a small upward move.
+  Widget _fadingIn({required double top, required Widget child}) {
+    const rise = 8.0;
+    final t = _text.value;
+    return Positioned(
+      top: top + rise * (1 - t),
+      left: SplashGeometry.sidePadding,
+      right: SplashGeometry.sidePadding,
+      child: Opacity(opacity: t, child: child),
+    );
+  }
+}
+
+/// The native splash PNG: the pre-decoded image when available (drawn on the
+/// very first frame), otherwise Image.asset (tests).
+class _NativeSplashImage extends ConsumerWidget {
+  const _NativeSplashImage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final image = ref.watch(splashImageProvider);
+    if (image != null) {
+      return RawImage(image: image, fit: BoxFit.fill);
+    }
+    return Image.asset(splashImageAsset, fit: BoxFit.fill);
   }
 }
 
@@ -127,7 +210,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 class _Dots extends StatelessWidget {
   const _Dots();
 
-  static const double _size = 8;
+  static const double _size = SplashGeometry.dotSize;
 
   @override
   Widget build(BuildContext context) {
