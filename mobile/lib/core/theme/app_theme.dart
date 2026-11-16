@@ -70,7 +70,8 @@ abstract final class AppTheme {
         headlineMedium: AppTextStyles.headline,
         titleLarge: AppTextStyles.sectionTitle,
         titleMedium: AppTextStyles.sectionTitleSmall,
-        bodyLarge: AppTextStyles.bodyStrong,
+        // Material 3 TextFields use bodyLarge for their input text.
+        bodyLarge: AppTextStyles.control,
         bodyMedium: AppTextStyles.body,
         bodySmall: AppTextStyles.small,
         labelLarge: AppTextStyles.label,
@@ -117,17 +118,20 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
         fillColor: AppColors.surface,
+        // 14px text + 15 top/bottom gives the mockup's 48px input height.
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 14,
+          vertical: 15,
         ),
-        hintStyle: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
+        hintStyle: AppTextStyles.control.copyWith(
+          color: AppColors.textSecondary,
+        ),
         labelStyle: AppTextStyles.label,
-        border: inputBorder(AppColors.inputBorder),
-        enabledBorder: inputBorder(AppColors.inputBorder),
-        focusedBorder: inputBorder(AppColors.primary, 1.5),
-        errorBorder: inputBorder(AppColors.danger),
-        focusedErrorBorder: inputBorder(AppColors.danger, 1.5),
+        border: inputBorder(AppColors.inputBorder, 1.5),
+        enabledBorder: inputBorder(AppColors.inputBorder, 1.5),
+        focusedBorder: inputBorder(AppColors.primary, 2),
+        errorBorder: inputBorder(AppColors.danger, 1.5),
+        focusedErrorBorder: inputBorder(AppColors.danger, 2),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,

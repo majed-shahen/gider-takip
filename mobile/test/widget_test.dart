@@ -21,7 +21,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Gider ekle'));
     await tester.pumpAndSettle();
-    expect(find.text('Gider Ekle'), findsOneWidget);
+    expect(find.text('Gider ekle'), findsOneWidget);
     expect(find.text('Rapor'), findsNothing);
   });
 }

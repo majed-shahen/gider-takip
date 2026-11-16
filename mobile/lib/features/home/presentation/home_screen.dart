@@ -92,10 +92,18 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       for (final (i, e) in expenses.indexed)
                         ExpenseListTile(
-                          leading: IconTile.text(e.initials, colors: e.colors),
+                          leading: e.badge != null
+                              ? IconTile.text(
+                                  e.badge!,
+                                  colors: e.category.colors,
+                                )
+                              : IconTile.icon(
+                                  e.category.icon,
+                                  colors: e.category.colors,
+                                ),
                           title: e.title,
-                          subtitle: '${e.category} · ${e.source}',
-                          amount: formatTry(e.amount),
+                          subtitle: '${e.category.label} · ${e.source.label}',
+                          amount: formatKurus(-e.amountKurus),
                           showDivider: i < expenses.length - 1,
                         ),
                     ],

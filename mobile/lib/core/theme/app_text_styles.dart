@@ -14,6 +14,13 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// The big amount field on Gider Ekle.
+  static TextStyle get amountInput => GoogleFonts.spaceGrotesk(
+    fontSize: 44,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   static TextStyle get screenTitle => GoogleFonts.spaceGrotesk(
     fontSize: 26,
     fontWeight: FontWeight.w700,
@@ -54,6 +61,21 @@ abstract final class AppTextStyles {
   static TextStyle get body => GoogleFonts.inter(
     fontSize: 15,
     fontWeight: FontWeight.w400,
+    color: AppColors.textPrimary,
+  );
+
+  /// Chips, toggles, tab labels and input text. Selected states use
+  /// copyWith(fontWeight: ...).
+  static TextStyle get control => GoogleFonts.inter(
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textPrimary,
+  );
+
+  /// Form labels such as "Kategori", "Tarih".
+  static TextStyle get fieldLabel => GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
 

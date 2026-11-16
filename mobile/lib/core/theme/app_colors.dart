@@ -20,6 +20,12 @@ abstract final class AppColors {
 
   static const Color textPrimary = Color(0xFF12201B);
   static const Color textSecondary = Color(0xFF5B6B65);
+
+  /// Background of the 3-option tab bar on Gider Ekle.
+  static const Color segmentTrack = Color(0xFFE8ECEA);
+
+  /// Soft shadow under the selected segment (black at 8 %).
+  static const Color segmentShadow = Color(0x14000000);
 }
 
 /// Background / text color pair for an expense category.
@@ -37,4 +43,5 @@ class CategoryColor {
   /// Used for both "Ulaşım" and "Kişisel bakım".
   static const ulasim = CategoryColor(Color(0xFFECE7F6), Color(0xFF4B3A8A));
   static const temizlik = CategoryColor(Color(0xFFE2F1F4), Color(0xFF1D5C66));
+  static const eglence = CategoryColor(Color(0xFFFBE7EF), Color(0xFF8A2E5C));
 }

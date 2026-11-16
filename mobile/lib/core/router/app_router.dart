@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
@@ -79,8 +80,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Full-screen pages without the bottom navigation bar.
       GoRoute(
         path: AppRoutes.addExpense,
-        builder: (context, state) =>
-            const PlaceholderScreen(title: 'Gider Ekle'),
+        builder: (context, state) => const AddExpenseScreen(),
       ),
       GoRoute(
         path: AppRoutes.scan,

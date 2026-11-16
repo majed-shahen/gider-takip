@@ -33,6 +33,9 @@ Design (colors, fonts, every screen): `docs/design/` — follow it exactly.
 
 ## Rules
 - NEVER put API keys or secrets in code. Use `.env` (gitignored) via flutter_dotenv.
+- Store and calculate money as integer kuruş (`int`, e.g. ₺183,40 = 18340). Never use
+  `double` for money. Convert to TL only when displaying, with `formatKurus` in
+  `core/utils/money_format.dart`.
 - Never use hard-coded colors or font sizes in screens; always use the theme in `core/theme/`.
 - Reuse shared widgets from `core/widgets/` instead of duplicating UI.
 - Make small, focused changes. One feature or screen per task.

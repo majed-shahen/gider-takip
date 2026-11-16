@@ -7,6 +7,9 @@ abstract final class AppSpacing {
   /// because the status bar height differs between phones.
   static const double screenPaddingTop = 16;
 
+  /// Space under a bottom-pinned button (e.g. Kaydet).
+  static const double screenPaddingBottom = 32;
+
   static const double sectionGap = 20;
 
   static const double cardRadius = 18;
@@ -15,9 +18,13 @@ abstract final class AppSpacing {
   static const double buttonRadius = 16;
   static const double inputRadius = 14;
   static const double innerBoxRadius = 14;
+  static const double segmentRadius = 11;
   static const double iconTileRadius = 12;
   static const double chipRadius = 999;
 
   static const double buttonHeight = 54;
+  static const double toggleHeight = 52;
+  static const double inputHeight = 48;
+  static const double chipHeight = 40;
   static const double minTouch = 44;
 }

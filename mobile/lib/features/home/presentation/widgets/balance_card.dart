@@ -4,7 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
-import '../../data/home_sample_data.dart';
+import '../../providers/home_providers.dart';
 
 /// Green card with the remaining budget, a progress bar and income / expense.
 class BalanceCard extends StatelessWidget {
@@ -34,7 +34,7 @@ class BalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            formatTry(summary.remaining),
+            formatKurus(summary.remainingKurus),
             style: AppTextStyles.amountLarge.copyWith(color: AppColors.surface),
           ),
           const SizedBox(height: 14),
@@ -49,11 +49,17 @@ class BalanceCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _AmountBox(label: 'Gelir', amount: summary.income),
+                child: _AmountBox(
+                  label: 'Gelir',
+                  amountKurus: summary.incomeKurus,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _AmountBox(label: 'Gider', amount: summary.expense),
+                child: _AmountBox(
+                  label: 'Gider',
+                  amountKurus: summary.expenseKurus,
+                ),
               ),
             ],
           ),
@@ -64,10 +70,10 @@ class BalanceCard extends StatelessWidget {
 }
 
 class _AmountBox extends StatelessWidget {
-  const _AmountBox({required this.label, required this.amount});
+  const _AmountBox({required this.label, required this.amountKurus});
 
   final String label;
-  final double amount;
+  final int amountKurus;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +91,7 @@ class _AmountBox extends StatelessWidget {
             style: AppTextStyles.small.copyWith(color: BalanceCard._labelColor),
           ),
           Text(
-            formatTry(amount, decimals: 0),
+            formatKurus(amountKurus, showDecimals: false),
             style: AppTextStyles.sectionTitleSmall.copyWith(
               color: AppColors.surface,
             ),

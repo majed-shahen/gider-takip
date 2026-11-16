@@ -32,6 +32,7 @@ rebuild each one as Flutter widgets.
 | Yeme-İçme | #FCEBDD | #9A4A12 |
 | Ulaşım / Kişisel bakım | #ECE7F6 | #4B3A8A |
 | Temizlik | #E2F1F4 | #1D5C66 |
+| Eğlence | #FBE7EF | #8A2E5C |
 
 ## Typography (Google Fonts)
 - **Space Grotesk** (500/600/700): headings, all money amounts
