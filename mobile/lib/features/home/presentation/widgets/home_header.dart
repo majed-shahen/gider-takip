@@ -31,6 +31,7 @@ class HomeHeader extends StatelessWidget {
         ),
         UserAvatar(
           name: userName,
+          semanticLabel: 'Profil',
           onTap: () => context.push(AppRoutes.profile),
         ),
       ],

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/expense.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../bills/data/bill.dart';
 import '../../bills/data/recurring_logic.dart';
 import '../../bills/providers/bills_providers.dart';
@@ -13,6 +14,8 @@ import '../data/sample_expenses.dart';
 class ExpensesNotifier extends Notifier<List<Expense>> {
   @override
   List<Expense> build() {
+    // Reset for every user (see userSessionProvider).
+    ref.watch(userSessionProvider);
     final now = DateTime.now();
     final expenses = buildSampleExpenses(now);
     // Generate this month's recurring expenses (rent...) that are missing.
@@ -61,6 +64,3 @@ final monthlySpentProvider = Provider<int>((ref) {
       .where((e) => e.date.year == now.year && e.date.month == now.month)
       .fold(0, (sum, e) => sum + e.amountKurus);
 });
-
-/// Monthly income in kuruş (₺22.000). Static until the income feature exists.
-final monthlyIncomeProvider = Provider<int>((ref) => 2200000);

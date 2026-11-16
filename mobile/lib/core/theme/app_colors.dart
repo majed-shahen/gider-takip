@@ -15,6 +15,10 @@ abstract final class AppColors {
 
   static const Color danger = Color(0xFFC2362B);
 
+  /// "Çıkış yap" outline and text (Profil mockup).
+  static const Color dangerBorder = Color(0xFFE9B8B3);
+  static const Color dangerText = Color(0xFFA12A20);
+
   static const Color background = Color(0xFFF6F7F5);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color border = Color(0xFFE3E8E5);

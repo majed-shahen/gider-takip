@@ -2,10 +2,10 @@
 
 Last updated: 16 November 2026
 
-## Done today (tasks 1–6)
+## Done (tasks 1–8)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 64 tests pass.
+`flutter analyze` reports no issues and all 92 tests pass.
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -15,6 +15,8 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 4 | History (Geçmiş) | `9ffa4f8` | Month total, search that handles Turkish letters (`trLower`), filter chips (Tümü / Market / Fatura / Banka / Ortak), and expenses grouped by day (Bugün / Dün / date). The filtering and grouping are pure functions with unit tests. |
 | 5 | Onboarding + Login + Register | `77028fd` | 3-slide onboarding with a dot indicator. Login and Register validate input and show Turkish errors, and the password field has a show/hide toggle. `authProvider` signs in with a fake method. A router guard keeps signed-out users on these screens, and the app now starts at `/onboarding`. |
 | 6 | Bills (Faturalar) | `95d50fd` | Bills show their status (Ödendi / X gün kaldı / Gecikti). Rent repeats every month, and this month's expense is created automatically without duplicates. "Ödendi olarak işaretle" adds one expense, and "Geri al" (undo) removes it again. The "+" sheet adds a bill or a recurring expense. The reminder toggle saves its on/off state only. |
+| 7 | Budget (Bütçe limitleri) | `eac1958` | A monthly limit per category, with spending calculated from `expensesProvider`. Bars and captions for ok, warning (80%) and exceeded, plus a warning banner for the category closest to its limit. A sheet to add, edit or delete limits. After saving an expense, Home shows a SnackBar when that category reaches 80% or goes over its limit. The limit calculations are pure functions with tests. |
+| 8 | Profile (Profil) | — | User card with name editing. Monthly income is editable, and Home's balance card updates right away. Links to Budget and Bills. The "Banka mesajlarını oku" switch saves its on/off state only (default off). "Çıkış yap" asks for confirmation. Every data provider watches the current sign-in session (`userSessionProvider`), so all data resets on sign-out or when another user signs in. Editing the name doesn't reset it. |
 
 ## Not done yet
 
@@ -28,15 +30,23 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 ### Earlier items still open
 - **Backend:** all data is in memory and resets on restart. Supabase (auth, database, storage) isn't connected yet.
 - **Auth:** sign-in is fake and accepts any valid email/password. Google sign-in and "Şifremi unuttum" only show "Yakında".
-- **Income:** monthly income is fixed at ₺22.000, so History has no "Maaş" income row.
+- **Income:** income can be edited but is a single monthly amount, not separate entries, so History has no "Maaş" income row.
 - **Categories:** custom categories ("+ Yeni" on Gider Ekle) are disabled.
 - **Receipt items:** the "6 ürün" count in History subtitles comes with receipt scanning.
 - **Icons:** Material icons are used instead of the mockups' SVG icons (that would need `flutter_svg`).
-- **Placeholder screens:** Scan, ScanResult, Budget, Groups, GroupDetail, BankAlert, Report and Profile still show a placeholder.
+- **Placeholder screens:** Scan, ScanResult, Groups, GroupDetail, BankAlert and Report still show a placeholder.
 
-## Next step: Budget screen (Bütçe Limitleri)
+### From the Budget and Profile tasks
+- Shared expenses count in full toward a category's budget; counting only the user's share needs groups.
+- "Bildirimler" and "Dil" rows on Profile are display only.
+- Bank message reading and its Android permission flow (the switch saves its state only).
+- Profile photo, changing email or password.
 
-Build `docs/design/screens/Budget.dc.html` in `features/budget/`:
-- A monthly limit per category. Spending for each category is calculated from `expensesProvider`.
-- A warning at 80% of the limit and when the limit is passed (requirements §1, "Category limits"), using the warning and danger colors.
-- The limit and percentage calculations as pure functions with unit tests, following the same pattern as Bills.
+## Next step: Receipt scanning (Fiş Tarama)
+
+Phase 2 of the requirements (§1, "AI receipt scanning"). Build `docs/design/screens/Scan.dc.html` and
+`ScanResult.dc.html` in `features/scan/`:
+- Camera screen for taking a photo of the receipt. This needs a camera package, which must be approved before it is added (CLAUDE.md rule).
+- Result screen: the items read from the receipt, with a category for each and a "mine / shared" choice per item (the compact `SegmentedToggle` style).
+- Saving adds the expense to `expensesProvider`.
+- Decide where the AI reading runs (on the device or in a Supabase edge function) before building it. API keys go in `.env` only.

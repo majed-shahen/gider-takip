@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/icon_tile.dart';
+import '../../../core/widgets/settings_row.dart';
+import '../../../core/widgets/user_avatar.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../budget/providers/budget_providers.dart';
+import '../providers/profile_providers.dart';
+import 'widgets/edit_income_sheet.dart';
+import 'widgets/edit_name_sheet.dart';
 
-/// TEMPORARY Profil screen: only the "Bütçe limitleri" row, so Budget can be
-/// reached the way the design does it (Home → avatar → Profil → Bütçe).
-/// Replaced by the real Profile screen (docs/design/screens/Profile.dc.html)
-/// in the next task.
-class ProfileScreen extends StatelessWidget {
+/// Profil — docs/design/screens/Profile.dc.html
+class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  // Gap between the sections in the mockup.
+  static const double _gap = 18;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -27,44 +35,251 @@ class ProfileScreen extends StatelessWidget {
             AppSpacing.screenPaddingBottom,
           ),
           children: [
-            Row(
+            _buildHeader(context),
+            const SizedBox(height: _gap),
+            const _UserCard(),
+            const SizedBox(height: _gap),
+            Text('Para', style: AppTextStyles.label),
+            const SizedBox(height: _gap),
+            const _MoneyCard(),
+            const SizedBox(height: _gap),
+            Text('Otomatik takip', style: AppTextStyles.label),
+            const SizedBox(height: _gap),
+            const _BankReadingCard(),
+            const SizedBox(height: _gap),
+            // Display only for now.
+            const _RowsCard(
               children: [
-                AppIconButton(
-                  icon: Icons.arrow_back,
-                  semanticLabel: 'Geri',
-                  onTap: () => context.canPop()
-                      ? context.pop()
-                      : context.go(AppRoutes.home),
-                ),
-                Expanded(
-                  child: Text(
-                    'Profil',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.sectionTitle,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.minTouch),
+                SettingsRow(title: 'Bildirimler', value: 'Açık'),
+                SettingsRow(title: 'Dil', value: 'Türkçe', showDivider: false),
               ],
             ),
-            const SizedBox(height: AppSpacing.sectionGap),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: const IconTile.icon(
-                  Icons.pie_chart_outline,
-                  colors: CategoryColor.market,
-                ),
-                title: Text('Bütçe limitleri', style: AppTextStyles.bodyStrong),
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: AppColors.textSecondary,
-                ),
-                onTap: () => context.push(AppRoutes.budget),
+            const SizedBox(height: _gap),
+            const _SignOutButton(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return Row(
+      children: [
+        AppIconButton(
+          icon: Icons.arrow_back,
+          semanticLabel: 'Geri',
+          onTap: () =>
+              context.canPop() ? context.pop() : context.go(AppRoutes.home),
+        ),
+        Expanded(
+          child: Text(
+            'Profil',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.sectionTitle,
+          ),
+        ),
+        // Same width as the back button so the title stays centered.
+        const SizedBox(width: AppSpacing.minTouch),
+      ],
+    );
+  }
+}
+
+/// White card holding settings rows.
+class _RowsCard extends StatelessWidget {
+  const _RowsCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Column(children: children),
+      ),
+    );
+  }
+}
+
+class _UserCard extends ConsumerWidget {
+  const _UserCard();
+
+  static const double _avatarSize = 56;
+  static const double _editButtonHeight = 36;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider);
+    final name = user?.displayName ?? '';
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusLarge),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            UserAvatar(name: name, size: _avatarSize, filled: true),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: AppTextStyles.profileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    user?.email ?? '',
+                    style: AppTextStyles.labelRegular,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: () => showEditNameSheet(context),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, _editButtonHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                foregroundColor: AppColors.textPrimary,
+                textStyle: AppTextStyles.label.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              child: const Text('Düzenle'),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MoneyCard extends ConsumerWidget {
+  const _MoneyCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final income = ref.watch(monthlyIncomeProvider);
+    final limitCount = ref.watch(budgetLimitsProvider).length;
+
+    return _RowsCard(
+      children: [
+        SettingsRow(
+          title: 'Aylık gelir (maaş)',
+          value: formatKurusCompact(income),
+          valueStyle: AppTextStyles.bodyBold,
+          onTap: () => showEditIncomeSheet(context),
+        ),
+        SettingsRow(
+          title: 'Bütçe limitleri',
+          value: limitCount == 0 ? 'Henüz yok' : '$limitCount kategori',
+          onTap: () => context.push(AppRoutes.budget),
+        ),
+        SettingsRow(
+          title: 'Sabit giderler ve faturalar',
+          onTap: () => context.push(AppRoutes.bills),
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _BankReadingCard extends ConsumerWidget {
+  const _BankReadingCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(bankReadingEnabledProvider);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Banka mesajlarını oku',
+                    style: AppTextStyles.bodyStrong,
+                  ),
+                ),
+                Switch(
+                  value: enabled,
+                  onChanged: ref.read(bankReadingEnabledProvider.notifier).set,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Sadece banka mesajları ve bildirimleri okunur. Mesajlar '
+              'telefonunda işlenir, sunucuya gönderilmez. Yalnızca Android.',
+              style: AppTextStyles.labelRegular.copyWith(height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SignOutButton extends ConsumerWidget {
+  const _SignOutButton();
+
+  static const double _height = 50;
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Çıkış yapılsın mı?'),
+        content: const Text('Tekrar giriş yaparak devam edebilirsin.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Çıkış yap'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    // That's all: the data providers reset themselves (they watch
+    // userSessionProvider) and the router guard opens Onboarding.
+    ref.read(authProvider.notifier).signOut();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return OutlinedButton(
+      onPressed: () => _confirmSignOut(context, ref),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(_height),
+        foregroundColor: AppColors.dangerText,
+        side: const BorderSide(color: AppColors.dangerBorder, width: 1.5),
+        textStyle: AppTextStyles.bodyBold,
+      ),
+      child: const Text('Çıkış yap'),
     );
   }
 }

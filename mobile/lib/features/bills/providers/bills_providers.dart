@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/bill.dart';
 import '../data/bills_summary.dart';
@@ -11,7 +12,11 @@ import '../data/sample_bills.dart';
 
 class BillsNotifier extends Notifier<List<Bill>> {
   @override
-  List<Bill> build() => buildSampleBills(DateTime.now());
+  List<Bill> build() {
+    // Reset for every user (see userSessionProvider).
+    ref.watch(userSessionProvider);
+    return buildSampleBills(DateTime.now());
+  }
 
   void add(Bill bill) => state = [...state, bill];
 
@@ -52,7 +57,10 @@ class BillsNotifier extends Notifier<List<Bill>> {
 
 class RecurringExpensesNotifier extends Notifier<List<RecurringExpense>> {
   @override
-  List<RecurringExpense> build() => sampleRecurringExpenses;
+  List<RecurringExpense> build() {
+    ref.watch(userSessionProvider);
+    return sampleRecurringExpenses;
+  }
 
   /// Adds [r] and, if its day has already come this month, creates this
   /// month's expense right away.

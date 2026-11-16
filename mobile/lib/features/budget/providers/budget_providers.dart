@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/expense_category.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/budget_limit.dart';
 import '../data/budget_progress.dart';
@@ -11,7 +12,11 @@ import '../data/budget_progress.dart';
 /// added only the bodies of these methods change.
 class BudgetLimitsNotifier extends Notifier<List<BudgetLimit>> {
   @override
-  List<BudgetLimit> build() => sampleBudgetLimits;
+  List<BudgetLimit> build() {
+    // Reset for every user (see userSessionProvider).
+    ref.watch(userSessionProvider);
+    return sampleBudgetLimits;
+  }
 
   /// Adds a limit, or replaces the existing one for that category (keeping
   /// its place in the list).

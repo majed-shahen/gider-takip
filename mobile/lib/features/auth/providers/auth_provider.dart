@@ -10,12 +10,19 @@ import '../data/app_user.dart';
 class AuthNotifier extends Notifier<AppUser?> {
   static const _fakeDelay = Duration(milliseconds: 400);
 
+  /// Counts sign-ins; each one gets a new AppUser.sessionId.
+  int _sessions = 0;
+
   @override
   AppUser? build() => null;
 
   Future<void> signIn({required String email, required String password}) async {
     await Future<void>.delayed(_fakeDelay);
-    state = AppUser(email: email, displayName: _nameFromEmail(email));
+    state = AppUser(
+      email: email,
+      displayName: _nameFromEmail(email),
+      sessionId: ++_sessions,
+    );
   }
 
   Future<void> signUp({
@@ -24,7 +31,15 @@ class AuthNotifier extends Notifier<AppUser?> {
     required String password,
   }) async {
     await Future<void>.delayed(_fakeDelay);
-    state = AppUser(email: email, displayName: name);
+    state = AppUser(email: email, displayName: name, sessionId: ++_sessions);
+  }
+
+  /// Changes only the shown name. Data providers watch [userSessionProvider]
+  /// (not the whole user), so this does not reset them.
+  void updateDisplayName(String name) {
+    final user = state;
+    if (user == null) return;
+    state = user.copyWith(displayName: name.trim());
   }
 
   void signOut() => state = null;
@@ -38,3 +53,22 @@ class AuthNotifier extends Notifier<AppUser?> {
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
+
+/// The current sign-in session: who is signed in and which sign-in this is
+/// (null when signed out). The email serves as the user id until Supabase
+/// provides a real one.
+///
+/// Every data Notifier watches this in build(), so its state resets on
+/// sign-out, on signing in again, and when a different user signs in —
+/// wherever that happens. Editing the display name keeps the same session.
+///
+/// It includes the session id, not just the email: providers recompute
+/// lazily, so signing out and back in as the same user could otherwise look
+/// like "no change" (email → email) and skip the reset.
+final userSessionProvider = Provider<(String, int)?>(
+  (ref) => ref.watch(
+    authProvider.select(
+      (user) => user == null ? null : (user.email, user.sessionId),
+    ),
+  ),
+);

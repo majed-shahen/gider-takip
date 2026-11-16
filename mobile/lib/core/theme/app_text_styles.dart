@@ -85,6 +85,13 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
+  /// The user's name on the Profil card.
+  static TextStyle get profileName => GoogleFonts.inter(
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   static TextStyle get sectionTitleSmall => GoogleFonts.inter(
     fontSize: 16,
     fontWeight: FontWeight.w700,

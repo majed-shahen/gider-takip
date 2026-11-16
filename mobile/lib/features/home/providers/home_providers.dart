@@ -4,6 +4,7 @@ import '../../../core/models/expense.dart';
 import '../../../core/utils/date_format.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../profile/providers/profile_providers.dart';
 
 /// Numbers shown on the balance card. Money is in kuruş.
 class HomeSummary {
