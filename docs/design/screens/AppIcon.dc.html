@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Payım Uygulama İkonu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7A5F}a:hover{color:#0A5C47}
+</style>
+</helmet>
+<div style="width: 1100px; height: 844px; box-sizing: border-box; padding: 48px 56px; background: #F6F7F5; font-family: Inter, sans-serif; color: #12201B; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #0E7A5F">Payım · Uygulama ikonu</div>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; letter-spacing: -0.02em">Üç seçenek</h1>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+      <svg width="200" height="200" viewBox="0 0 240 240" role="img" aria-label="Seçenek A: pastadan ayrılan dilim">
+        <rect width="240" height="240" rx="54" fill="#0E7A5F"></rect>
+        <path d="M120 120 L188 120 A68 68 0 1 1 120 52 Z" fill="#FFFFFF"></path>
+        <path d="M120 120 L120 52 A68 68 0 0 1 188 120 Z" fill="#E8772E" transform="translate(12 -12)"></path>
+      </svg>
+      <div style="font-size: 16px; font-weight: 700">A · Pay dilimi</div>
+      <div style="font-size: 13px; color: #5B6B65; text-align: center; line-height: 1.45">Bütünden ayrılan turuncu dilim = senin payın. Küçük boyutta bile net.</div>
+    </div>
+
+    <div style="background: #FFFFFF; border: 2px solid #0E7A5F; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+      <svg width="200" height="200" viewBox="0 0 240 240" role="img" aria-label="Seçenek B: fiş ve pay rozeti">
+        <rect width="240" height="240" rx="54" fill="#0E7A5F"></rect>
+        <path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path>
+        <rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect>
+        <rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect>
+        <rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect>
+        <circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle>
+        <path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path>
+      </svg>
+      <div style="font-size: 16px; font-weight: 700">B · Fiş ve pay</div>
+      <div style="font-size: 13px; color: #5B6B65; text-align: center; line-height: 1.45">Fiş tarama özelliğini öne çıkarır. Daha detaylı, küçük boyutta biraz kalabalık.</div>
+      <span style="font-size: 12px; font-weight: 700; background: #E3F2EC; color: #0A5C47; padding: 4px 10px; border-radius: 999px">Seçildi</span>
+    </div>
+
+    <div style="background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+      <svg width="200" height="200" viewBox="0 0 240 240" role="img" aria-label="Seçenek C: P harfi monogramı">
+        <rect width="240" height="240" rx="54" fill="#0E7A5F"></rect>
+        <path d="M78 190 V52 H128 A44 44 0 0 1 128 140 H106 V190 Z" fill="#FFFFFF"></path>
+        <path d="M106 80 V112 H128 A16 16 0 0 0 128 80 Z" fill="#0E7A5F"></path>
+        <path d="M150 52 A44 44 0 0 1 172 90 L150 90 Z" fill="#E8772E" transform="translate(10 -8)"></path>
+      </svg>
+      <div style="font-size: 16px; font-weight: 700">C · P monogramı</div>
+      <div style="font-size: 13px; color: #5B6B65; text-align: center; line-height: 1.45">İsmin baş harfi ve köşesinden ayrılan dilim. Marka gibi, ama anlamı daha az açık.</div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 24px; align-items: stretch">
+    <div style="flex: 1; background: #FFFFFF; border: 1px solid #E3E8E5; border-radius: 20px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+      <div style="font-size: 13px; font-weight: 600; color: #5B6B65">B seçeneği · farklı boyutlar</div>
+      <div style="display: flex; align-items: flex-end; gap: 22px">
+        <svg width="96" height="96" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E7A5F"></rect><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+        <svg width="64" height="64" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E7A5F"></rect><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+        <svg width="48" height="48" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E7A5F"></rect><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+        <svg width="32" height="32" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E7A5F"></rect><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+        <svg width="96" height="96" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="120" fill="#0E7A5F"></circle><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+      </div>
+      <div style="font-size: 12px; color: #5B6B65">Son ikon: yuvarlak maskeli Android görünümü</div>
+    </div>
+    <div style="width: 300px; background: #12201B; border-radius: 20px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; color: #FFFFFF">
+      <svg width="72" height="72" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="54" fill="#0E7A5F"></rect><path d="M70 46 H158 V186 L147 178 L136 186 L125 178 L114 186 L103 178 L92 186 L81 178 L70 186 Z" fill="#FFFFFF"></path><rect x="86" y="70" width="56" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="92" width="44" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><rect x="86" y="114" width="52" height="9" rx="4.5" fill="#0E7A5F" opacity="0.35"></rect><circle cx="164" cy="160" r="34" fill="#E8772E" stroke="#0E7A5F" stroke-width="8"></circle><path d="M164 160 L164 138 A22 22 0 0 1 186 160 Z" fill="#FFFFFF"></path></svg>
+      <div style="font-size: 13px; font-weight: 500">Payım</div>
+      <div style="font-size: 12px; color: #B8C4BF">Koyu ana ekranda</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
