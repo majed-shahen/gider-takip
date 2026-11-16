@@ -1,0 +1,22 @@
+/// Route paths for every screen in docs/design/design-system.md.
+abstract final class AppRoutes {
+  static const onboarding = '/onboarding';
+  static const login = '/login';
+
+  // Tabs shown with the bottom navigation bar.
+  static const home = '/home';
+  static const history = '/history';
+  static const groups = '/groups';
+  static const groupDetail = '/groups/:groupId';
+  static const report = '/report';
+
+  static const addExpense = '/add-expense';
+  static const scan = '/scan';
+  static const scanResult = '/scan/result';
+  static const bills = '/bills';
+  static const budget = '/budget';
+  static const bankAlert = '/bank-alert';
+  static const profile = '/profile';
+
+  static String groupDetailPath(String groupId) => '/groups/$groupId';
+}

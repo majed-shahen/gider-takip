@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/app_routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/expense_list_tile.dart';
+import '../../../core/widgets/icon_tile.dart';
+import '../../../core/widgets/section_header.dart';
+import '../providers/home_providers.dart';
+import 'widgets/balance_card.dart';
+import 'widgets/home_header.dart';
+import 'widgets/quick_action_tile.dart';
+
+/// Ana Sayfa — docs/design/screens/Home.dc.html
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(homeSummaryProvider);
+    final expenses = ref.watch(recentExpensesProvider);
+
+    return Scaffold(
+      // bottom: false — the bottom nav bar already handles the bottom inset.
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenPaddingH,
+            AppSpacing.screenPaddingTop,
+            AppSpacing.screenPaddingH,
+            AppSpacing.sectionGap,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeHeader(
+                monthLabel: summary.monthLabel,
+                userName: summary.userName,
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+              BalanceCard(summary: summary),
+              const SizedBox(height: AppSpacing.sectionGap),
+              Row(
+                children: [
+                  Expanded(
+                    child: QuickActionTile(
+                      icon: Icons.document_scanner_outlined,
+                      label: 'Fiş tara',
+                      colors: CategoryColor.market,
+                      onTap: () => context.push(AppRoutes.scan),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: QuickActionTile(
+                      icon: Icons.bolt_outlined,
+                      label: 'Faturalar',
+                      colors: CategoryColor.fatura,
+                      onTap: () => context.push(AppRoutes.bills),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: QuickActionTile(
+                      icon: Icons.group_outlined,
+                      label: 'Ortak ev',
+                      colors: CategoryColor.yemeIcme,
+                      // go (not push) so it switches to the Ortak Ev tab.
+                      onTap: () => context.go(AppRoutes.groups),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+              SectionHeader(
+                title: 'Son harcamalar',
+                actionLabel: 'Tümü',
+                onAction: () => context.go(AppRoutes.history),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4,
+                    horizontal: 14,
+                  ),
+                  child: Column(
+                    children: [
+                      for (final (i, e) in expenses.indexed)
+                        ExpenseListTile(
+                          leading: IconTile.text(e.initials, colors: e.colors),
+                          title: e.title,
+                          subtitle: '${e.category} · ${e.source}',
+                          amount: formatTry(e.amount),
+                          showDivider: i < expenses.length - 1,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

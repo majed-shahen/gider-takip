@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+
+/// Color tokens from docs/design/design-system.md.
+abstract final class AppColors {
+  static const Color primary = Color(0xFF0E7A5F);
+  static const Color primaryDark = Color(0xFF0A5C47);
+  static const Color primarySoft = Color(0xFFE3F2EC);
+
+  static const Color warning = Color(0xFFE8772E);
+  static const Color warningText = Color(0xFFB85410);
+  static const Color warningSoft = Color(0xFFFCEBDD);
+
+  static const Color danger = Color(0xFFC2362B);
+
+  static const Color background = Color(0xFFF6F7F5);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color border = Color(0xFFE3E8E5);
+  static const Color inputBorder = Color(0xFFD5DDD9);
+  static const Color divider = Color(0xFFEEF1EF);
+
+  static const Color textPrimary = Color(0xFF12201B);
+  static const Color textSecondary = Color(0xFF5B6B65);
+}
+
+/// Background / text color pair for an expense category.
+class CategoryColor {
+  const CategoryColor(this.background, this.text);
+
+  final Color background;
+  final Color text;
+
+  static const market = CategoryColor(Color(0xFFE3F2EC), Color(0xFF0A5C47));
+  static const fatura = CategoryColor(Color(0xFFE4ECF7), Color(0xFF1F4F8A));
+  static const kira = CategoryColor(Color(0xFFF3E8DA), Color(0xFF7A4A12));
+  static const yemeIcme = CategoryColor(Color(0xFFFCEBDD), Color(0xFF9A4A12));
+
+  /// Used for both "Ulaşım" and "Kişisel bakım".
+  static const ulasim = CategoryColor(Color(0xFFECE7F6), Color(0xFF4B3A8A));
+  static const temizlik = CategoryColor(Color(0xFFE2F1F4), Color(0xFF1D5C66));
+}
