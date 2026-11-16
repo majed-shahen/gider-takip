@@ -10,7 +10,7 @@ void main() {
   testWidgets('signed out, the app starts on Onboarding', (tester) async {
     await pumpApp(tester, signedIn: false);
 
-    expect(find.text('Gider Takip'), findsOneWidget);
+    expect(find.text('Payım'), findsOneWidget);
     expect(find.text('Fişini çek, gerisini biz halledelim'), findsOneWidget);
     expect(dotWidth(tester, 0), 24);
     expect(dotWidth(tester, 1), 8);

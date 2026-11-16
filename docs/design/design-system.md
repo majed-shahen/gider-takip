@@ -1,6 +1,6 @@
-# Design system — Gider Takip
+# Design system — Payım
 
-Source: the design canvas "Gider Takip – Uygulama Tasarımı".
+Source: the design canvas "Payım – Uygulama Tasarımı".
 Screen HTML references are in `docs/design/screens/` — they are the exact layout
 reference (sizes, paddings, radii, colors). They are HTML mockups, NOT code to copy:
 rebuild each one as Flutter widgets.

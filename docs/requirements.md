@@ -1,4 +1,4 @@
-# Requirements — Gider Takip
+# Requirements — Payım
 
 ## Users
 - Individuals tracking their own monthly spending.

@@ -1,4 +1,4 @@
-# CLAUDE.md — Gider Takip
+# CLAUDE.md — Payım
 
 ## Project
 Graduation project (Kastamonu Üniversitesi, Bilgisayar Mühendisliği):

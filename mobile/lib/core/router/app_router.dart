@@ -12,6 +12,7 @@ import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/splash/presentation/splash_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
 import 'placeholder_screen.dart';
@@ -23,6 +24,9 @@ const _signedOutRoutes = {
   AppRoutes.register,
 };
 
+/// Where the app starts. Tests override it to skip the splash.
+final initialLocationProvider = Provider<String>((ref) => AppRoutes.splash);
+
 final routerProvider = Provider<GoRouter>((ref) {
   // Re-run the redirect whenever the user signs in or out, without
   // rebuilding the router.
@@ -31,9 +35,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(authChanges.dispose);
 
   return GoRouter(
-    initialLocation: AppRoutes.onboarding,
+    initialLocation: ref.read(initialLocationProvider),
     refreshListenable: authChanges,
     redirect: (context, state) {
+      // The splash is open to everyone; it decides where to go next.
+      if (state.matchedLocation == AppRoutes.splash) return null;
+
       final signedIn = ref.read(authProvider) != null;
       final onAuthScreen = _signedOutRoutes.contains(state.matchedLocation);
 
@@ -42,6 +49,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashScreen(),
+      ),
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (context, state) => const OnboardingScreen(),

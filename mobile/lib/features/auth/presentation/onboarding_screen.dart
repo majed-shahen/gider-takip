@@ -6,7 +6,6 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/icon_tile.dart';
 import 'widgets/onboarding_slides.dart';
 
 /// Karşılama — docs/design/screens/Onboarding.dc.html
@@ -19,6 +18,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const double _gap = 28;
+  static const double _logoSize = 40;
   static const _slides = OnboardingSlide.slides;
 
   final _pageController = PageController();
@@ -89,13 +89,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildLogo() {
     return Row(
       children: [
-        const IconTile.icon(
-          Icons.receipt_long_outlined,
-          colors: CategoryColor(AppColors.surface, AppColors.primary),
+        // App logo: the green receipt in a white rounded tile (the radius is
+        // 54/240 of the size, as in the mockup's SVG).
+        Container(
+          width: _logoSize,
+          height: _logoSize,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(_logoSize * 54 / 240),
+          ),
+          child: Image.asset(
+            'assets/splash/splash_logo.png',
+            semanticLabel: 'Payım logosu',
+          ),
         ),
         const SizedBox(width: 10),
         Text(
-          'Gider Takip',
+          'Payım',
           style: AppTextStyles.logo.copyWith(color: AppColors.surface),
         ),
       ],

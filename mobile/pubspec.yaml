@@ -50,6 +50,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -61,6 +63,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    # Onboarding logo (green receipt in a white tile).
+    - assets/splash/splash_logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -92,3 +98,24 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon: `dart run flutter_launcher_icons`
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon/app_icon.png
+  adaptive_icon_foreground: assets/icon/app_icon_foreground.png
+  adaptive_icon_background: "#0E7A5F"
+  remove_alpha_ios: true
+
+# Native splash: `dart run flutter_native_splash:create`
+# splash_android12.png (white receipt) is used on all Android versions:
+# splash_logo.png is a green receipt and would not show on the green color.
+flutter_native_splash:
+  color: "#0E7A5F"
+  image: assets/splash/splash_android12.png
+  android_12:
+    image: assets/splash/splash_android12.png
+    icon_background_color: "#0E7A5F"
+  ios: true
+  web: false

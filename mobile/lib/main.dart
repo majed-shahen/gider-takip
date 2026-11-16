@@ -15,7 +15,7 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'Gider Takip',
+      title: 'Payım',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       // Turkish system widgets (date picker, dialogs).

@@ -14,11 +14,20 @@ abstract final class AppTextStyles {
     color: AppColors.textPrimary,
   );
 
-  /// "Gider Takip" next to the logo.
+  /// "Payım" next to the logo.
   static TextStyle get logo => GoogleFonts.spaceGrotesk(
     fontSize: 20,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
+  );
+
+  /// "Payım" on the splash screen (on green).
+  static TextStyle get splashWordmark => GoogleFonts.spaceGrotesk(
+    fontSize: 44,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.88,
+    height: 1,
+    color: AppColors.surface,
   );
 
   /// Onboarding slide titles (34px, on green).
