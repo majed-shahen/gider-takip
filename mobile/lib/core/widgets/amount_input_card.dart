@@ -7,16 +7,25 @@ import '../utils/money_format.dart';
 
 /// Big centered "Tutar" field. Reports the amount in kuruş.
 class AmountInputCard extends StatefulWidget {
-  const AmountInputCard({super.key, required this.onChanged});
+  const AmountInputCard({
+    super.key,
+    required this.onChanged,
+    this.initialKurus = 0,
+  });
 
   final ValueChanged<int> onChanged;
+
+  /// Starting value, e.g. an existing limit being edited.
+  final int initialKurus;
 
   @override
   State<AmountInputCard> createState() => _AmountInputCardState();
 }
 
 class _AmountInputCardState extends State<AmountInputCard> {
-  final _controller = TextEditingController(text: formatKurus(0));
+  late final _controller = TextEditingController(
+    text: formatKurus(widget.initialKurus),
+  );
 
   @override
   void dispose() {

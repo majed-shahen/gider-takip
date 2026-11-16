@@ -1,6 +1,7 @@
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/text_utils.dart';
 import 'bill.dart';
 
 /// The day [r] is due in [month] of [year]; day 31 falls on the last day of
@@ -67,28 +68,4 @@ Expense expenseForPaidBill(Bill bill, DateTime today) => Expense(
 );
 
 /// "Her ayın 1'i", "Her ayın 6'sı", "Her ayın 20'si" …
-String dayOfMonthLabel(int day) => "Her ayın ${dayWithSuffix(day)}";
-
-/// "1'i", "2'si", "3'ü", "6'sı", "9'u", "10'u", "20'si", "30'u" …
-///
-/// Turkish picks the suffix from the last spoken number word:
-/// bir/beş/sekiz → 'i, iki/yedi/yirmi → 'si, üç/dört → 'ü, altı → 'sı,
-/// dokuz/on/otuz → 'u.
-String dayWithSuffix(int day) {
-  const onesSuffix = {
-    1: "'i",
-    2: "'si",
-    3: "'ü",
-    4: "'ü",
-    5: "'i",
-    6: "'sı",
-    7: "'si",
-    8: "'i",
-    9: "'u",
-  };
-  const tensSuffix = {1: "'u", 2: "'si", 3: "'u"};
-
-  final ones = day % 10;
-  final suffix = ones == 0 ? tensSuffix[day ~/ 10]! : onesSuffix[ones]!;
-  return '$day$suffix';
-}
+String dayOfMonthLabel(int day) => "Her ayın ${trNumberSuffix(day)}";

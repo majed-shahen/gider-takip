@@ -7,6 +7,8 @@ import '../../bills/data/sample_bills.dart';
 ///
 /// The first three rows are the ones in docs/design/screens/Home.dc.html, and
 /// the amounts add up to ₺13.680 so the balance card matches the mockup.
+/// Per category they match docs/design/screens/Budget.dc.html (Market
+/// ₺2.140, Yeme-İçme ₺1.290, Eğlence ₺720, Ulaşım ₺400).
 /// Elektrik, Doğalgaz and Kira are linked to the seed bills / rent in
 /// features/bills/data/sample_bills.dart.
 /// Dates are relative to [now] but stay inside the current month, so the
@@ -87,9 +89,27 @@ List<Expense> buildSampleExpenses(DateTime now) {
       badge: 'Kk',
     ),
     sample(
+      '10',
+      'Sinema ve konser',
+      72000,
+      ExpenseCategory.eglence,
+      4,
+      ExpenseSource.bank,
+      badge: 'Sn',
+    ),
+    sample(
+      '11',
+      'Gratis',
+      49000,
+      ExpenseCategory.kisiselBakim,
+      6,
+      ExpenseSource.receipt,
+      badge: 'Gr',
+    ),
+    sample(
       '6',
       'Yemekhane',
-      120000,
+      119500,
       ExpenseCategory.yemeIcme,
       7,
       ExpenseSource.bank,
@@ -109,7 +129,7 @@ List<Expense> buildSampleExpenses(DateTime now) {
     sample(
       '8',
       'Migros',
-      291530,
+      171030,
       ExpenseCategory.market,
       9,
       ExpenseSource.receipt,

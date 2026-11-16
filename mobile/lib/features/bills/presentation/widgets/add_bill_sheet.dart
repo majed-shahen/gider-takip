@@ -6,12 +6,12 @@ import '../../../../core/models/expense_category.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/utils/text_utils.dart';
 import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/segmented_toggle.dart';
 import '../../data/bill.dart';
-import '../../data/recurring_logic.dart';
 import '../../providers/bills_providers.dart';
 
 /// "+" on Faturalar: add a bill or a recurring monthly expense.
@@ -236,7 +236,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
         initialValue: _dayOfMonth,
         items: [
           for (var day = 1; day <= 31; day++)
-            DropdownMenuItem(value: day, child: Text(dayWithSuffix(day))),
+            DropdownMenuItem(value: day, child: Text(trNumberSuffix(day))),
         ],
         onChanged: (day) => setState(() => _dayOfMonth = day ?? 1),
       ),

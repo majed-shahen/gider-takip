@@ -10,6 +10,9 @@ abstract final class AppColors {
   static const Color warningText = Color(0xFFB85410);
   static const Color warningSoft = Color(0xFFFCEBDD);
 
+  /// Text on a warningSoft banner (Bütçe limitleri mockup).
+  static const Color warningTextStrong = Color(0xFF6B3410);
+
   static const Color danger = Color(0xFFC2362B);
 
   static const Color background = Color(0xFFF6F7F5);

@@ -7,9 +7,11 @@ import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/bills/presentation/bills_screen.dart';
+import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
 import 'placeholder_screen.dart';
@@ -128,8 +130,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.budget,
-        builder: (context, state) =>
-            const PlaceholderScreen(title: 'Bütçe Limitleri'),
+        builder: (context, state) => const BudgetScreen(),
       ),
       GoRoute(
         path: AppRoutes.bankAlert,
@@ -138,7 +139,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.profile,
-        builder: (context, state) => const PlaceholderScreen(title: 'Profil'),
+        builder: (context, state) => const ProfileScreen(),
       ),
     ],
   );

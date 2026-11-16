@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import 'dashed_border.dart';
 
 enum CategoryChipStyle {
   /// Form chips (Gider Ekle): 40 tall, selected = green outline.
@@ -105,7 +106,7 @@ class CategoryChip extends StatelessWidget {
 
     if (_dashed) {
       chip = CustomPaint(
-        foregroundPainter: const _DashedStadiumPainter(
+        foregroundPainter: const DashedBorderPainter(
           color: AppColors.inputBorder,
           strokeWidth: _borderWidth,
         ),
@@ -120,38 +121,4 @@ class CategoryChip extends StatelessWidget {
       child: Opacity(opacity: onTap == null ? 0.6 : 1, child: chip),
     );
   }
-}
-
-/// Draws a dashed pill outline (Flutter has no built-in dashed border).
-class _DashedStadiumPainter extends CustomPainter {
-  const _DashedStadiumPainter({required this.color, required this.strokeWidth});
-
-  final Color color;
-  final double strokeWidth;
-
-  static const double _dash = 5;
-  static const double _gap = 4;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
-      );
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke;
-
-    for (final metric in outline.computeMetrics()) {
-      for (var d = 0.0; d < metric.length; d += _dash + _gap) {
-        canvas.drawPath(metric.extractPath(d, d + _dash), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedStadiumPainter old) =>
-      old.color != color || old.strokeWidth != strokeWidth;
 }

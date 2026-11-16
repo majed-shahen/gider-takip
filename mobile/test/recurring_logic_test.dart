@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
+import 'package:mobile/core/utils/text_utils.dart';
 import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/data/recurring_logic.dart';
 
@@ -132,13 +133,13 @@ void main() {
     expect(dayOfMonthLabel(1), "Her ayın 1'i");
     expect(
       [
-        for (final d in [2, 3, 4, 5, 6, 7, 8, 9]) dayWithSuffix(d),
+        for (final d in [2, 3, 4, 5, 6, 7, 8, 9]) trNumberSuffix(d),
       ],
       ["2'si", "3'ü", "4'ü", "5'i", "6'sı", "7'si", "8'i", "9'u"],
     );
     expect(
       [
-        for (final d in [10, 11, 16, 20, 23, 29, 30, 31]) dayWithSuffix(d),
+        for (final d in [10, 11, 16, 20, 23, 29, 30, 31]) trNumberSuffix(d),
       ],
       ["10'u", "11'i", "16'sı", "20'si", "23'ü", "29'u", "30'u", "31'i"],
     );

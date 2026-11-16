@@ -13,6 +13,8 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/segmented_toggle.dart';
+import '../../budget/data/budget_progress.dart';
+import '../../budget/providers/budget_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
 
@@ -73,6 +75,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   void _save() {
     final category = _category!;
     final note = _noteController.text.trim();
+    final before = budgetFor(ref.read(budgetProgressProvider), category);
 
     ref
         .read(expensesProvider.notifier)
@@ -89,6 +92,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
             note: note.isNotEmpty ? note : null,
           ),
         );
+
+    // Warn when this expense pushed its category to 80 % or over the limit.
+    // The app-wide ScaffoldMessenger keeps the SnackBar visible on Home.
+    final after = budgetFor(ref.read(budgetProgressProvider), category);
+    final message = limitCrossedMessage(before, after);
+    if (message != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
     _close();
   }
 
