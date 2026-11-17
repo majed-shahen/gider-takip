@@ -25,6 +25,14 @@ paste the whole file and press **Run**:
 
 ## Check that RLS works
 
+### Automatic check (recommended)
+Paste [`tests/rls_check.sql`](tests/rls_check.sql) into the SQL Editor and run it once. It runs
+the checks below as users A, B and C (their ids are at the top of the file) and shows one
+table: `check_name | expected | actual | passed`, with a `TOTAL` row first. All test data is
+rolled back at the end, so the database is left exactly as it was and you can run it again
+any time. A failing check shows `ERROR: …` or the wrong value in `actual`; the rest still run.
+
+### Manual checks
 The SQL Editor normally runs as an admin (`postgres`) and **skips RLS**. To test as a real
 user, each check below switches to the `authenticated` role and sets which user is
 "signed in" (`request.jwt.claims`, the value `auth.uid()` reads).

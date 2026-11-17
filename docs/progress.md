@@ -65,6 +65,8 @@ database.md): the owner leaving passes ownership to the longest-standing member,
 member leaving closes the group (`closed_at`); `profiles` is owner-only and co-members' names
 come from `group_member_profiles()`; guard triggers for column rules RLS can't express.
 `supabase/README.md` explains the run order and has an RLS checklist (4 test users).
+`supabase/tests/rls_check.sql` runs 33 of those checks automatically as test users A, B and C,
+shows a pass/fail table and rolls back all test data.
 There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
 ## Next step: Supabase setup

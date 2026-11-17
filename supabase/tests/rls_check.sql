@@ -1,0 +1,499 @@
+-- supabase/tests/rls_check.sql
+-- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
+-- run it once (after migrations 0001–0006). The last statement shows a table:
+-- check, expected, actual, passed. Row 0 is the total.
+--
+-- How it works:
+--   * Every test step runs inside one block that is ALWAYS undone at the end
+--     (a deliberate error rolls it back), so all test rows, groups and invite
+--     codes disappear and the database is left exactly as it was.
+--   * Results are collected in a variable (variables survive the rollback)
+--     and copied into a temp table afterwards.
+--   * Each check impersonates a user: request.jwt.claims (what auth.uid()
+--     reads) + "set local role authenticated", so RLS applies like in the app.
+--   * Each check is its own small block: if it errors, the error is recorded
+--     and the next check still runs.
+--   * Pass rule: actual = expected. If expected starts with "error: ", the
+--     check passes only if the statement failed with that text in the message.
+--
+-- Test users (must exist in Auth, with profiles):
+--   A = eb5f0e90-4b2b-4c6e-9a41-f9d0c6ebaf54
+--   B = 4f23be1b-aa02-4e43-9ce0-bed821129fe8
+--   C = b8893da9-f69a-48e9-8861-4f81cb7881b2
+
+drop table if exists rls_results;
+create temp table rls_results (
+  n          int primary key,
+  check_name text not null,
+  expected   text not null,
+  actual     text not null,
+  passed     boolean not null
+);
+
+do $$
+declare
+  v_a      constant uuid := 'eb5f0e90-4b2b-4c6e-9a41-f9d0c6ebaf54';
+  v_b      constant uuid := '4f23be1b-aa02-4e43-9ce0-bed821129fe8';
+  v_c      constant uuid := 'b8893da9-f69a-48e9-8861-4f81cb7881b2';
+  v_market uuid;     -- built-in "market" category
+  v_g      uuid;     -- the test group
+  v_code   text;     -- its invite code
+  v_e      uuid;     -- the shared test expense
+  v_base   bigint;   -- A's market total this month before the test
+  v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
+  v_rows   bigint;
+  v        text;     -- the "actual" value of the current check
+  res      jsonb := '[]';  -- collected results: [name, expected, actual]
+begin
+  -- =========================================================================
+  -- Test block: everything in here is undone at the end.
+  -- =========================================================================
+  begin
+
+    -- ---- 1. The role switch really works --------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := current_user || ' | ' || coalesce(auth.uid()::text, 'null');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Role switch works (if this fails, ignore the rest)',
+      'authenticated | ' || v_b::text, coalesce(v, 'NULL')));
+
+    -- ---- 2. Setup as A (through RLS, like the app) ----------------------
+    begin
+      reset role;
+      select id into v_market from public.categories where key = 'market';
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+
+      select coalesce(sum(t.total_kurus), 0) into v_base
+      from public.monthly_category_totals t
+      where t.category_id = v_market and t.month = v_month;
+
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_a, 'TEST A kişisel', 5000, v_market);
+
+      insert into public.budget_limits (user_id, category_id, limit_kurus)
+      values (v_a, v_market, 400000)
+      on conflict (user_id, category_id) do update set limit_kurus = excluded.limit_kurus;
+
+      v_g := public.create_group('TEST Evi');
+      select g.invite_code into v_code from public.groups g where g.id = v_g;
+      v := case when v_g is not null and v_code is not null then 'ok' else 'group not created' end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Setup: A adds personal expense, budget limit and creates "TEST Evi"', 'ok', coalesce(v, 'NULL')));
+
+    -- ---- 3. A sees their own personal expense ---------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.expenses
+      where user_id = v_a and group_id is null and title = 'TEST A kişisel';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A sees own personal expense', '1', coalesce(v, 'NULL')));
+
+    -- ---- 4. B can't see A's personal data -------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.expenses where user_id = v_a and group_id is null;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot see A''s personal expenses', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.budget_limits where user_id = v_a;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot see A''s budget limits', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.profiles where id <> v_b;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B sees no other profiles (nobody else''s income)', '0', coalesce(v, 'NULL')));
+
+    -- ---- 5. B can't write A's data --------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_a, 'TEST fake', 100, v_market);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot insert an expense in A''s name', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles set display_name = 'TEST hack' where id = v_a;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot update A''s profile (rows changed)', '0', coalesce(v, 'NULL')));
+
+    -- ---- 6. B as an outsider (not joined yet) ---------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select count(*) from public.groups where id = v_g)::text || '|'
+          || (select count(*) from public.group_member_profiles(v_g))::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Outsider B sees no group and no members (groups|members)', '0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.group_members (group_id, user_id) values (v_g, v_b);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot add themselves to group_members directly', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      -- Contains "0", which invite codes never use, so it can't be real.
+      perform public.join_group('XXXXX0');
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Wrong invite code is rejected', 'error: invalid_invite_code', coalesce(v, 'NULL')));
+
+    -- ---- 7. B and C join ------------------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := (public.join_group(v_code) = v_g)::text;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      v := v || '|' || (public.join_group(v_code) = v_g)::text;
+
+      -- Inside one transaction now() never changes, so everyone would have
+      -- the same joined_at. Set clear times (as admin): A first, then C,
+      -- then B. C has the larger uuid, so if C becomes owner later, the
+      -- order really comes from joined_at and not from the uuid tie-break.
+      reset role;
+      update public.group_members set joined_at = now() - interval '3 days' where group_id = v_g and user_id = v_a;
+      update public.group_members set joined_at = now() - interval '2 days' where group_id = v_g and user_id = v_c;
+      update public.group_members set joined_at = now() - interval '1 day'  where group_id = v_g and user_id = v_b;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B and C join with the invite code (B|C)', 'true|true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(x.who || ':' || x.role, ', ' order by x.who) into v
+      from (
+        select case p.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
+               p.role::text as role
+        from public.group_member_profiles(v_g) p
+      ) x;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'group_member_profiles: B sees the 3 members, A is owner',
+      'A:owner, B:member, C:member', coalesce(v, 'NULL')));
+
+    -- ---- 8. Shared expense ----------------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_e := public.add_group_expense(v_g, 'TEST ortak market', 10000, v_market);
+      v := case when v_e is not null then 'ok' else 'no id' end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A adds a shared ₺100,00 expense (add_group_expense)', 'ok', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select count(*) from public.expenses where id = v_e)::text || '|'
+          || (select count(*) from public.expenses where user_id = v_a and group_id is null)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Member B sees the group expense but not A''s personal one (group|personal)',
+      '1|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(x.who || ':' || x.amount, ', ' order by x.who) into v
+      from (
+        select case s.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
+               s.share_kurus as amount
+        from public.expense_shares s
+        where s.expense_id = v_e
+      ) x;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Equal split, leftover kuruş to the payer', 'A:3334, B:3333, C:3333', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(x.who || ':' || x.net, ', ' order by x.who) into v
+      from (
+        select case gb.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
+               gb.net_kurus as net
+        from public.group_balances gb
+        where gb.group_id = v_g
+      ) x;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Balances after the expense', 'A:6666, B:-3333, C:-3333', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(gb.net_kurus), 0)::text into v
+      from public.group_balances gb where gb.group_id = v_g;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Balances sum to 0', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (coalesce(sum(t.total_kurus), 0) - v_base)::text into v
+      from public.monthly_category_totals t
+      where t.category_id = v_market and t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A''s monthly market total grows by 5000 personal + 3334 share', '8334', coalesce(v, 'NULL')));
+
+    -- ---- 9. Guards ------------------------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.expenses set amount_kurus = 1 where id = v_e;
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A group expense''s amount cannot change', 'error: group_expense_amount_cannot_change', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.groups set invite_code = 'AAAAAA' where id = v_g;
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Even the owner cannot change the invite code', 'error: permission denied', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.groups set name = 'TEST hack' where id = v_g;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Non-owner B cannot rename the group (rows changed)', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.remove_member(v_g, v_c);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Non-owner B cannot remove a member', 'error: only_owner_can_remove', coalesce(v, 'NULL')));
+
+    -- ---- 10. Settlement -------------------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.settlements (group_id, from_user_id, to_user_id, amount_kurus, created_by)
+      values (v_g, v_b, v_a, 3333, v_b);
+      select string_agg(x.who || ':' || x.net, ', ' order by x.who) into v
+      from (
+        select case gb.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
+               gb.net_kurus as net
+        from public.group_balances gb
+        where gb.group_id = v_g
+      ) x;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B pays A back ₺33,33: balances after settlement', 'A:3333, B:0, C:-3333', coalesce(v, 'NULL')));
+
+    -- ---- 11. Owner leaves -> longest-standing member becomes owner ------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.leave_group(v_g);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      select string_agg(case p.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end, ', ')
+      into v
+      from public.group_member_profiles(v_g) p
+      where p.role = 'owner';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A leaves: C (joined before B) becomes owner', 'C', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select count(*) from public.expenses where group_id = v_g)::text || '|'
+          || (select count(*) from public.group_member_profiles(v_g))::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A after leaving sees no group expenses and no members (expenses|members)', '0|0', coalesce(v, 'NULL')));
+
+    -- ---- 12. Member leaves ----------------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.leave_group(v_g);
+      select (select count(*) from public.expenses where group_id = v_g)::text || '|'
+          || (select count(*) from public.group_member_profiles(v_g))::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B leaves and loses access (expenses|members)', '0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(case p.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end
+                        || ':' || p.role::text, ', ')
+      into v
+      from public.group_member_profiles(v_g) p;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'C now sees only themselves, as owner', 'C:owner', coalesce(v, 'NULL')));
+
+    -- ---- 13. Last member leaves -> group closed -------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.leave_group(v_g);
+      reset role;
+      select (closed_at is not null)::text into v from public.groups where id = v_g;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Last member C leaves: group is closed', 'true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.join_group(v_code);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A closed group cannot be joined again', 'error: invalid_invite_code', coalesce(v, 'NULL')));
+
+    -- ---- 14. Admin checks -----------------------------------------------
+    begin
+      reset role;
+      select count(*) filter (where cl.relrowsecurity)::text || '/' || count(*)::text into v
+      from pg_class cl
+      join pg_namespace ns on ns.oid = cl.relnamespace
+      where ns.nspname = 'public' and cl.relkind = 'r';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'RLS is on for every public table (on/total)', '15/15', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      select count(*)::text into v from public.categories where user_id is null;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Built-in categories seeded', '10', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      select coalesce((select public::text from storage.buckets where id = 'receipts'), 'missing') || '|'
+          || (select count(*) from pg_policies
+              where schemaname = 'storage' and policyname like 'receipts bucket:%')::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Receipts bucket is private and has 4 policies (public|policies)', 'false|4', coalesce(v, 'NULL')));
+
+    -- ---- Undo everything above ------------------------------------------
+    raise exception using errcode = 'RLSRB', message = 'undo test data';
+
+  exception when others then
+    -- RLSRB is our own "undo" error. Anything else means the script itself
+    -- stopped early; record it so it shows in the results.
+    if sqlstate <> 'RLSRB' then
+      res := res || jsonb_build_array(jsonb_build_array(
+        'Script stopped early', 'no error', 'ERROR: ' || sqlerrm));
+    end if;
+  end;
+
+  -- =========================================================================
+  -- Back to admin (the rollback also undid the role switch). Store results.
+  -- =========================================================================
+  insert into rls_results (n, check_name, expected, actual, passed)
+  select r.ord::int,
+         r.item ->> 0,
+         r.item ->> 1,
+         r.item ->> 2,
+         case
+           when r.item ->> 1 like 'error: %' then
+             (r.item ->> 2) like 'ERROR: %'
+             and (r.item ->> 2) ilike '%' || substr(r.item ->> 1, 8) || '%'
+           else (r.item ->> 2) = (r.item ->> 1)
+         end
+  from jsonb_array_elements(res) with ordinality as r(item, ord);
+
+  insert into rls_results (n, check_name, expected, actual, passed)
+  select 0,
+         'TOTAL',
+         count(*)::text || ' passed',
+         count(*) filter (where passed)::text || ' passed',
+         bool_and(passed)
+  from rls_results;
+end $$;
+
+select n, check_name, expected, actual, passed
+from rls_results
+order by n;
