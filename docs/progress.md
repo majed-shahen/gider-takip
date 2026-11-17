@@ -1,11 +1,11 @@
 # Progress
 
-Last updated: 16 November 2026
+Last updated: 17 November 2026
 
-## Done (tasks 1–8)
+## Done (tasks 1–10)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 92 tests pass.
+`flutter analyze` reports no issues and all 101 tests pass.
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -16,7 +16,9 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 5 | Onboarding + Login + Register | `77028fd` | 3-slide onboarding with a dot indicator. Login and Register validate input and show Turkish errors, and the password field has a show/hide toggle. `authProvider` signs in with a fake method. A router guard keeps signed-out users on these screens, and the app now starts at `/onboarding`. |
 | 6 | Bills (Faturalar) | `95d50fd` | Bills show their status (Ödendi / X gün kaldı / Gecikti). Rent repeats every month, and this month's expense is created automatically without duplicates. "Ödendi olarak işaretle" adds one expense, and "Geri al" (undo) removes it again. The "+" sheet adds a bill or a recurring expense. The reminder toggle saves its on/off state only. |
 | 7 | Budget (Bütçe limitleri) | `eac1958` | A monthly limit per category, with spending calculated from `expensesProvider`. Bars and captions for ok, warning (80%) and exceeded, plus a warning banner for the category closest to its limit. A sheet to add, edit or delete limits. After saving an expense, Home shows a SnackBar when that category reaches 80% or goes over its limit. The limit calculations are pure functions with tests. |
-| 8 | Profile (Profil) | — | User card with name editing. Monthly income is editable, and Home's balance card updates right away. Links to Budget and Bills. The "Banka mesajlarını oku" switch saves its on/off state only (default off). "Çıkış yap" asks for confirmation. Every data provider watches the current sign-in session (`userSessionProvider`), so all data resets on sign-out or when another user signs in. Editing the name doesn't reset it. |
+| 8 | Profile (Profil) | `fc584c3` | User card with name editing. Monthly income is editable, and Home's balance card updates right away. Links to Budget and Bills. The "Banka mesajlarını oku" switch saves its on/off state only (default off). "Çıkış yap" asks for confirmation. Every data provider watches the current sign-in session (`userSessionProvider`), so all data resets on sign-out or when another user signs in. Editing the name doesn't reset it. |
+| 9 | Rebrand to Payım + icon + splash | `36b8d44`, `b6010df` | App renamed to Payım (Android/iOS label, app title, onboarding, docs). Brand designs added (`AppIcon.dc.html`, `SplashB.dc.html`). Launcher icon and Android adaptive icon (`flutter_launcher_icons`), native splash (`flutter_native_splash`), and an animated Flutter splash that draws the split receipts with a `CustomPainter`. Both packages are dev dependencies only. |
+| 10 | Seamless splash handoff | `54439b9` | The first Flutter frame matches the native splash exactly (`SplashGeometry`, with tests), so there is no jump. The receipt animates into the split-receipts layout, then the wordmark fades in. Splash → Onboarding/Home is a fade instead of a hard cut. The native splash has the same size on all Android versions (240 dp), and the launcher icon's receipt is larger. |
 
 ## Not done yet
 
@@ -42,11 +44,17 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - Bank message reading and its Android permission flow (the switch saves its state only).
 - Profile photo, changing email or password.
 
-## Next step: Receipt scanning (Fiş Tarama)
+### Before publishing
+- **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
 
-Phase 2 of the requirements (§1, "AI receipt scanning"). Build `docs/design/screens/Scan.dc.html` and
-`ScanResult.dc.html` in `features/scan/`:
-- Camera screen for taking a photo of the receipt. This needs a camera package, which must be approved before it is added (CLAUDE.md rule).
-- Result screen: the items read from the receipt, with a category for each and a "mine / shared" choice per item (the compact `SegmentedToggle` style).
-- Saving adds the expense to `expensesProvider`.
-- Decide where the AI reading runs (on the device or in a Supabase edge function) before building it. API keys go in `.env` only.
+## Next step: Supabase setup
+
+Connect the backend so data no longer resets on restart (see "Backend" above):
+- Create the `supabase/` folder with the schema and migrations (users/profiles, expenses, bills, budgets; groups later). Money columns are integer kuruş (`bigint`), never `numeric`/`float`.
+- Row Level Security so each user only sees their own data.
+- Supabase URL and anon key go in `.env` (gitignored) via `flutter_dotenv`. `supabase_flutter` and `flutter_dotenv` must be approved before they are added (CLAUDE.md rule).
+- Replace the fake `authProvider` sign-in with Supabase Auth (email/password first).
+- Move the in-memory providers to repositories in each feature's `data/` folder.
+- Propose the plan and wait for approval before starting (it is a big change).
+
+Receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`) comes after this; deciding where the AI reading runs is easier once Supabase edge functions are available.
