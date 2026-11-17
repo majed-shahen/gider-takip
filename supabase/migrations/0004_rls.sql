@@ -18,7 +18,9 @@
 --   "expenses: create own personal", "expense_shares: read with expense",
 --   "receipts: read own or group-linked", all four "receipt_items: …"
 --   policies, "bank_transactions: create own", "bank_transactions: update own".
--- Read 0007 for their current definitions.
+-- Read 0007 for their current definitions. "receipts: read own or
+-- group-linked" was replaced again in 0008_fix_receipts_returning.sql
+-- (INSERT ... RETURNING failed); 0008 has its current definition.
 
 begin;
 

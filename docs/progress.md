@@ -73,7 +73,14 @@ shows a pass/fail table and rolls back all test data.
 policy read `expenses`). The other failures followed from it: setup stopped before the test
 group was created. Fixed in `0007_fix_rls_recursion.sql` with security definer helpers
 (`can_read_expense`, `owns_receipt`, `can_read_receipt`, …), and two receipt checks were added
-to the test. Next: run 0007, then the test again (expected 35 / 35).
+to the test.
+
+**Second run (0007 applied): 19 / 35 passed.** The recursion was gone, but saving a receipt with
+`INSERT … RETURNING` failed: RETURNING makes Postgres apply the SELECT policy to the new row, and
+0007's `can_read_receipt(id)` looked the receipt up by id before it was visible. Fixed in
+`0008_fix_receipts_returning.sql` (`user_id = auth.uid() or can_read_receipt(id)`); the other
+0007 policies were checked and only look up rows that already exist. Next: run 0008, then the
+test again (expected 35 / 35).
 There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
 ## Next step: Supabase setup

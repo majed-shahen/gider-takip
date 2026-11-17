@@ -488,6 +488,15 @@ another table directly only if that table's own policies read no other table (to
 `categories`, `group_members`). Everything else goes through a security definer helper
 (`is_group_member`, `can_read_expense`, `owns_receipt`, `can_read_receipt`, …).
 
+**Own columns first.** With `INSERT … RETURNING` (what supabase_flutter's `.insert().select()`
+sends), Postgres also requires the new row to pass the SELECT policy. A helper that looks the
+row up by its own id can't see it yet (it sees the data from before the statement), so a read
+policy must decide the owner case from the row's own columns, e.g.
+`user_id = auth.uid() or can_read_receipt(id)` (migration 0008). Helpers may look up parent or
+other rows (an item's receipt, a share's expense), because those already exist.
+Limitation: inserting a receipt and its items in one statement (a data-modifying CTE) would
+fail for the items; the app saves the receipt first, then the items.
+
 | Table | Read | Create | Change | Delete |
 |---|---|---|---|---|
 | `profiles` | Own row only. Co-members' names come from `group_member_profiles()` | Only by the sign-up trigger | Own row | Never (deleting the auth user cascades) |

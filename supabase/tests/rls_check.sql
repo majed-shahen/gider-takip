@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0007). The last statement shows a table:
+-- run it once (after migrations 0001–0008). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -40,6 +40,7 @@ declare
   v_code   text;     -- its invite code
   v_e      uuid;     -- the shared test expense
   v_r      uuid;     -- A's test receipt (one shared item)
+  v_item   uuid;     -- its item (RETURNING tests the items read policy too)
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -87,7 +88,8 @@ begin
       values (v_a, 'TEST ŞOK', now(), 10000)
       returning id into v_r;
       insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id, is_shared)
-      values (v_r, 0, 'TEST Deterjan', 10000, v_market, true);
+      values (v_r, 0, 'TEST Deterjan', 10000, v_market, true)
+      returning id into v_item;
 
       v_g := public.create_group('TEST Evi');
       select g.invite_code into v_code from public.groups g where g.id = v_g;
