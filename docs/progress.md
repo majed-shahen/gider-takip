@@ -54,13 +54,23 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 (`add_group_expense`, `join_group`…), a Mermaid ER diagram, Row Level Security rules in plain words,
 the provider → table mapping and 11 accepted decisions (e.g. shared expenses need a group, equal split
 with leftover kuruş to the payer, receipts with "Ben" and "Ortak" items become two expenses,
-raw bank SMS never leaves the device). No SQL or packages yet.
+raw bank SMS never leaves the device).
+
+## SQL migrations (written, not committed, not yet run)
+
+`supabase/migrations/0001`–`0006` turn `docs/database.md` into SQL for all 15 tables at once:
+schema, sign-up → profile trigger, functions and views, RLS on every table, the private
+`receipts` bucket and the 10 built-in categories. Added while writing them (and reflected in
+database.md): the owner leaving passes ownership to the longest-standing member, and the last
+member leaving closes the group (`closed_at`); `profiles` is owner-only and co-members' names
+come from `group_member_profiles()`; guard triggers for column rules RLS can't express.
+`supabase/README.md` explains the run order and has an RLS checklist (4 test users).
+There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
 ## Next step: Supabase setup
 
 Connect the backend so data no longer resets on restart (see "Backend" above), following `docs/database.md`:
-- Create the `supabase/` folder with migrations. Phase 1 tables first (`profiles`, `categories`, `expenses`, `bills`, `recurring_expenses`, `budget_limits`); group, receipt and bank tables in the same design but can be migrated when their phase starts.
-- Row Level Security exactly as in `docs/database.md` §3.
+- Run the 6 migrations in the Supabase SQL Editor and go through the RLS checklist in `supabase/README.md`; fix any SQL errors first.
 - Supabase URL and anon key go in `.env` (gitignored) via `flutter_dotenv`. `supabase_flutter` and `flutter_dotenv` must be approved before they are added (CLAUDE.md rule).
 - Replace the fake `authProvider` sign-in with Supabase Auth (email/password first).
 - Move the in-memory providers to repositories in each feature's `data/` folder.

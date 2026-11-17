@@ -1,0 +1,228 @@
+# Supabase — Payım
+
+Database schema for the app, written from [`docs/database.md`](../docs/database.md).
+No Flutter code uses it yet.
+
+## Run the migrations
+
+In the Supabase dashboard: **SQL Editor → New query**. For each file, in this order,
+paste the whole file and press **Run**:
+
+| # | File | What it does |
+|---|---|---|
+| 1 | `migrations/0001_schema.sql` | Enums, 15 tables, constraints, indexes, `updated_at` trigger |
+| 2 | `migrations/0002_auth_profiles.sql` | Creates a `profiles` row on sign-up (and for users that already exist) |
+| 3 | `migrations/0003_functions_views.sql` | `is_group_member`, invite codes, group functions, `add_group_expense`, `group_member_profiles`, guard triggers, `group_balances`, `monthly_category_totals` |
+| 4 | `migrations/0004_rls.sql` | Turns on Row Level Security for every table and adds all policies |
+| 5 | `migrations/0005_storage.sql` | Private `receipts` bucket + owner-only file policies |
+| 6 | `migrations/0006_seed.sql` | The 10 built-in categories |
+
+- Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
+  fix the problem and run the same file again.
+- 0001–0004 are meant to run **once** on a fresh project (running them again fails with
+  "already exists"). 0005 and 0006 are safe to run again.
+- To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
+
+## Check that RLS works
+
+The SQL Editor normally runs as an admin (`postgres`) and **skips RLS**. To test as a real
+user, each check below switches to the `authenticated` role and sets which user is
+"signed in" (`request.jwt.claims`, the value `auth.uid()` reads).
+
+Notes:
+- Run each block as a whole (select all, Run). `set local` / `set_config(…, true)` only last
+  for that run, so you are admin again afterwards.
+- The editor only shows the result of the **last** statement, so every block ends with the
+  query to look at.
+- All test rows have names starting with `TEST`, so they are easy to delete.
+
+### 1. Create test users
+**Authentication → Users → Add user → Create new user** (tick "Auto confirm"):
+`a@test.local`, `b@test.local`, `c@test.local`, `d@test.local` (any password).
+
+### 2. Create test data (once)
+A gets a personal expense and a budget limit. A creates "TEST Evi", B and C join,
+then A pays a ₺100,00 shared expense. D stays outside the group.
+
+```sql
+do $$
+declare
+  a      uuid := (select id from auth.users where email = 'a@test.local');
+  b      uuid := (select id from auth.users where email = 'b@test.local');
+  c      uuid := (select id from auth.users where email = 'c@test.local');
+  market uuid := (select id from public.categories where key = 'market');
+  g      uuid;
+  code   text;
+begin
+  -- Act as A for the functions that use auth.uid().
+  perform set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  insert into public.expenses (user_id, title, amount_kurus, category_id)
+  values (a, 'TEST A kişisel', 5000, market);
+  insert into public.budget_limits (user_id, category_id, limit_kurus)
+  values (a, market, 400000);
+  g := public.create_group('TEST Evi');
+  select invite_code into code from public.groups where id = g;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', b)::text, true);
+  perform public.join_group(code);
+  perform set_config('request.jwt.claims', json_build_object('sub', c)::text, true);
+  perform public.join_group(code);
+
+  perform set_config('request.jwt.claims', json_build_object('sub', a)::text, true);
+  perform public.add_group_expense(g, 'TEST ortak market', 10000, market);
+end $$;
+```
+
+### 3. Header used by every check
+Paste this at the top of each check. It remembers the test users' ids while still admin,
+then switches to the `authenticated` role.
+
+```sql
+select set_config('test.a', (select id::text from auth.users where email = 'a@test.local'), true),
+       set_config('test.b', (select id::text from auth.users where email = 'b@test.local'), true),
+       set_config('test.c', (select id::text from auth.users where email = 'c@test.local'), true),
+       set_config('test.d', (select id::text from auth.users where email = 'd@test.local'), true);
+set local role authenticated;
+```
+
+To "sign in" as a user (change `test.b` to `test.a`, `test.c` or `test.d`):
+
+```sql
+select set_config('request.jwt.claims', json_build_object('sub', current_setting('test.b'))::text, true);
+```
+
+### 4. Checklist
+
+Admin checks (no header needed):
+
+- [ ] **RLS is on everywhere.** Expected: 15 rows, all `true`.
+  ```sql
+  select tablename, rowsecurity from pg_tables where schemaname = 'public' order by 1;
+  ```
+- [ ] **Seed and storage.** Expected: 10 categories; bucket `receipts` with `public = false`; 4 policies.
+  ```sql
+  select (select count(*) from public.categories where user_id is null) as categories,
+         (select public from storage.buckets where id = 'receipts') as bucket_public,
+         (select count(*) from pg_policies
+          where schemaname = 'storage' and policyname like 'receipts bucket:%') as storage_policies;
+  ```
+
+User checks (header + "sign in" line + query):
+
+- [ ] **The role switch works (do this first).** As **B**. Expected: `authenticated` and B's id.
+  If you see `postgres`, the editor didn't apply `set local`; the other checks would
+  wrongly show everything. Use the editor's role selector ("Run as authenticated user") instead.
+  ```sql
+  select current_user, auth.uid();
+  ```
+- [ ] **A sees their own personal expense.** As **A**. Expected: `1`.
+  ```sql
+  select count(*) from public.expenses where title = 'TEST A kişisel';
+  ```
+- [ ] **B can't see A's personal expense or budget limits.** As **B**. Expected: `0 | 0`.
+  ```sql
+  select (select count(*) from public.expenses where title = 'TEST A kişisel') as expenses,
+         (select count(*) from public.budget_limits) as limits;
+  ```
+- [ ] **B sees only their own profile (no one else's income).** As **B**. Expected: 1 row, B's id.
+  ```sql
+  select id, display_name, monthly_income_kurus from public.profiles;
+  ```
+- [ ] **`group_member_profiles` returns co-members' names only.** As **B**. Expected: 3 rows
+  (a, b, c) with only `group_id, user_id, display_name, role`; A is `owner`.
+  ```sql
+  select * from public.group_member_profiles();
+  ```
+- [ ] **Outsiders see nothing of the group.** As **D**. Expected: `0 | 0 | 0`.
+  ```sql
+  select (select count(*) from public.group_member_profiles()) as members,
+         (select count(*) from public.groups) as groups,
+         (select count(*) from public.expenses) as expenses;
+  ```
+- [ ] **Equal split, leftover kuruş to the payer.** As **B**. Expected: A `3334`, B `3333`, C `3333`.
+  ```sql
+  select p.display_name, s.share_kurus
+  from public.expense_shares s
+  join public.group_member_profiles() p on p.user_id = s.user_id
+  order by s.share_kurus desc;
+  ```
+- [ ] **Balances add up to 0.** As **B**. Expected: A `6666`, B `-3333`, C `-3333`.
+  ```sql
+  select p.display_name, b.paid_kurus, b.owed_kurus, b.net_kurus
+  from public.group_balances b
+  join public.group_member_profiles() p on p.user_id = b.user_id and p.group_id = b.group_id;
+  ```
+- [ ] **Monthly totals count only A's share of the group expense.** As **A**.
+  Expected: one `market` row with `8334` (5000 personal + 3334 share).
+  ```sql
+  select c.key, t.month, t.total_kurus
+  from public.monthly_category_totals t
+  join public.categories c on c.id = t.category_id;
+  ```
+- [ ] **B can't change A's profile.** As **B**. Expected: no rows returned.
+  ```sql
+  update public.profiles set display_name = 'TEST hack'
+  where id = current_setting('test.a')::uuid
+  returning id;
+  ```
+
+These must **fail with an error** (that's the pass):
+
+- [ ] **B can't add an expense in A's name.** As **B**. Expected: `new row violates row-level security policy`.
+  ```sql
+  insert into public.expenses (user_id, title, amount_kurus, category_id)
+  values (current_setting('test.a')::uuid, 'TEST fake', 100,
+          (select id from public.categories where key = 'market'));
+  ```
+- [ ] **Members can't be added directly, only through `join_group`.** As **B** (a member),
+  try to add D. Expected: `new row violates row-level security policy`.
+  ```sql
+  insert into public.group_members (group_id, user_id)
+  values ((select id from public.groups where name = 'TEST Evi'), current_setting('test.d')::uuid);
+  ```
+- [ ] **Wrong invite code.** As **D**. Expected: `invalid_invite_code`.
+  ```sql
+  select public.join_group('ZZZZZZ');
+  ```
+- [ ] **A group expense's amount can't be changed.** As **A**. Expected: `group_expense_amount_cannot_change`.
+  ```sql
+  update public.expenses set amount_kurus = 1 where title = 'TEST ortak market';
+  ```
+- [ ] **Only the name of a group can be changed.** As **A**. Expected: `permission denied for table groups`.
+  ```sql
+  update public.groups set invite_code = 'AAAAAA' where name = 'TEST Evi';
+  ```
+
+Leaving and ownership (these change the data, so run them last, in this order):
+
+- [ ] **A member who leaves loses access.** As **C**. Expected: `0 | 0`.
+  ```sql
+  select public.leave_group((select id from public.groups where name = 'TEST Evi'));
+  select (select count(*) from public.expenses) as expenses,
+         (select count(*) from public.group_member_profiles()) as members;
+  ```
+- [ ] **The owner leaves → the longest-standing member becomes owner.** As **A**, then **B**.
+  Expected: one row, B, `owner`.
+  ```sql
+  select public.leave_group((select id from public.groups where name = 'TEST Evi'));
+  select set_config('request.jwt.claims', json_build_object('sub', current_setting('test.b'))::text, true);
+  select display_name, role from public.group_member_profiles();
+  ```
+- [ ] **The last member leaves → the group is closed.** As **B**, then switch to **D** and try
+  the old code. Expected: `invalid_invite_code`.
+  ```sql
+  select set_config('test.code', (select invite_code from public.groups where name = 'TEST Evi'), true);
+  select public.leave_group((select id from public.groups where name = 'TEST Evi'));
+  select set_config('request.jwt.claims', json_build_object('sub', current_setting('test.d'))::text, true);
+  select public.join_group(current_setting('test.code'));
+  ```
+  Then, as admin (no header): `select closed_at from public.groups where name = 'TEST Evi';`
+  → not null.
+
+### 5. Clean up
+As admin:
+```sql
+delete from public.groups where name = 'TEST Evi';
+```
+Then delete the 4 test users in **Authentication → Users**; their profiles, expenses and
+limits are deleted with them (cascade).
