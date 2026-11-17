@@ -65,8 +65,15 @@ database.md): the owner leaving passes ownership to the longest-standing member,
 member leaving closes the group (`closed_at`); `profiles` is owner-only and co-members' names
 come from `group_member_profiles()`; guard triggers for column rules RLS can't express.
 `supabase/README.md` explains the run order and has an RLS checklist (4 test users).
-`supabase/tests/rls_check.sql` runs 33 of those checks automatically as test users A, B and C,
+`supabase/tests/rls_check.sql` runs 35 checks automatically as test users A, B and C,
 shows a pass/fail table and rolls back all test data.
+
+**First run (0001–0006 applied): 17 / 33 passed.** Every insert into `expenses` failed with
+"infinite recursion detected in policy" (expenses' insert policy read `receipts`, whose read
+policy read `expenses`). The other failures followed from it: setup stopped before the test
+group was created. Fixed in `0007_fix_rls_recursion.sql` with security definer helpers
+(`can_read_expense`, `owns_receipt`, `can_read_receipt`, …), and two receipt checks were added
+to the test. Next: run 0007, then the test again (expected 35 / 35).
 There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
 ## Next step: Supabase setup

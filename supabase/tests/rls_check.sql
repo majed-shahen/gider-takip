@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0006). The last statement shows a table:
+-- run it once (after migrations 0001–0007). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -39,6 +39,7 @@ declare
   v_g      uuid;     -- the test group
   v_code   text;     -- its invite code
   v_e      uuid;     -- the shared test expense
+  v_r      uuid;     -- A's test receipt (one shared item)
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -80,13 +81,21 @@ begin
       values (v_a, v_market, 400000)
       on conflict (user_id, category_id) do update set limit_kurus = excluded.limit_kurus;
 
+      -- A scanned receipt with one "Ortak" item. It is linked to the shared
+      -- expense in step 8 (the path that had the recursion bug, see 0007).
+      insert into public.receipts (user_id, merchant_name, purchased_at, total_kurus)
+      values (v_a, 'TEST ŞOK', now(), 10000)
+      returning id into v_r;
+      insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id, is_shared)
+      values (v_r, 0, 'TEST Deterjan', 10000, v_market, true);
+
       v_g := public.create_group('TEST Evi');
       select g.invite_code into v_code from public.groups g where g.id = v_g;
       v := case when v_g is not null and v_code is not null then 'ok' else 'group not created' end;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'Setup: A adds personal expense, budget limit and creates "TEST Evi"', 'ok', coalesce(v, 'NULL')));
+      'Setup: A adds personal expense, budget limit, a receipt and creates "TEST Evi"', 'ok', coalesce(v, 'NULL')));
 
     -- ---- 3. A sees their own personal expense ---------------------------
     begin
@@ -165,6 +174,17 @@ begin
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
       set local role authenticated;
+      select (select count(*) from public.receipts where id = v_r)::text || '|'
+          || (select count(*) from public.receipt_items where receipt_id = v_r)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Outsider B cannot read A''s receipt or its items (receipt|items)', '0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
       insert into public.group_members (group_id, user_id) values (v_g, v_b);
       v := 'no error';
     exception when others then v := 'ERROR: ' || sqlerrm;
@@ -223,12 +243,24 @@ begin
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       set local role authenticated;
-      v_e := public.add_group_expense(v_g, 'TEST ortak market', 10000, v_market);
+      v_e := public.add_group_expense(v_g, 'TEST ortak market', 10000, v_market,
+                                      p_source => 'receipt', p_receipt_id => v_r);
       v := case when v_e is not null then 'ok' else 'no id' end;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'A adds a shared ₺100,00 expense (add_group_expense)', 'ok', coalesce(v, 'NULL')));
+      'A adds a shared ₺100,00 expense linked to the receipt (add_group_expense)', 'ok', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select count(*) from public.receipts where id = v_r)::text || '|'
+          || (select count(*) from public.receipt_items where receipt_id = v_r)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Member B can read the receipt of a group expense and its item (receipt|items)', '1|1', coalesce(v, 'NULL')));
 
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);

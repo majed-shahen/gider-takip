@@ -11,6 +11,14 @@
 --     query, not once per row (Supabase's performance advice).
 --   * "Member" means a current member (is_group_member, see 0003).
 --   * The SQL Editor and the service role skip RLS.
+--
+-- NOTE: some policies in this file are replaced by 0007_fix_rls_recursion.sql
+-- (inserts into expenses failed with "infinite recursion detected in policy":
+-- expenses → receipts → expenses). Replaced there, same names:
+--   "expenses: create own personal", "expense_shares: read with expense",
+--   "receipts: read own or group-linked", all four "receipt_items: …"
+--   policies, "bank_transactions: create own", "bank_transactions: update own".
+-- Read 0007 for their current definitions.
 
 begin;
 

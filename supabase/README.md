@@ -16,11 +16,12 @@ paste the whole file and press **Run**:
 | 4 | `migrations/0004_rls.sql` | Turns on Row Level Security for every table and adds all policies |
 | 5 | `migrations/0005_storage.sql` | Private `receipts` bucket + owner-only file policies |
 | 6 | `migrations/0006_seed.sql` | The 10 built-in categories |
+| 7 | `migrations/0007_fix_rls_recursion.sql` | Fixes "infinite recursion detected in policy" on expenses: policies use security definer helpers instead of reading each other's tables |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
-- 0001–0004 are meant to run **once** on a fresh project (running them again fails with
-  "already exists"). 0005 and 0006 are safe to run again.
+- 0001–0004 and 0007 are meant to run **once** on a fresh project (running them again fails
+  with "already exists"). 0005 and 0006 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Check that RLS works

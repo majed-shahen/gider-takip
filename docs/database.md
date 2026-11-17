@@ -297,6 +297,11 @@ Cached "AI yorumları" for the monthly Report, generated once per month (regener
 All security definer functions set `search_path = ''` and check `auth.uid()` first.
 
 - **`is_group_member(group_id)`**, **`is_group_owner(group_id)`** → boolean, for the caller. Used by RLS.
+- **RLS lookup helpers** (migration 0007), boolean, for the caller:
+  `can_read_expense(expense_id)`, `owns_receipt(receipt_id)`, `can_read_receipt(receipt_id)`,
+  `is_own_personal_bill(bill_id)`, `is_own_personal_recurring(recurring_id)`.
+  Each repeats an RLS rule inside a security definer function, so policies don't read other
+  RLS tables directly (see §3, "No policy loops").
 - **`generate_invite_code()`** → 6 characters from cryptographic random bytes; the default of `groups.invite_code`.
 - **`create_group(name)`** → `group_id`. Creates the group and adds the caller as `owner`, in one transaction.
 - **`join_group(invite_code)`** → `group_id`. Security definer, because a non-member cannot
@@ -474,6 +479,14 @@ of the diagram to keep it readable; they are listed in section 1.
 RLS is **on for every table**. Without a matching rule, nothing is allowed.
 "Member" always means a current member (`left_at is null`). Someone who leaves a group
 can no longer see its data.
+
+**No policy loops.** When Postgres plans a query it expands the policies of every table those
+policies read. If table X's policy reads Y and Y's policy reads X, every such query fails with
+"infinite recursion detected in policy". This happened for `expenses → receipts → expenses`
+(found by `supabase/tests/rls_check.sql`, fixed in migration 0007). Rule: a policy may read
+another table directly only if that table's own policies read no other table (today:
+`categories`, `group_members`). Everything else goes through a security definer helper
+(`is_group_member`, `can_read_expense`, `owns_receipt`, `can_read_receipt`, …).
 
 | Table | Read | Create | Change | Delete |
 |---|---|---|---|---|
