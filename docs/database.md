@@ -1,0 +1,565 @@
+# Database design — Payım (Supabase / PostgreSQL)
+
+Status: design only. No SQL, migrations or packages yet.
+Covers all 5 phases of `docs/requirements.md`, so later phases don't need a redesign.
+
+## 0. Principles
+
+- **Money:** always `bigint` in kuruş (₺183,40 = 18340), with `check (x > 0)` or `check (x >= 0)`.
+  Never `numeric` or `float` for money. A quantity (1.5 kg) is not money, so `numeric(10,3)` is allowed there.
+- **IDs:** `uuid` with `default gen_random_uuid()`. A user id is always `auth.users.id`.
+- **Time:** `timestamptz` for moments (`spent_at`, `paid_at`), `date` for calendar days (`due_date`, `month`).
+  A `month` column always stores the 1st day of that month (e.g. `2026-11-01`).
+- **Audit columns:** every table has `created_at timestamptz not null default now()`.
+  Tables that can be edited also have `updated_at`, set by one shared trigger (`set_updated_at`).
+- **Mine vs shared:** `group_id is null` = personal, `group_id is not null` = shared with that group.
+  This replaces the Dart `ExpenseOwner` enum.
+- **Enums:** a Postgres `enum` only for lists that never change at runtime:
+  - `expense_source`: `manual`, `receipt`, `bank`
+  - `bill_type`: `elektrik`, `su`, `dogalgaz`, `internet`, `diger`
+  - `group_role`: `owner`, `member`
+  - `bank_tx_status`: `pending`, `added`, `merged`, `ignored`
+
+  Categories are a **table**, not an enum, because users can add their own ("+ Yeni").
+- **Foreign keys:** `on delete cascade` for child rows that mean nothing without their parent
+  (shares, receipt items, members). Otherwise `on delete restrict` or `set null`, as noted per table.
+
+## 1. Tables
+
+### profiles
+One row per user, created automatically by a trigger (`handle_new_user`) when someone signs up.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | FK → `auth.users.id` on delete cascade |
+| `display_name` | `text not null` | Taken from sign-up metadata |
+| `monthly_income_kurus` | `bigint not null default 0` | `check (>= 0)` |
+| `bill_reminders_enabled` | `boolean not null default true` | "Son ödeme günü hatırlat" |
+| `bank_reading_enabled` | `boolean not null default false` | "Banka mesajlarını oku" |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+### categories
+Built-in categories (`user_id is null`) plus each user's custom ones.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid null` | FK → `profiles` on delete cascade. Null = built-in |
+| `key` | `text null` | Only for built-ins; matches the Dart enum name (`market`, `yemeIcme`…) |
+| `name` | `text not null` | Turkish label shown in the UI |
+| `icon` | `text not null` | Icon name |
+| `color` | `text not null` | Theme color token name (e.g. `market`), not a hex value |
+| `created_at` | `timestamptz` | |
+
+- Unique: `(user_id, name)`, and `key` unique where not null.
+- Seeded built-ins: `market`, `yemeIcme`, `ulasim`, `temizlik`, `eglence`, `fatura`, `kira`,
+  `kisiselBakim`, plus `sebzeMeyve` and `diger` (needed for receipt items and Report; the
+  Dart enum gets them when scanning is built).
+- A custom category that is still used cannot be deleted (`on delete restrict` from
+  `expenses`/`receipt_items`/`budget_limits`). The app first moves its expenses to "Diğer".
+
+### expenses
+The central table. Personal and group expenses.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles`. Who created it **and paid it** |
+| `group_id` | `uuid null` | FK → `groups` on delete cascade. Null = personal |
+| `title` | `text not null` | |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `category_id` | `uuid not null` | FK → `categories` on delete restrict |
+| `spent_at` | `timestamptz not null` | |
+| `note` | `text null` | |
+| `badge` | `text null` | Icon-tile text, e.g. "ŞOK" |
+| `source` | `expense_source not null default 'manual'` | |
+| `receipt_id` | `uuid null` | FK → `receipts` on delete set null |
+| `bill_id` | `uuid null` | FK → `bills` on delete cascade |
+| `recurring_id` | `uuid null` | FK → `recurring_expenses` on delete set null |
+| `recurring_month` | `date null` | Which month a recurring expense belongs to |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- Unique: `bill_id` (where not null): a paid bill has exactly one expense, the same rule as `BillsNotifier.markPaid` today.
+- Unique: `(recurring_id, recurring_month)` (where not null): rent can never be added twice for a month, the same rule as `missingRecurringExpenses` today.
+- Check: `recurring_id` and `recurring_month` are both null or both set.
+- Indexes: `(user_id, spent_at desc)` for Home/History, `(group_id, spent_at desc)` for GroupDetail,
+  `(receipt_id)`.
+- For an expense created from a receipt, `category_id` is the category of its most expensive
+  item (used for the icon only). Category totals use the items (see `monthly_category_totals`).
+
+### expense_shares
+Only for group expenses: how much of the expense each member owes.
+
+| Column | Type | Notes |
+|---|---|---|
+| `expense_id` | `uuid` | FK → `expenses` on delete cascade |
+| `user_id` | `uuid` | FK → `profiles` |
+| `share_kurus` | `bigint not null` | `check (>= 0)` |
+
+- PK: `(expense_id, user_id)`. Index: `(user_id)`.
+- The shares of an expense always add up to `amount_kurus`. This is guaranteed because group
+  expenses are only created through the `add_group_expense` function (section 1, Functions).
+
+### receipts
+A scanned receipt (header data). The line items are in `receipt_items`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
+| `merchant_name` | `text not null` | e.g. "ŞOK Market" |
+| `purchased_at` | `timestamptz not null` | Date/time printed on the receipt |
+| `total_kurus` | `bigint not null` | `check (> 0)` |
+| `image_path` | `text null` | Path in the private `receipts` Storage bucket |
+| `ai_model` | `text null` | Which model read it (for the report / debugging) |
+| `created_at` | `timestamptz` | |
+
+- Index: `(user_id, purchased_at desc)`.
+- One receipt creates **one or two expenses**, both with this `receipt_id`:
+  a personal expense for the "Ben" items and a group expense for the "Ortak" items
+  (one of them is skipped if it would be ₺0).
+
+### receipt_items
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `receipt_id` | `uuid not null` | FK → `receipts` on delete cascade |
+| `position` | `smallint not null` | Order on the receipt |
+| `name` | `text not null` | As read, e.g. "Süt 1L" |
+| `normalized_name` | `text null` | Lowercased, cleaned name, for price comparison later |
+| `quantity` | `numeric(10,3) null` | Not money |
+| `total_kurus` | `bigint not null` | `check (>= 0)` |
+| `category_id` | `uuid not null` | FK → `categories` on delete restrict |
+| `is_shared` | `boolean not null default false` | "Ben / Ortak" on ScanResult |
+
+- Unique: `(receipt_id, position)`. Index: `(normalized_name)`.
+- Price comparison (optional feature) needs no new table: `normalized_name` + `receipts.merchant_name` + `purchased_at`.
+
+### bills
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles`. Who created it |
+| `group_id` | `uuid null` | FK → `groups` on delete cascade. Null = personal |
+| `type` | `bill_type not null` | |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `due_date` | `date not null` | |
+| `paid_at` | `timestamptz null` | Null while unpaid |
+| `paid_by` | `uuid null` | FK → `profiles`. Who paid (matters for group bills) |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- Check: `paid_at` and `paid_by` are both null or both set.
+- Indexes: `(user_id, due_date)`, `(group_id, due_date)`.
+- Paying a group bill creates a group expense (paid by `paid_by`, split equally); paying a
+  personal bill creates a personal expense. "Geri al" deletes that expense again.
+
+### recurring_expenses
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles` |
+| `group_id` | `uuid null` | FK → `groups` on delete cascade |
+| `title` | `text not null` | e.g. "Kira" |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `day_of_month` | `smallint not null` | `check (between 1 and 31)`; short months use the last day |
+| `category_id` | `uuid not null` | FK → `categories` |
+| `starts_on` | `date not null` | No expenses are created for months before this |
+| `is_active` | `boolean not null default true` | Stopping rent keeps old expenses |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- Index: `(user_id)`, `(group_id)`.
+
+### budget_limits
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | `uuid` | FK → `profiles` on delete cascade |
+| `category_id` | `uuid` | FK → `categories` on delete restrict |
+| `limit_kurus` | `bigint not null` | `check (> 0)` |
+| `updated_at` | `timestamptz` | |
+
+- PK: `(user_id, category_id)`. The same limit applies every month (no `month` column).
+
+### groups
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `name` | `text not null` | e.g. "Kuzeykent Evi" |
+| `invite_code` | `text not null unique` | 6 characters, generated by the database, no confusing letters (0/O, 1/I) |
+| `created_by` | `uuid not null` | FK → `profiles` |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+### group_members
+| Column | Type | Notes |
+|---|---|---|
+| `group_id` | `uuid` | FK → `groups` on delete cascade |
+| `user_id` | `uuid` | FK → `profiles` on delete cascade |
+| `role` | `group_role not null default 'member'` | The creator is `owner` |
+| `joined_at` | `timestamptz not null default now()` | |
+| `left_at` | `timestamptz null` | Set when a member leaves; the row is kept so old expenses and balances stay correct |
+
+- PK: `(group_id, user_id)`. Index: `(user_id)`.
+- "Current member" always means `left_at is null`.
+
+### settlements
+"Hesaplaşma → Ödendi": a member paid back another member.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `group_id` | `uuid not null` | FK → `groups` on delete cascade |
+| `from_user_id` | `uuid not null` | Who paid back (the debtor) |
+| `to_user_id` | `uuid not null` | Who received it |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `settled_at` | `timestamptz not null default now()` | |
+| `created_by` | `uuid not null` | FK → `profiles` |
+| `created_at` | `timestamptz` | |
+
+- Check: `from_user_id <> to_user_id`. Index: `(group_id)`.
+
+### bank_transactions
+Bank SMS / notifications parsed **on the device**. Only the parsed fields are stored, never the raw message.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
+| `bank_name` | `text not null` | |
+| `card_last4` | `text null` | `check (card_last4 ~ '^[0-9]{4}$')` |
+| `merchant_raw` | `text not null` | e.g. "ŞOK MARKET" |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `occurred_at` | `timestamptz not null` | |
+| `message_hash` | `text not null` | SHA-256 of the message, computed on the device |
+| `status` | `bank_tx_status not null default 'pending'` | |
+| `expense_id` | `uuid null` | FK → `expenses` on delete set null |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- Unique: `(user_id, message_hash)`: the same SMS is never processed twice.
+- Index: `(user_id, occurred_at desc)`.
+- Status meaning:
+  - `added`: a new expense with `source = 'bank'` was created (`expense_id` points to it).
+  - `merged`: "Aynı harcama, birleştir". `expense_id` points to the existing receipt expense; no new expense.
+  - `ignored`: the user dismissed it.
+
+### shopping_list_items
+Optional "Alışveriş listesi" on GroupDetail.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `group_id` | `uuid not null` | FK → `groups` on delete cascade |
+| `name` | `text not null` | |
+| `added_by` | `uuid not null` | FK → `profiles` |
+| `is_done` | `boolean not null default false` | |
+| `done_by` | `uuid null` | FK → `profiles` |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- Index: `(group_id)`.
+
+### ai_insights
+Cached "AI yorumları" for the monthly Report, generated once per month (regenerated on request).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
+| `month` | `date not null` | 1st of the month |
+| `kind` | `text not null` | `trend`, `saving`, `forecast` |
+| `position` | `smallint not null` | Display order |
+| `text` | `text not null` | Turkish sentence shown on Report |
+| `created_at` | `timestamptz` | |
+
+- Unique: `(user_id, month, position)`. Regenerating deletes the month's rows and inserts new ones.
+
+### Storage
+- Bucket `receipts`, **private**. Path: `{user_id}/{receipt_id}.jpg`.
+  Only the owner can upload, read and delete files in their own `{user_id}/` folder.
+
+### Views
+- **`group_balances`** — one row per (group, member):
+  `net = paid − owed + settlements sent − settlements received`, where
+  `paid` = sum of `amount_kurus` of the group's expenses the member paid,
+  `owed` = sum of the member's `share_kurus`.
+  Positive = others owe this member ("Sana borçlu ₺415"); negative = this member owes.
+  The sum of `net` over a group is always 0. Turning nets into "Ahmet → sana ₺275" pairs
+  (the fewest payments) is done in Dart, as a pure function with tests.
+- **`monthly_category_totals`** — per (user, month, category), used by Report and Budget:
+  - Personal expenses count in full.
+  - Group expenses count only the user's `share_kurus` (this fixes the current "shared expenses
+    count in full toward the budget" limitation).
+  - Expenses from a receipt are split across their items' categories, in proportion to the
+    item totals. Rounding leftover kuruş go to the largest category, so totals always match.
+
+### Functions
+- **`is_group_member(group_id)`** → boolean. True if `auth.uid()` is a current member. Used by RLS.
+- **`shares_group_with(user_id)`** → boolean. True if `auth.uid()` and that user are current
+  members of at least one common group. Used by RLS on `profiles`.
+- **`join_group(invite_code)`** → `group_id`. Security definer, because a non-member cannot
+  read `groups` yet. Adds the caller as a member (or re-activates them if they left before).
+- **`create_group(name)`** → `group_id`. Creates the group with a fresh invite code and adds the
+  caller as `owner`, in one transaction.
+- **`add_group_expense(...)`** → `expense_id`. Inserts the expense and its shares in one
+  transaction. Split rule: **equal** between current members; leftover kuruş go to the payer
+  (₺100,00 / 3 → payer 3334, the others 3333 each). Used for manual shared expenses, the shared
+  part of a receipt, paid group bills and group recurring expenses.
+- **`handle_new_user()`** trigger on `auth.users` → creates the `profiles` row.
+- **`set_updated_at()`** trigger → keeps `updated_at` current.
+
+## 2. ER diagram
+
+```mermaid
+erDiagram
+    profiles ||--o{ categories : "creates custom"
+    profiles ||--o{ expenses : "pays"
+    profiles ||--o{ expense_shares : "owes"
+    profiles ||--o{ receipts : "scans"
+    profiles ||--o{ bills : "creates"
+    profiles ||--o{ recurring_expenses : "creates"
+    profiles ||--o{ budget_limits : "sets"
+    profiles ||--o{ group_members : "is"
+    profiles ||--o{ bank_transactions : "receives"
+    profiles ||--o{ ai_insights : "gets"
+    groups ||--o{ group_members : "has"
+    groups ||--o{ expenses : "shares"
+    groups ||--o{ bills : "shares"
+    groups ||--o{ recurring_expenses : "shares"
+    groups ||--o{ settlements : "records"
+    groups ||--o{ shopping_list_items : "lists"
+    categories ||--o{ expenses : "classifies"
+    categories ||--o{ receipt_items : "classifies"
+    categories ||--o{ budget_limits : "limits"
+    categories ||--o{ recurring_expenses : "classifies"
+    expenses ||--o{ expense_shares : "split into"
+    receipts ||--|{ receipt_items : "contains"
+    receipts ||--o{ expenses : "creates"
+    bills |o--o| expenses : "paid as"
+    recurring_expenses ||--o{ expenses : "generates"
+    expenses |o--o{ bank_transactions : "matched by"
+
+    profiles {
+        uuid id PK
+        text display_name
+        bigint monthly_income_kurus
+        boolean bill_reminders_enabled
+        boolean bank_reading_enabled
+    }
+    categories {
+        uuid id PK
+        uuid user_id FK
+        text key UK
+        text name
+    }
+    expenses {
+        uuid id PK
+        uuid user_id FK
+        uuid group_id FK
+        uuid category_id FK
+        bigint amount_kurus
+        timestamptz spent_at
+        expense_source source
+        uuid receipt_id FK
+        uuid bill_id FK
+        uuid recurring_id FK
+        date recurring_month
+    }
+    expense_shares {
+        uuid expense_id PK
+        uuid user_id PK
+        bigint share_kurus
+    }
+    receipts {
+        uuid id PK
+        uuid user_id FK
+        text merchant_name
+        timestamptz purchased_at
+        bigint total_kurus
+        text image_path
+    }
+    receipt_items {
+        uuid id PK
+        uuid receipt_id FK
+        uuid category_id FK
+        text name
+        bigint total_kurus
+        boolean is_shared
+    }
+    bills {
+        uuid id PK
+        uuid user_id FK
+        uuid group_id FK
+        bill_type type
+        bigint amount_kurus
+        date due_date
+        timestamptz paid_at
+        uuid paid_by FK
+    }
+    recurring_expenses {
+        uuid id PK
+        uuid user_id FK
+        uuid group_id FK
+        uuid category_id FK
+        bigint amount_kurus
+        smallint day_of_month
+    }
+    budget_limits {
+        uuid user_id PK
+        uuid category_id PK
+        bigint limit_kurus
+    }
+    groups {
+        uuid id PK
+        text name
+        text invite_code UK
+        uuid created_by FK
+    }
+    group_members {
+        uuid group_id PK
+        uuid user_id PK
+        group_role role
+        timestamptz left_at
+    }
+    settlements {
+        uuid id PK
+        uuid group_id FK
+        uuid from_user_id FK
+        uuid to_user_id FK
+        bigint amount_kurus
+    }
+    bank_transactions {
+        uuid id PK
+        uuid user_id FK
+        bigint amount_kurus
+        text merchant_raw
+        timestamptz occurred_at
+        text message_hash
+        bank_tx_status status
+        uuid expense_id FK
+    }
+    shopping_list_items {
+        uuid id PK
+        uuid group_id FK
+        text name
+        boolean is_done
+    }
+    ai_insights {
+        uuid id PK
+        uuid user_id FK
+        date month
+        text text
+    }
+```
+
+`settlements` → `profiles` (from/to) and `shopping_list_items` → `profiles` (added_by) are left out
+of the diagram to keep it readable; they are listed in section 1.
+
+## 3. Row Level Security (plain words)
+
+RLS is **on for every table**. Without a matching rule, nothing is allowed.
+"Member" always means a current member (`left_at is null`). Someone who leaves a group
+can no longer see its data.
+
+| Table | Read | Create | Change | Delete |
+|---|---|---|---|---|
+| `profiles` | Own row; also `display_name` of people you share a group with | Only by the sign-up trigger | Own row | Never (deleting the auth user cascades) |
+| `categories` | Built-ins: every signed-in user. Custom: owner only | Custom only, as yourself | Own custom only; built-ins never | Own custom only (if unused) |
+| `expenses` (personal) | Owner | As yourself | Owner | Owner (hard delete) |
+| `expenses` (group) | Any member of the group | Only through `add_group_expense`, as yourself, into a group you belong to | Creator only (title, note, category; not the amount, enforced by a trigger because RLS can't limit columns) | Creator only (hard delete; shares go with it) |
+| `expense_shares` | Whoever can read the parent expense | Only through `add_group_expense` | Never | With the parent expense |
+| `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | Owner | Owner | Owner |
+| `bills`, `recurring_expenses` (personal) | Owner | As yourself | Owner | Owner |
+| `bills`, `recurring_expenses` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
+| `budget_limits` | Owner | As yourself | Owner | Owner |
+| `groups` | Members | Through `create_group` | Owner (rename) | Owner (deletes everything in the group) |
+| `group_members` | Members of the same group | Only through `create_group` / `join_group` | You can leave yourself (set `left_at`); owner can remove others | Never (soft leave instead) |
+| `settlements` | Members | A member, and only if you are the `from` or the `to` user | Never | Creator only (undo) |
+| `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
+| `shopping_list_items` | Members | Any member, as yourself | Any member (tick / untick) | Any member |
+| `ai_insights` | Owner | Edge function only (service role) | Never | Edge function only |
+| Storage `receipts` | Owner's own folder | Owner's own folder | — | Owner's own folder |
+
+## 4. Current Riverpod providers → tables
+
+| Provider | File | Table(s) |
+|---|---|---|
+| `authProvider` | `features/auth/providers/auth_provider.dart` | Supabase Auth + `profiles.display_name` |
+| `userSessionProvider` | same | Supabase Auth session (no table) |
+| `expensesProvider` | `features/expenses/providers/expenses_provider.dart` | `expenses` (+ `expense_shares` for group expenses) |
+| `billsProvider` | `features/bills/providers/bills_providers.dart` | `bills` (+ `expenses` on mark paid / undo) |
+| `recurringExpensesProvider` | same | `recurring_expenses` |
+| `billRemindersProvider` | same | `profiles.bill_reminders_enabled` |
+| `budgetLimitsProvider` | `features/budget/providers/budget_providers.dart` | `budget_limits` |
+| `monthlyIncomeProvider` | `features/profile/providers/profile_providers.dart` | `profiles.monthly_income_kurus` |
+| `bankReadingEnabledProvider` | same | `profiles.bank_reading_enabled` |
+
+**Derived (no table, logic unchanged):** `monthlySpentProvider`, `homeSummaryProvider`,
+`recentExpensesProvider`, `billsSummaryProvider`, `budgetProgressProvider`, `budgetAlertProvider`,
+`historyGroupsProvider`. Later, Budget and Report can read `monthly_category_totals` instead.
+
+**UI only (no table):** `historySearchProvider`, `historyFilterProvider`, `splashImageProvider`,
+`initialLocationProvider`, `routerProvider`.
+
+**Future providers:** groups → `groups`, `group_members`, `group_balances`, `settlements`,
+`shopping_list_items`; scan → `receipts`, `receipt_items`, Storage; bank → `bank_transactions`;
+report → `monthly_category_totals`, `ai_insights`.
+
+### Dart model → column mapping
+
+| Dart | Column |
+|---|---|
+| `Expense.id` (String) | `expenses.id` (uuid as String) |
+| `Expense.amountKurus` (int) | `amount_kurus` (bigint) |
+| `Expense.category` (`ExpenseCategory` enum) | `category_id`, looked up via `categories.key` |
+| `Expense.date` | `spent_at` |
+| `Expense.owner` (`me` / `shared`) | `group_id` null / not null |
+| `Expense.source` | `source` |
+| `Expense.billId`, `recurringId` | `bill_id`, `recurring_id` (+ `recurring_month`) |
+| `Bill.type` (`BillType`) | `type` (`bill_type`, same value names) |
+| `Bill.paidAt` | `paid_at` (+ `paid_by`) |
+| `RecurringExpense.dayOfMonth` | `day_of_month` |
+| `BudgetLimit.limitKurus` | `limit_kurus` |
+| `AppUser.displayName` | `profiles.display_name` |
+
+Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
+
+## 5. Decisions
+
+1. **Shared needs a group.** A shared expense must belong to a group. "Ortak ev" on Gider Ekle is
+   disabled until the user is in a group.
+2. **Receipt with "Ben" and "Ortak" items** becomes two expenses linked by the same `receipt_id`:
+   a personal one (Ben items) and a group one (Ortak items). This keeps balances and History simple.
+3. **Split rule:** equal split between current members only. Leftover kuruş go to the payer.
+   `expense_shares` already allows custom amounts later without a schema change.
+4. **Income:** a single `monthly_income_kurus` on `profiles`. No `incomes` table for now.
+5. **Bank messages:** only parsed fields are stored (amount, merchant, time, card's last 4 digits,
+   a hash for duplicates). The raw SMS text never leaves the device (privacy / KVKK).
+6. **Receipt photos** are kept in a private Storage bucket, visible to the owner only.
+7. **AI insights** are cached per month in `ai_insights`, not generated every time Report opens.
+8. **Recurring expenses** are still created by the app (as now). The
+   `(recurring_id, recurring_month)` unique key makes duplicates impossible even if two devices
+   run at the same time. A Supabase scheduled job (`pg_cron`) for months the app wasn't opened comes later.
+9. **Deletes are hard deletes.** Personal rows: the owner can delete. Group expenses: only the
+   creator can delete. Group members are the exception (soft leave via `left_at`).
+10. **Budget limits:** one limit per category that applies every month; no history of past limits.
+11. **Bills can be shared** through `group_id` (e.g. internet split 3 ways). Paying a group bill
+    creates a group expense split equally.
+
+## 6. Requirements coverage
+
+| Requirement (`docs/requirements.md`) | Tables |
+|---|---|
+| §1 AI receipt scanner, review and correct items | `receipts`, `receipt_items`, Storage `receipts`, `expenses.receipt_id` |
+| §1 Manual entry (amount, category, date, note, only me / shared) | `expenses`, `categories` |
+| §1 Bills with due date and paid status | `bills`, `expenses.bill_id` |
+| §1 Recurring expenses (rent) | `recurring_expenses`, `expenses.recurring_id/recurring_month` |
+| §2 Monthly income, Home balance | `profiles.monthly_income_kurus`, `expenses` |
+| §2 Category limits, 80% / exceeded warnings | `budget_limits`, `monthly_category_totals` |
+| §3 Bank SMS / notification reading | `bank_transactions`, `profiles.bank_reading_enabled` |
+| §3 Duplicate detection and merge | `bank_transactions.status = merged` + `expense_id`, `message_hash` |
+| §4 Create group / join with invite code | `groups.invite_code`, `group_members`, `create_group`, `join_group` |
+| §4 Shared expenses, who owes whom | `expenses.group_id`, `expense_shares`, `group_balances` |
+| §4 Item-level split | `receipt_items.is_shared`, decision 2 |
+| §4 Settle up | `settlements` |
+| §4 Shared shopping list (optional) | `shopping_list_items` |
+| §5 Monthly report, by category, vs last month | `monthly_category_totals` |
+| §5 AI insights, savings estimate | `ai_insights` |
+| Optional: bill reminders | `profiles.bill_reminders_enabled`, `bills.due_date` |
+| Optional: price comparison | `receipt_items.normalized_name`, `receipts.merchant_name` |

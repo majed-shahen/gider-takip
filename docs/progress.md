@@ -47,11 +47,20 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
 
+## Database design (done, not committed)
+
+[`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 15 tables
+(money as `bigint` kuruş), views for group balances and monthly category totals, DB functions
+(`add_group_expense`, `join_group`…), a Mermaid ER diagram, Row Level Security rules in plain words,
+the provider → table mapping and 11 accepted decisions (e.g. shared expenses need a group, equal split
+with leftover kuruş to the payer, receipts with "Ben" and "Ortak" items become two expenses,
+raw bank SMS never leaves the device). No SQL or packages yet.
+
 ## Next step: Supabase setup
 
-Connect the backend so data no longer resets on restart (see "Backend" above):
-- Create the `supabase/` folder with the schema and migrations (users/profiles, expenses, bills, budgets; groups later). Money columns are integer kuruş (`bigint`), never `numeric`/`float`.
-- Row Level Security so each user only sees their own data.
+Connect the backend so data no longer resets on restart (see "Backend" above), following `docs/database.md`:
+- Create the `supabase/` folder with migrations. Phase 1 tables first (`profiles`, `categories`, `expenses`, `bills`, `recurring_expenses`, `budget_limits`); group, receipt and bank tables in the same design but can be migrated when their phase starts.
+- Row Level Security exactly as in `docs/database.md` §3.
 - Supabase URL and anon key go in `.env` (gitignored) via `flutter_dotenv`. `supabase_flutter` and `flutter_dotenv` must be approved before they are added (CLAUDE.md rule).
 - Replace the fake `authProvider` sign-in with Supabase Auth (email/password first).
 - Move the in-memory providers to repositories in each feature's `data/` folder.
