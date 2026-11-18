@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/icon_tile.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
@@ -12,10 +13,8 @@ import '../../providers/bills_providers.dart';
 /// Bottom sheet for an unpaid bill with "Ödendi olarak işaretle".
 /// After marking, a SnackBar offers "Geri al".
 Future<void> showMarkPaidSheet(BuildContext context, Bill bill) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
-    showDragHandle: true,
-    useSafeArea: true,
     builder: (_) => _MarkPaidSheet(bill: bill, screenContext: context),
   );
 }

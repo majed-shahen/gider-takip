@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/text_utils.dart';
 import '../../../../core/widgets/amount_input_card.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/segmented_toggle.dart';
@@ -16,11 +17,8 @@ import '../../providers/bills_providers.dart';
 
 /// "+" on Faturalar: add a bill or a recurring monthly expense.
 Future<void> showAddBillSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
     builder: (_) => const AddBillSheet(),
   );
 }
@@ -126,86 +124,81 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   @override
   Widget build(BuildContext context) {
-    // Move above the keyboard.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenPaddingH,
-          0,
-          AppSpacing.screenPaddingH,
-          AppSpacing.sectionGap,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Yeni ekle', style: AppTextStyles.sectionTitle),
-            const SizedBox(height: 16),
-            SegmentedToggle<_Kind>(
-              options: const [
-                (_Kind.bill, 'Fatura'),
-                (_Kind.recurring, 'Her ay tekrarlanan'),
-              ],
-              selected: _kind,
-              onChanged: (kind) => setState(() => _kind = kind),
-            ),
-            const SizedBox(height: AppSpacing.sectionGap),
-            if (_kind == _Kind.bill) ...[
-              _buildTypeChips(),
-              const SizedBox(height: AppSpacing.sectionGap),
-            ] else ...[
-              LabeledSection(
-                label: 'Başlık',
-                gap: 6,
-                child: TextField(
-                  controller: _titleController,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(hintText: 'Ev kirası'),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sectionGap),
+    // Keyboard and navigation bar space: showAppBottomSheet.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenPaddingH,
+        0,
+        AppSpacing.screenPaddingH,
+        AppSpacing.sectionGap,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Yeni ekle', style: AppTextStyles.sectionTitle),
+          const SizedBox(height: 16),
+          SegmentedToggle<_Kind>(
+            options: const [
+              (_Kind.bill, 'Fatura'),
+              (_Kind.recurring, 'Her ay tekrarlanan'),
             ],
-            AmountInputCard(
-              onChanged: (kurus) => setState(() => _amountKurus = kurus),
-            ),
+            selected: _kind,
+            onChanged: (kind) => setState(() => _kind = kind),
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+          if (_kind == _Kind.bill) ...[
+            _buildTypeChips(),
             const SizedBox(height: AppSpacing.sectionGap),
-            if (_kind == _Kind.bill)
-              LabeledSection(
-                label: 'Son ödeme tarihi',
-                gap: 6,
-                child: TextField(
-                  controller: _dueDateController,
-                  readOnly: true,
-                  onTap: _pickDueDate,
-                ),
-              )
-            else ...[
-              _buildDayPicker(),
-              const SizedBox(height: AppSpacing.sectionGap),
-              _buildCategoryChips(),
-            ],
-            const SizedBox(height: AppSpacing.sectionGap),
+          ] else ...[
             LabeledSection(
-              label: 'Kime ait?',
-              child: SegmentedToggle<ExpenseOwner>(
-                options: const [
-                  (ExpenseOwner.me, 'Sadece bana'),
-                  (ExpenseOwner.shared, 'Ortak ev'),
-                ],
-                selected: _owner,
-                onChanged: (owner) => setState(() => _owner = owner),
+              label: 'Başlık',
+              gap: 6,
+              child: TextField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(hintText: 'Ev kirası'),
+                onChanged: (_) => setState(() {}),
               ),
             ),
             const SizedBox(height: AppSpacing.sectionGap),
-            FilledButton(
-              onPressed: _canSave ? _save : null,
-              child: const Text('Kaydet'),
-            ),
           ],
-        ),
+          AmountInputCard(
+            onChanged: (kurus) => setState(() => _amountKurus = kurus),
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+          if (_kind == _Kind.bill)
+            LabeledSection(
+              label: 'Son ödeme tarihi',
+              gap: 6,
+              child: TextField(
+                controller: _dueDateController,
+                readOnly: true,
+                onTap: _pickDueDate,
+              ),
+            )
+          else ...[
+            _buildDayPicker(),
+            const SizedBox(height: AppSpacing.sectionGap),
+            _buildCategoryChips(),
+          ],
+          const SizedBox(height: AppSpacing.sectionGap),
+          LabeledSection(
+            label: 'Kime ait?',
+            child: SegmentedToggle<ExpenseOwner>(
+              options: const [
+                (ExpenseOwner.me, 'Sadece bana'),
+                (ExpenseOwner.shared, 'Ortak ev'),
+              ],
+              selected: _owner,
+              onChanged: (owner) => setState(() => _owner = owner),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sectionGap),
+          FilledButton(
+            onPressed: _canSave ? _save : null,
+            child: const Text('Kaydet'),
+          ),
+        ],
       ),
     );
   }
