@@ -2,10 +2,10 @@
 
 Last updated: 18 November 2026
 
-## Done (tasks 1–13)
+## Done (tasks 1–14)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 149 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 155 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -22,6 +22,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 11 | Real authentication (Supabase step 1) | — (not committed) | Packages: `supabase_flutter`, `flutter_dotenv`. URL + publishable key from gitignored `mobile/.env` (`.env.example` committed); `SupabaseConfig` refuses a secret/service_role key. `AuthRepository` (Supabase / fake for tests) behind `authProvider`: sign up with `display_name` metadata (the 0002 trigger fills `profiles`), sign in, sign out, auth events drive the router guard, the session survives restarts. Supabase errors → `AuthFailureKind` → Turkish messages (wrong password, email used, weak password, no internet, email not confirmed, too many tries). With "Confirm email" on, Register says so and opens Giriş. Name and monthly income are read from and saved to `public.profiles` (`profileProvider`); the sheets close only after saving and show an error otherwise. Release builds got the `INTERNET` permission. |
 | 12 | Bottom sheets above the navigation bar | — (not committed) | Fix: on Android with 3-button navigation the last button of every sheet was behind the nav bar (the app is edge-to-edge and `useSafeArea` only protects the top). New shared `showAppBottomSheet` (`core/widgets/app_bottom_sheet.dart`) lifts the content by the keyboard or the nav bar, whichever is taller; all 5 sheets use it. Widget test with a bottom view padding, plus a control test that shows the old behaviour. |
 | 13 | Expenses, bills, rent on Supabase (step 2) | — (not committed) | `ExpenseRepository` and `BillsRepository` (Supabase + in-memory fakes for tests); `expensesProvider`, `billsProvider`, `recurringExpensesProvider` are `AsyncNotifier`s that load the user's personal rows and save before changing the list. Categories mapped by `key` (`CategoryLookup`; unknown key → new `ExpenseCategory.diger`). Migration 0009: `mark_bill_paid` / `undo_bill_paid` (bill + expense in one transaction). Rent: this month's missing expense inserted with upsert-ignore-duplicates on `unique (recurring_id, recurring_month)`. Sample seeds removed from the app (now test data only); new users start empty with "Henüz harcama yok" on Home/History. Shared `AsyncStateView`: loader on first load, Turkish error + "Tekrar dene"; no automatic retries. Saves show errors inline (never a SnackBar over the button). "Ortak ev" disabled with a hint until groups exist (`OwnerToggle`). `logError` prints the original error in debug builds only (repositories, auth, profile). |
+| 14 | Amount field like bank transfers | — (not committed) | `AmountInputCard` (Gider Ekle, income, bill/rent sheet, budget limit) has a lira zone and a kuruş zone: digits build the lira part (5 → ₺5,00, 5000 → ₺5.000,00); tapping ",00" or the comma/dot key moves to kuruş (",2" + grey "0" = 20 kuruş, then ",25"); tapping the lira part goes back; Backspace deletes in the active zone and, with no kuruş left, returns to lira. No leading zeros, max ₺10.000.000. Rules in the pure `AmountEntry` (`core/utils/amount_entry.dart`, unit-tested); keystrokes come from a hidden field with a sentinel character (so Backspace works on "empty"). Active zone in primary with a blinking caret, untouched parts grey, primary 2px border while focused, no selection or handles, decimal numeric keyboard. A pre-filled value (e.g. income ₺22.000) is edited by deleting first, like bank apps. `KurusInputFormatter` removed. |
 
 ## Not done yet
 

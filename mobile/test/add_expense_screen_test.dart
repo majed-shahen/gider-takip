@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/widgets/amount_input_card.dart';
+
+import 'helpers/amount_input.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -11,11 +14,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder amountField() => find.byType(TextField).first;
-
   bool saveEnabled(WidgetTester tester) => tester
       .widget<FilledButton>(find.widgetWithText(FilledButton, 'Kaydet'))
       .enabled;
+
+  /// The amount as the card shows it: its visible parts joined ("₺250,00").
+  String shownAmount(WidgetTester tester) => tester
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byType(AmountInputCard),
+          matching: find.byType(Text),
+        ),
+      )
+      .map((t) => t.data ?? '')
+      .where((t) => t != 'Tutar')
+      .join();
 
   testWidgets('Kaydet needs an amount above 0 and a category', (tester) async {
     await openAddExpense(tester);
@@ -23,9 +36,8 @@ void main() {
     expect(saveEnabled(tester), isFalse);
 
     // Amount only.
-    await tester.enterText(amountField(), '25000');
-    await tester.pump();
-    expect(find.text('₺250,00'), findsOneWidget);
+    await enterAmount(tester, '250');
+    expect(shownAmount(tester), '₺250,00');
     expect(saveEnabled(tester), isFalse);
 
     // Amount + category.
@@ -33,13 +45,13 @@ void main() {
     await tester.pump();
     expect(saveEnabled(tester), isTrue);
 
-    // Amount back to 0.
-    await tester.enterText(amountField(), '');
-    await tester.pump();
+    // Amount back to 0 (3 backspaces).
+    await enterAmount(tester, '', backspaces: 3);
+    expect(shownAmount(tester), '₺0,00');
     expect(saveEnabled(tester), isFalse);
 
     // Category only (tapping the selected chip again clears it).
-    await tester.enterText(amountField(), '500');
+    await enterAmount(tester, '5');
     await tester.tap(find.text('Market'));
     await tester.pump();
     expect(saveEnabled(tester), isFalse);
@@ -48,7 +60,7 @@ void main() {
   testWidgets('saving adds the expense to Home', (tester) async {
     await openAddExpense(tester);
 
-    await tester.enterText(amountField(), '25000');
+    await enterAmount(tester, '250');
     await tester.tap(find.text('Yeme-İçme'));
     await tester.pump();
     await tester.tap(find.text('Kaydet'));

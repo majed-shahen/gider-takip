@@ -9,6 +9,7 @@ import 'package:mobile/core/widgets/owner_toggle.dart';
 import 'package:mobile/core/widgets/segmented_toggle.dart';
 import 'package:mobile/core/models/expense.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
@@ -107,7 +108,7 @@ void main() {
       tester,
     ) async {
       final backend = await openAddExpense(tester);
-      await tester.enterText(find.byType(TextField).first, '25000');
+      await enterAmount(tester, '250');
       await tester.tap(find.text('Market'));
       await tester.pump();
 

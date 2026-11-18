@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -75,7 +76,7 @@ void main() {
     expect(tester.widget<FilledButton>(saveButton()).enabled, isFalse);
 
     await tester.tap(find.text('Diğer'));
-    await tester.enterText(find.byType(TextField).first, '12000');
+    await enterAmount(tester, '120');
     await tester.pump();
     expect(tester.widget<FilledButton>(saveButton()).enabled, isTrue);
 

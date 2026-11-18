@@ -19,22 +19,5 @@ void main() {
     expect(parseKurus(''), 0);
   });
 
-  test('KurusInputFormatter shifts digits in from the right', () {
-    final formatter = KurusInputFormatter();
-    var value = const TextEditingValue(text: '₺0,00');
-    for (final digit in ['1', '8', '3', '4', '0']) {
-      value = formatter.formatEditUpdate(
-        value,
-        TextEditingValue(text: value.text + digit),
-      );
-    }
-    expect(value.text, '₺183,40');
-
-    // Backspace removes the last digit.
-    value = formatter.formatEditUpdate(
-      value,
-      TextEditingValue(text: value.text.substring(0, value.text.length - 1)),
-    );
-    expect(value.text, '₺18,34');
-  });
+  // Amount entry rules: test/amount_entry_test.dart.
 }

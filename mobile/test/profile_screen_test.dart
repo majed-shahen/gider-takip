@@ -6,6 +6,7 @@ import 'package:mobile/core/widgets/user_avatar.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/profile/presentation/profile_screen.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
@@ -39,7 +40,7 @@ void main() {
 
     await tester.tap(find.text('Aylık gelir (maaş)'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '2500000');
+    await enterAmount(tester, '25000', backspaces: 5);
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
@@ -107,7 +108,7 @@ void main() {
     // Change something, so we can see it reset after signing in again.
     await tester.tap(find.text('Aylık gelir (maaş)'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '2500000');
+    await enterAmount(tester, '25000', backspaces: 5);
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
@@ -195,7 +196,7 @@ void main() {
 
     await tester.tap(find.text('Aylık gelir (maaş)'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '2500000');
+    await enterAmount(tester, '25000', backspaces: 5);
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();

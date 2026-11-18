@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -60,7 +61,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Gider ekle'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '4500');
+    await enterAmount(tester, '45');
     await tester.enterText(
       find.widgetWithText(TextField, 'İsteğe bağlı'),
       'Sinema bileti',

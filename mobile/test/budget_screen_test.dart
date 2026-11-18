@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/core/widgets/user_avatar.dart';
 
+import 'helpers/amount_input.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -23,7 +24,7 @@ void main() {
   }) async {
     await tester.tap(find.byTooltip('Gider ekle'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, digits);
+    await enterAmount(tester, digits);
     await tester.tap(find.text(category));
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
@@ -42,7 +43,7 @@ void main() {
 
   testWidgets('a new expense updates its card', (tester) async {
     await pumpApp(tester);
-    await addExpense(tester, digits: '10000', category: 'Yeme-İçme');
+    await addExpense(tester, digits: '100', category: 'Yeme-İçme');
 
     await tester.tap(find.byType(UserAvatar));
     await tester.pumpAndSettle();
@@ -60,7 +61,7 @@ void main() {
     await tester.tap(find.text('+ Yeni limit ekle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kişisel bakım'));
-    await tester.enterText(find.byType(TextField).first, '100000');
+    await enterAmount(tester, '1000');
     await tester.pump(); // rebuild so Kaydet is enabled
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
@@ -70,7 +71,7 @@ void main() {
     await tester.tap(find.text('₺510 kaldı'));
     await tester.pumpAndSettle();
     expect(find.text('Kişisel bakım limiti'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, '50000');
+    await enterAmount(tester, '500', backspaces: 4);
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
@@ -88,7 +89,7 @@ void main() {
     testWidgets('shows when the category moves into warning', (tester) async {
       await pumpApp(tester);
       // Ulaşım: ₺400 of ₺800 → +₺250 = ₺650 (81 %).
-      await addExpense(tester, digits: '25000', category: 'Ulaşım');
+      await addExpense(tester, digits: '250', category: 'Ulaşım');
 
       expect(find.text('Son harcamalar'), findsOneWidget); // back on Home
       expect(find.text("Ulaşım limitinin %81'i kullanıldı"), findsOneWidget);
@@ -97,7 +98,7 @@ void main() {
     testWidgets('shows when the category goes over the limit', (tester) async {
       await pumpApp(tester);
       // Yeme-İçme: ₺1.290 of ₺1.500 → +₺250 = ₺1.540.
-      await addExpense(tester, digits: '25000', category: 'Yeme-İçme');
+      await addExpense(tester, digits: '250', category: 'Yeme-İçme');
 
       expect(find.text('Yeme-İçme limiti ₺40 aşıldı'), findsOneWidget);
     });
@@ -105,7 +106,7 @@ void main() {
     testWidgets('no SnackBar while still under 80 %', (tester) async {
       await pumpApp(tester);
       // Market: ₺2.140 of ₺4.000 → +₺100 = ₺2.240 (56 %).
-      await addExpense(tester, digits: '10000', category: 'Market');
+      await addExpense(tester, digits: '100', category: 'Market');
 
       expect(find.byType(SnackBar), findsNothing);
     });
