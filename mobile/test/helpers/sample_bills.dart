@@ -1,9 +1,10 @@
-import '../../../core/models/expense.dart';
-import '../../../core/models/expense_category.dart';
-import '../../../core/utils/date_utils.dart';
-import 'bill.dart';
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/core/models/expense_category.dart';
+import 'package:mobile/core/utils/date_utils.dart';
+import 'package:mobile/features/bills/data/bill.dart';
 
-// Seed data from docs/design/screens/Bills.dc.html until Supabase is added.
+// Test data from docs/design/screens/Bills.dc.html: the test user's bills in
+// the fake backend. (Moved from lib/: real users start with no bills.)
 // Dates are relative to [now] but stay inside the current month. The paid
 // bills and the rent match expenses in features/expenses/data/
 // sample_expenses.dart (same ids), so Home's numbers stay consistent.

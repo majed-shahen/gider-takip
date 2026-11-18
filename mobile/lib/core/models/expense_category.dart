@@ -14,13 +14,25 @@ enum ExpenseCategory {
   eglence('Eğlence', Icons.celebration_outlined, CategoryColor.eglence),
   fatura('Fatura', Icons.bolt_outlined, CategoryColor.fatura),
   kira('Kira', Icons.home_outlined, CategoryColor.kira),
-  kisiselBakim('Kişisel bakım', Icons.spa_outlined, CategoryColor.ulasim);
+  kisiselBakim('Kişisel bakım', Icons.spa_outlined, CategoryColor.ulasim),
+
+  /// Fallback for categories the app doesn't know yet (e.g. "Sebze-Meyve"
+  /// from receipts, or custom ones), so a row from the database never
+  /// breaks the list.
+  diger('Diğer', Icons.category_outlined, CategoryColor.neutral);
 
   const ExpenseCategory(this.label, this.icon, this.colors);
 
   final String label;
   final IconData icon;
   final CategoryColor colors;
+
+  /// The key in public.categories (0006_seed.sql) is the enum name.
+  String get key => name;
+
+  /// The category for a public.categories key; unknown keys → [diger].
+  static ExpenseCategory fromKey(String? key) =>
+      values.asNameMap()[key] ?? diger;
 
   /// The chips shown on the Gider Ekle screen, in mockup order.
   static const manualEntryChoices = [

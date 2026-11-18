@@ -1,48 +1,90 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/data/category_lookup.dart';
 import '../../../core/models/expense.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../bills/data/bill.dart';
 import '../../bills/data/recurring_logic.dart';
 import '../../bills/providers/bills_providers.dart';
-import '../data/sample_expenses.dart';
+import '../data/expense_repository.dart';
 
-/// All of the user's expenses, newest first.
+/// Where expenses are stored. Tests override this with a fake.
+final expenseRepositoryProvider = Provider<ExpenseRepository>(
+  (ref) => SupabaseExpenseRepository(
+    Supabase.instance.client,
+    ref.watch(categoryLookupProvider),
+  ),
+);
+
+/// All of the signed-in user's personal expenses, newest first, from
+/// public.expenses. Loading / error states are shown by the screens.
 ///
-/// In memory for now. When Supabase is added only the bodies of these
-/// methods change; screens keep using this provider the same way.
-class ExpensesNotifier extends Notifier<List<Expense>> {
+/// Every change is saved first; the list changes only after the database
+/// confirms, so the screen never shows something that isn't saved.
+class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
+  ExpenseRepository get _repo => ref.read(expenseRepositoryProvider);
+
+  String? get _userId => ref.read(authProvider)?.id;
+
   @override
-  List<Expense> build() {
-    // Reset for every user (see userSessionProvider).
-    ref.watch(userSessionProvider);
-    final now = DateTime.now();
-    final expenses = buildSampleExpenses(now);
-    // Generate this month's recurring expenses (rent...) that are missing.
-    // The recurring provider does not depend on this one, so no cycle.
+  Future<List<Expense>> build() async {
+    // Reload for every user / sign-in (see userSessionProvider).
+    final session = ref.watch(userSessionProvider);
+    if (session == null) return const [];
+    final userId = session.$1;
+
+    // Rebuilds when a recurring item is added, so its expense appears.
+    final recurring = await ref.watch(recurringExpensesProvider.future);
+    var expenses = await _repo.fetchPersonal(userId);
+
+    // This month's rent etc. that is due and not recorded yet. The database
+    // skips any that already exist (e.g. added from another phone), so this
+    // can never create a duplicate.
     final missing = missingRecurringExpenses(
-      ref.read(recurringExpensesProvider),
+      recurring,
       expenses,
-      now,
+      DateTime.now(),
     );
-    return missing.fold(expenses, _inserted);
+    if (missing.isNotEmpty) {
+      await _repo.addRecurring(userId, missing);
+      expenses = await _repo.fetchPersonal(userId);
+    }
+    return expenses;
   }
+
+  List<Expense> get _current => state.value ?? const [];
+
+  /// Saves [expense] and adds it to the list. Throws if it couldn't be saved
+  /// (the list stays unchanged).
+  Future<void> add(Expense expense) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final saved = await _repo.add(userId, expense);
+    state = AsyncData(_inserted(_current, saved));
+  }
+
+  /// Deletes the expense. Throws if it couldn't be deleted.
+  Future<void> remove(String expenseId) async {
+    await _repo.remove(expenseId);
+    state = AsyncData([
+      for (final e in _current)
+        if (e.id != expenseId) e,
+    ]);
+  }
+
+  /// For changes the database already made itself (paying a bill creates
+  /// its expense in mark_bill_paid): update the list without saving again.
+  void insertSaved(Expense expense) {
+    if (_current.any((e) => e.id == expense.id)) return;
+    state = AsyncData(_inserted(_current, expense));
+  }
+
+  /// Like [insertSaved], for removals (undo_bill_paid).
+  void removeSavedWhere(bool Function(Expense) test) =>
+      state = AsyncData([..._current]..removeWhere(test));
 
   /// Inserts [expense] keeping the list sorted by date (newest first).
   /// Among expenses on the same day, the one added last comes first.
-  void add(Expense expense) => state = _inserted(state, expense);
-
-  void removeWhere(bool Function(Expense) test) =>
-      state = [...state]..removeWhere(test);
-
-  /// Adds this month's expense for each recurring item that is due and does
-  /// not have one yet. Never creates duplicates.
-  void syncRecurring(List<RecurringExpense> recurring, DateTime today) {
-    for (final e in missingRecurringExpenses(recurring, state, today)) {
-      add(e);
-    }
-  }
-
   static List<Expense> _inserted(List<Expense> list, Expense expense) {
     final day = _dayOf(expense.date);
     final index = list.indexWhere((e) => !_dayOf(e.date).isAfter(day));
@@ -52,15 +94,30 @@ class ExpensesNotifier extends Notifier<List<Expense>> {
   static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 }
 
-final expensesProvider = NotifierProvider<ExpensesNotifier, List<Expense>>(
+final expensesProvider = AsyncNotifierProvider<ExpensesNotifier, List<Expense>>(
   ExpensesNotifier.new,
+);
+
+/// "Tekrar dene" after a failed load. Also reloads the recurring items (and
+/// bills), because the expense load waits for them and their error would
+/// otherwise stay.
+void reloadExpenses(WidgetRef ref) {
+  ref.invalidate(recurringExpensesProvider);
+  ref.invalidate(billsProvider);
+  ref.invalidate(expensesProvider);
+}
+
+/// The loaded expenses, or an empty list while loading / after an error.
+/// For the derived numbers (totals, budget); screens show the state itself.
+final loadedExpensesProvider = Provider<List<Expense>>(
+  (ref) => ref.watch(expensesProvider).value ?? const [],
 );
 
 /// Total spent this month, in kuruş.
 final monthlySpentProvider = Provider<int>((ref) {
   final now = DateTime.now();
   return ref
-      .watch(expensesProvider)
+      .watch(loadedExpensesProvider)
       .where((e) => e.date.year == now.year && e.date.month == now.month)
       .fold(0, (sum, e) => sum + e.amountKurus);
 });

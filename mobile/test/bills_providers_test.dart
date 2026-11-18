@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,13 +12,19 @@ import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'helpers/fake_backend.dart';
 
 void main() {
+  late FakeBackend backend;
   late ProviderContainer container;
 
-  // Offline auth/profile, so nothing reaches Supabase.
-  setUp(() => container = FakeBackend().container());
+  // Offline: the fake backend holds the test user's mockup data.
+  setUp(() async {
+    backend = FakeBackend();
+    container = backend.container();
+    await FakeBackend.loaded(container);
+  });
   tearDown(() => container.dispose());
 
-  List<Expense> expenses() => container.read(expensesProvider);
+  List<Expense> expenses() => container.read(loadedExpensesProvider);
+  List<Bill> bills() => container.read(billsProvider).requireValue;
   int spent() => container.read(monthlySpentProvider);
 
   test('seed summary matches the mockup', () {
@@ -30,17 +38,14 @@ void main() {
     expect(spent(), 1368000);
   });
 
-  test('markPaid adds exactly one fatura expense; undo reverts both', () {
-    final bills = container.read(billsProvider.notifier);
+  test('markPaid adds exactly one fatura expense; undo reverts both', () async {
+    final notifier = container.read(billsProvider.notifier);
     final before = expenses().length;
 
-    bills.markPaid('bill-su');
-    bills.markPaid('bill-su'); // a second tap must not add another
+    await notifier.markPaid('bill-su');
+    await notifier.markPaid('bill-su'); // a second tap must not add another
 
-    final su = container
-        .read(billsProvider)
-        .firstWhere((b) => b.id == 'bill-su');
-    expect(su.isPaid, isTrue);
+    expect(bills().firstWhere((b) => b.id == 'bill-su').isPaid, isTrue);
     expect(expenses(), hasLength(before + 1));
 
     final expense = expenses().firstWhere((e) => e.billId == 'bill-su');
@@ -50,42 +55,76 @@ void main() {
     expect(expenses().first.billId, 'bill-su'); // newest
     expect(spent(), 1368000 + 21000);
     expect(container.read(billsSummaryProvider).pendingKurus, 26500);
-
-    bills.undoMarkPaid('bill-su');
-
+    // Saved in the "database" too.
     expect(
-      container.read(billsProvider).firstWhere((b) => b.id == 'bill-su').isPaid,
-      isFalse,
+      backend.expenses.of(testUserId).where((e) => e.billId == 'bill-su'),
+      hasLength(1),
     );
+
+    await notifier.undoMarkPaid('bill-su');
+
+    expect(bills().firstWhere((b) => b.id == 'bill-su').isPaid, isFalse);
     expect(expenses(), hasLength(before));
     expect(expenses().any((e) => e.billId == 'bill-su'), isFalse);
     expect(spent(), 1368000);
     expect(container.read(billsSummaryProvider).pendingKurus, 47500);
+    expect(
+      backend.expenses.of(testUserId).any((e) => e.billId == 'bill-su'),
+      isFalse,
+    );
   });
 
-  test('adding a recurring item whose day has passed creates one expense', () {
-    final before = expenses().length;
+  test('a failed markPaid changes nothing and throws', () async {
+    backend.bills.failNext = const SocketException('offline');
 
-    container
-        .read(recurringExpensesProvider.notifier)
-        .add(
-          const RecurringExpense(
-            id: 'netflix',
-            title: 'Netflix',
-            amountKurus: 19999,
-            dayOfMonth: 1, // day 1 has always passed
-            category: ExpenseCategory.eglence,
-            owner: ExpenseOwner.me,
-          ),
-        );
+    await expectLater(
+      container.read(billsProvider.notifier).markPaid('bill-su'),
+      throwsA(isA<SocketException>()),
+    );
+    expect(bills().firstWhere((b) => b.id == 'bill-su').isPaid, isFalse);
+    expect(expenses().any((e) => e.billId == 'bill-su'), isFalse);
+  });
 
-    expect(expenses(), hasLength(before + 1));
-    expect(expenses().where((e) => e.recurringId == 'netflix'), hasLength(1));
-    // The seed rent was not generated again.
-    expect(expenses().where((e) => e.recurringId == 'rent'), hasLength(1));
+  test(
+    'adding a recurring item whose day has passed creates one expense',
+    () async {
+      final before = expenses().length;
+
+      await container
+          .read(recurringExpensesProvider.notifier)
+          .add(
+            const RecurringExpense(
+              id: '',
+              title: 'Netflix',
+              amountKurus: 19999,
+              dayOfMonth: 1, // day 1 has always passed
+              category: ExpenseCategory.eglence,
+              owner: ExpenseOwner.me,
+            ),
+          );
+      // expensesProvider reloads because it watches the recurring items.
+      await container.read(expensesProvider.future);
+
+      expect(expenses(), hasLength(before + 1));
+      expect(expenses().where((e) => e.title == 'Netflix'), hasLength(1));
+      // The seed rent was not generated again.
+      expect(expenses().where((e) => e.recurringId == 'rent'), hasLength(1));
+      expect(
+        container.read(billsSummaryProvider).fixedTotalKurus,
+        911500 + 19999,
+      );
+    },
+  );
+
+  test('rent is never added twice, even after reloading', () async {
+    container.invalidate(expensesProvider);
+    await container.read(expensesProvider.future);
+    container.invalidate(expensesProvider);
+    await container.read(expensesProvider.future);
+
     expect(
-      container.read(billsSummaryProvider).fixedTotalKurus,
-      911500 + 19999,
+      backend.expenses.of(testUserId).where((e) => e.recurringId == 'rent'),
+      hasLength(1),
     );
   });
 }

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/error_messages.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/labeled_text_field.dart';
+import '../../../../core/widgets/save_button.dart';
 import '../../../auth/data/auth_validators.dart';
 import '../../providers/profile_providers.dart';
-import 'save_button.dart';
 
 /// "Düzenle" on the Profil card: change the display name.
 Future<void> showEditNameSheet(BuildContext context) {
@@ -30,7 +31,7 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
     text: ref.read(displayNameProvider),
   );
   bool _saving = false;
-  bool _failed = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -51,7 +52,7 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
     } else {
       setState(() {
         _saving = false;
-        _failed = true;
+        _error = saveErrorMessage;
       });
     }
   }
@@ -82,7 +83,7 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: AppSpacing.sectionGap),
-            SaveButton(onPressed: _save, saving: _saving, failed: _failed),
+            SaveButton(onPressed: _save, saving: _saving, errorText: _error),
           ],
         ),
       ),

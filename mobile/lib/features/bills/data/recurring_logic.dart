@@ -54,18 +54,24 @@ Expense expenseForRecurring(RecurringExpense r, DateTime date) => Expense(
   recurringId: r.id,
 );
 
-/// The expense recorded when [bill] is paid on [today].
-Expense expenseForPaidBill(Bill bill, DateTime today) => Expense(
-  id: 'bill-paid-${bill.id}',
-  title: '${bill.type.label} faturası',
-  amountKurus: bill.amountKurus,
-  category: ExpenseCategory.fatura,
-  date: dateOnly(today),
-  owner: bill.owner,
-  source: ExpenseSource.manual,
-  badge: bill.type.badge,
-  billId: bill.id,
-);
+/// The expense title for a paid bill, e.g. "Elektrik faturası". The same
+/// text is sent to mark_bill_paid.
+String paidBillTitle(Bill bill) => '${bill.type.label} faturası';
+
+/// The expense recorded when [bill] is paid on [today]. [id] is the one the
+/// database gave it (mark_bill_paid).
+Expense expenseForPaidBill(Bill bill, DateTime today, {required String id}) =>
+    Expense(
+      id: id,
+      title: paidBillTitle(bill),
+      amountKurus: bill.amountKurus,
+      category: ExpenseCategory.fatura,
+      date: dateOnly(today),
+      owner: bill.owner,
+      source: ExpenseSource.manual,
+      badge: bill.type.badge,
+      billId: bill.id,
+    );
 
 /// "Her ayın 1'i", "Her ayın 6'sı", "Her ayın 20'si" …
 String dayOfMonthLabel(int day) => "Her ayın ${trNumberSuffix(day)}";

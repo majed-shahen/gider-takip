@@ -320,6 +320,12 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   (₺100,00 / 3 → payer 3334, the others 3333 each). Used for manual shared expenses, the shared
   part of a receipt, paid group bills and group recurring expenses.
 - **`handle_new_user()`** trigger on `auth.users` → creates the `profiles` row.
+- **`mark_bill_paid(bill_id, title, badge)`** → `expense_id` and **`undo_bill_paid(bill_id)`**
+  (migration 0009): the bill update and its expense in one transaction, so a paid bill never
+  lacks its expense. Security **invoker**: RLS and the guard triggers apply as for the app.
+  Paying twice returns the same expense. Personal bills only for now (group bills: groups step).
+- **Recurring expenses** need no function: the app inserts this month's missing ones with upsert
+  "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
   `guard_expense_update` (owner and group never change; a group expense's amount never changes)
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`

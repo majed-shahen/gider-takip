@@ -29,7 +29,7 @@ final historyFilterProvider =
 /// The Geçmiş list: filtered by search + chip, grouped by day.
 final historyGroupsProvider = Provider<List<ExpenseDayGroup>>((ref) {
   final filtered = filterExpenses(
-    ref.watch(expensesProvider),
+    ref.watch(loadedExpensesProvider),
     query: ref.watch(historySearchProvider),
     filter: ref.watch(historyFilterProvider),
   );

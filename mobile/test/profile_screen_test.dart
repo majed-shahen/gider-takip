@@ -177,10 +177,7 @@ void main() {
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'),
-      findsOneWidget,
-    );
+    expect(find.text('Kaydedilemedi. Tekrar dene.'), findsOneWidget);
     expect(find.text('Adını düzenle'), findsOneWidget); // sheet still open
     expect(backend.profiles.rows[testUserId]!.displayName, 'Majed');
   });

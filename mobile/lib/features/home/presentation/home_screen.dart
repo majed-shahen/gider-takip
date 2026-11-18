@@ -5,8 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/expense_list_tile.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../expenses/providers/expenses_provider.dart';
 import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/home_header.dart';
@@ -86,21 +90,56 @@ class HomeScreen extends ConsumerWidget {
                     vertical: 4,
                     horizontal: 14,
                   ),
-                  child: Column(
-                    children: [
-                      for (final (i, e) in expenses.indexed)
-                        ExpenseListTile.fromExpense(
-                          e,
-                          subtitle: '${e.category.label} · ${e.source.label}',
-                          showDivider: i < expenses.length - 1,
-                        ),
-                    ],
+                  child: AsyncStateView(
+                    values: [ref.watch(expensesProvider)],
+                    onRetry: () => reloadExpenses(ref),
+                    builder: (_) => expenses.isEmpty
+                        ? const _NoExpenses()
+                        : Column(
+                            children: [
+                              for (final (i, e) in expenses.indexed)
+                                ExpenseListTile.fromExpense(
+                                  e,
+                                  subtitle:
+                                      '${e.category.label} · ${e.source.label}',
+                                  showDivider: i < expenses.length - 1,
+                                ),
+                            ],
+                          ),
                   ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A new account: no expenses yet.
+class _NoExpenses extends StatelessWidget {
+  const _NoExpenses();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Column(
+        children: [
+          IconTile.icon(
+            Icons.receipt_long_outlined,
+            colors: CategoryColor.neutral,
+          ),
+          const SizedBox(height: 12),
+          Text('Henüz harcama yok', style: AppTextStyles.sectionTitleSmall),
+          const SizedBox(height: 4),
+          Text(
+            '+ butonuyla ilk giderini ekle.',
+            style: AppTextStyles.small,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }

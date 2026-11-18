@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0008). The last statement shows a table:
+-- run it once (after migrations 0001–0009). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -41,6 +41,7 @@ declare
   v_e      uuid;     -- the shared test expense
   v_r      uuid;     -- A's test receipt (one shared item)
   v_item   uuid;     -- its item (RETURNING tests the items read policy too)
+  v_bill   uuid;     -- A's test bill (0009 payment functions)
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -459,6 +460,45 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'A closed group cannot be joined again', 'error: invalid_invite_code', coalesce(v, 'NULL')));
+
+    -- ---- 13b. Bill payment functions (0009) -----------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date)
+      values (v_a, 'su', 21000, current_date)
+      returning id into v_bill;
+      perform public.mark_bill_paid(v_bill, 'Su faturası', 'Su');
+      perform public.mark_bill_paid(v_bill, 'Su faturası', 'Su'); -- second tap
+      select (select count(*) from public.expenses where bill_id = v_bill)::text || '|'
+          || (select (paid_at is not null)::text from public.bills where id = v_bill)
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'mark_bill_paid twice: one expense, bill paid (expenses|paid)', '1|true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.undo_bill_paid(v_bill);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot undo (or pay) A''s bill', 'error: bill_not_found', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.undo_bill_paid(v_bill);
+      select (select count(*) from public.expenses where bill_id = v_bill)::text || '|'
+          || (select (paid_at is not null)::text from public.bills where id = v_bill)
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'undo_bill_paid: expense gone, bill unpaid (expenses|paid)', '0|false', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

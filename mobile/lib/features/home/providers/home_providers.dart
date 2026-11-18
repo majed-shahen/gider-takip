@@ -43,5 +43,5 @@ final homeSummaryProvider = Provider<HomeSummary>((ref) {
 
 /// The three newest expenses for "Son harcamalar".
 final recentExpensesProvider = Provider<List<Expense>>(
-  (ref) => ref.watch(expensesProvider).take(3).toList(),
+  (ref) => ref.watch(loadedExpensesProvider).take(3).toList(),
 );

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/error_messages.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
@@ -19,35 +21,75 @@ Future<void> showMarkPaidSheet(BuildContext context, Bill bill) {
   );
 }
 
-class _MarkPaidSheet extends ConsumerWidget {
+class _MarkPaidSheet extends ConsumerStatefulWidget {
   const _MarkPaidSheet({required this.bill, required this.screenContext});
 
   final Bill bill;
 
-  /// The Bills screen; the SnackBar is shown there, not in the sheet.
+  /// The Bills screen; the SnackBars are shown there, not in the sheet.
   final BuildContext screenContext;
 
-  void _markPaid(BuildContext sheetContext, WidgetRef ref) {
+  @override
+  ConsumerState<_MarkPaidSheet> createState() => _MarkPaidSheetState();
+}
+
+class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
+  bool _saving = false;
+  String? _error;
+
+  Bill get _bill => widget.bill;
+
+  void _showOnScreen(SnackBar snackBar) {
+    ScaffoldMessenger.of(widget.screenContext)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(snackBar);
+  }
+
+  /// Bill update + expense in one transaction (mark_bill_paid). The sheet
+  /// closes only once it's saved.
+  Future<void> _markPaid() async {
+    if (_saving) return;
     // Kept so "Geri al" still works after this sheet is closed.
     final notifier = ref.read(billsProvider.notifier);
-    notifier.markPaid(bill.id);
-    Navigator.of(sheetContext).pop();
+    setState(() => _saving = true);
+    try {
+      await notifier.markPaid(_bill.id);
+    } catch (error) {
+      // Logged by the repository.
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = saveErrorMessageFor(error);
+      });
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
 
-    ScaffoldMessenger.of(screenContext)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${bill.type.label} ödendi'),
-          action: SnackBarAction(
-            label: 'Geri al',
-            onPressed: () => notifier.undoMarkPaid(bill.id),
-          ),
+    _showOnScreen(
+      SnackBar(
+        content: Text('${_bill.type.label} ödendi'),
+        action: SnackBarAction(
+          label: 'Geri al',
+          onPressed: () => _undo(notifier),
         ),
-      );
+      ),
+    );
+  }
+
+  /// "Geri al" (undo_bill_paid). The sheet is closed by then, so a failure
+  /// is shown on the Bills screen.
+  Future<void> _undo(BillsNotifier notifier) async {
+    try {
+      await notifier.undoMarkPaid(_bill.id);
+    } catch (error) {
+      if (!widget.screenContext.mounted) return;
+      _showOnScreen(SnackBar(content: Text(saveErrorMessageFor(error))));
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenPaddingH,
@@ -61,30 +103,37 @@ class _MarkPaidSheet extends ConsumerWidget {
         children: [
           Row(
             children: [
-              IconTile.icon(bill.type.icon, colors: bill.type.colors),
+              IconTile.icon(_bill.type.icon, colors: _bill.type.colors),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(bill.type.label, style: AppTextStyles.sectionTitle),
+                    Text(_bill.type.label, style: AppTextStyles.sectionTitle),
                     Text(
-                      'Son ödeme ${formatTrDate(bill.dueDate)}',
+                      'Son ödeme ${formatTrDate(_bill.dueDate)}',
                       style: AppTextStyles.small,
                     ),
                   ],
                 ),
               ),
               Text(
-                formatKurus(bill.amountKurus),
+                formatKurus(_bill.amountKurus),
                 style: AppTextStyles.amountSmall,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sectionGap),
+          if (_error != null) ...[
+            Text(
+              _error!,
+              style: AppTextStyles.small.copyWith(color: AppColors.danger),
+            ),
+            const SizedBox(height: 8),
+          ],
           FilledButton(
-            onPressed: () => _markPaid(context, ref),
-            child: const Text('Ödendi olarak işaretle'),
+            onPressed: _saving ? null : _markPaid,
+            child: Text(_saving ? 'Kaydediliyor…' : 'Ödendi olarak işaretle'),
           ),
         ],
       ),

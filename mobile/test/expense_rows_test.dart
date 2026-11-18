@@ -1,0 +1,130 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:mobile/core/errors/error_messages.dart';
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/core/models/expense_category.dart';
+import 'package:mobile/features/bills/data/bill.dart';
+import 'package:mobile/features/bills/data/bills_repository.dart';
+import 'package:mobile/features/expenses/data/expense_repository.dart';
+
+void main() {
+  group('expenseFromRow (public.expenses → Expense)', () {
+    Map<String, dynamic> row({String? key = 'market', String? groupId}) => {
+      'id': '1b2c',
+      'title': 'ŞOK Market',
+      'amount_kurus': 18340,
+      'spent_at': '2026-11-17T21:00:00+00:00', // 18 Nov 00:00 in Istanbul
+      'note': null,
+      'badge': 'ŞOK',
+      'source': 'receipt',
+      'group_id': groupId,
+      'bill_id': null,
+      'recurring_id': null,
+      'categories': key == null ? null : {'key': key},
+    };
+
+    test('maps every column', () {
+      final e = expenseFromRow(row());
+      expect(e.id, '1b2c');
+      expect(e.title, 'ŞOK Market');
+      expect(e.amountKurus, 18340);
+      expect(e.category, ExpenseCategory.market);
+      expect(e.source, ExpenseSource.receipt);
+      expect(e.badge, 'ŞOK');
+      expect(e.owner, ExpenseOwner.me);
+      expect(e.date, DateTime.parse('2026-11-17T21:00:00Z').toLocal());
+    });
+
+    test('unknown or missing category key → Diğer', () {
+      expect(
+        expenseFromRow(row(key: 'sebzeMeyve')).category,
+        ExpenseCategory.diger,
+      );
+      expect(expenseFromRow(row(key: null)).category, ExpenseCategory.diger);
+    });
+
+    test('a group expense is shared', () {
+      expect(expenseFromRow(row(groupId: 'g1')).owner, ExpenseOwner.shared);
+    });
+  });
+
+  group('expenseToRow (Expense → insert)', () {
+    test('local day is sent as its exact instant, personal', () {
+      final day = DateTime(2026, 11, 18);
+      final r = expenseToRow(
+        Expense(
+          id: '',
+          title: 'Kafe',
+          amountKurus: 9500,
+          category: ExpenseCategory.yemeIcme,
+          date: day,
+          owner: ExpenseOwner.me,
+          source: ExpenseSource.manual,
+        ),
+        userId: 'u1',
+        categoryId: 'c1',
+      );
+      expect(r['user_id'], 'u1');
+      expect(r['category_id'], 'c1');
+      expect(r['amount_kurus'], 9500);
+      expect(r['source'], 'manual');
+      expect(DateTime.parse(r['spent_at']! as String).toLocal(), day);
+      expect(r.containsKey('group_id'), isFalse); // always personal for now
+      expect(r['recurring_month'], isNull);
+    });
+
+    test('a recurring expense gets the 1st of its month', () {
+      final r = expenseToRow(
+        Expense(
+          id: '',
+          title: 'Kira',
+          amountKurus: 750000,
+          category: ExpenseCategory.kira,
+          date: DateTime(2026, 2, 28),
+          owner: ExpenseOwner.me,
+          source: ExpenseSource.manual,
+          recurringId: 'r1',
+        ),
+        userId: 'u1',
+        categoryId: 'c1',
+      );
+      expect(r['recurring_id'], 'r1');
+      expect(r['recurring_month'], '2026-02-01');
+    });
+  });
+
+  test('billFromRow and dateOnlyString', () {
+    final bill = billFromRow({
+      'id': 'b1',
+      'type': 'dogalgaz',
+      'amount_kurus': 50000,
+      'due_date': '2026-11-20',
+      'paid_at': null,
+      'group_id': null,
+    });
+    expect(bill.type, BillType.dogalgaz);
+    expect(bill.dueDate, DateTime(2026, 11, 20));
+    expect(bill.isPaid, isFalse);
+    expect(dateOnlyString(DateTime(2026, 3, 5)), '2026-03-05');
+  });
+
+  test('error messages: network vs other', () {
+    expect(
+      loadErrorMessageFor(const SocketException('x')),
+      networkErrorMessage,
+    );
+    expect(loadErrorMessageFor(TimeoutException('x')), networkErrorMessage);
+    // How Supabase's database client reports a missing connection.
+    expect(
+      saveErrorMessageFor(
+        Exception('ClientException with SocketException: Failed host lookup'),
+      ),
+      networkErrorMessage,
+    );
+    expect(loadErrorMessageFor(StateError('x')), loadErrorMessage);
+    expect(saveErrorMessageFor(StateError('x')), saveErrorMessage);
+  });
+}

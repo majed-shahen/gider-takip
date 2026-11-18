@@ -1,9 +1,11 @@
-import '../../../core/models/expense.dart';
-import '../../../core/models/expense_category.dart';
-import '../../../core/utils/date_utils.dart';
-import '../../bills/data/sample_bills.dart';
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/core/models/expense_category.dart';
+import 'package:mobile/core/utils/date_utils.dart';
 
-/// In-memory seed data until Supabase is added. Newest first.
+import 'sample_bills.dart';
+
+/// Test data: the test user's expenses in the fake backend (FakeBackend).
+/// Newest first. (Moved from lib/: real users start with no expenses.)
 ///
 /// The first three rows are the ones in docs/design/screens/Home.dc.html, and
 /// the amounts add up to ₺13.680 so the balance card matches the mockup.

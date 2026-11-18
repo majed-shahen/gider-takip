@@ -10,6 +10,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/icon_tile.dart';
 import '../../expenses/providers/expenses_provider.dart';
@@ -31,10 +32,9 @@ class BillsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final today = DateTime.now();
-    final bills = ref.watch(billsProvider);
-    final recurring = ref.watch(recurringExpensesProvider);
-    final expenses = ref.watch(expensesProvider);
+    final billsState = ref.watch(billsProvider);
+    final recurringState = ref.watch(recurringExpensesProvider);
+    final expensesState = ref.watch(expensesProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -48,42 +48,67 @@ class BillsScreen extends ConsumerWidget {
           children: [
             _buildHeader(context),
             const SizedBox(height: _gap),
-            const _SummaryCard(),
-            const SizedBox(height: _gap),
-            Text('Her ay otomatik', style: AppTextStyles.label),
-            const SizedBox(height: _gap),
-            _RowsCard(
-              emptyText: 'Tekrarlanan gider yok',
-              rows: [
-                for (final (i, r) in recurring.indexed)
-                  _recurringRow(
-                    r,
-                    expenses: expenses,
-                    today: today,
-                    showDivider: i < recurring.length - 1,
-                  ),
-              ],
+            AsyncStateView(
+              values: [billsState, recurringState, expensesState],
+              onRetry: () => reloadExpenses(ref),
+              builder: (context) => _buildContent(
+                context,
+                bills: billsState.requireValue,
+                recurring: recurringState.requireValue,
+                expenses: expensesState.requireValue,
+              ),
             ),
-            const SizedBox(height: _gap),
-            Text('Faturalar', style: AppTextStyles.label),
-            const SizedBox(height: _gap),
-            _RowsCard(
-              emptyText: 'Henüz fatura yok',
-              rows: [
-                for (final (i, bill) in bills.indexed)
-                  _billRow(
-                    context,
-                    bill,
-                    today: today,
-                    showDivider: i < bills.length - 1,
-                  ),
-              ],
-            ),
-            const SizedBox(height: _gap),
-            const _ReminderToggle(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context, {
+    required List<Bill> bills,
+    required List<RecurringExpense> recurring,
+    required List<Expense> expenses,
+  }) {
+    final today = DateTime.now();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SummaryCard(),
+        const SizedBox(height: _gap),
+        Text('Her ay otomatik', style: AppTextStyles.label),
+        const SizedBox(height: _gap),
+        _RowsCard(
+          emptyText: 'Tekrarlanan gider yok',
+          rows: [
+            for (final (i, r) in recurring.indexed)
+              _recurringRow(
+                r,
+                expenses: expenses,
+                today: today,
+                showDivider: i < recurring.length - 1,
+              ),
+          ],
+        ),
+        const SizedBox(height: _gap),
+        Text('Faturalar', style: AppTextStyles.label),
+        const SizedBox(height: _gap),
+        _RowsCard(
+          emptyText: 'Henüz fatura yok',
+          rows: [
+            for (final (i, bill) in bills.indexed)
+              _billRow(
+                context,
+                bill,
+                today: today,
+                showDivider: i < bills.length - 1,
+              ),
+          ],
+        ),
+        const SizedBox(height: _gap),
+        const _ReminderToggle(),
+      ],
     );
   }
 

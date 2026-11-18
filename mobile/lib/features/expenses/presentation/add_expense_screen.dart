@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/errors/error_messages.dart';
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/router/app_routes.dart';
@@ -12,7 +13,8 @@ import '../../../core/widgets/amount_input_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/labeled_section.dart';
-import '../../../core/widgets/segmented_toggle.dart';
+import '../../../core/widgets/owner_toggle.dart';
+import '../../../core/widgets/save_button.dart';
 import '../../budget/data/budget_progress.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../providers/expenses_provider.dart';
@@ -30,7 +32,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   int _amountKurus = 0;
   ExpenseCategory? _category;
   DateTime _date = _today();
-  ExpenseOwner _owner = ExpenseOwner.me;
+  bool _saving = false;
+  String? _error;
 
   final _noteController = TextEditingController();
   late final _dateController = TextEditingController(text: formatTrDate(_date));
@@ -72,26 +75,44 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     });
   }
 
-  void _save() {
+  /// Saves to public.expenses; the form closes only once it's saved.
+  Future<void> _save() async {
+    if (_saving) return;
     final category = _category!;
     final note = _noteController.text.trim();
     final before = budgetFor(ref.read(budgetProgressProvider), category);
 
-    ref
-        .read(expensesProvider.notifier)
-        .add(
-          Expense(
-            // Temporary local id; Supabase will assign real ids.
-            id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-            title: note.isNotEmpty ? note : category.label,
-            amountKurus: _amountKurus,
-            category: category,
-            date: _date,
-            owner: _owner,
-            source: ExpenseSource.manual,
-            note: note.isNotEmpty ? note : null,
-          ),
-        );
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(expensesProvider.notifier)
+          .add(
+            Expense(
+              id: '', // given by the database
+              title: note.isNotEmpty ? note : category.label,
+              amountKurus: _amountKurus,
+              category: category,
+              date: _date,
+              // Personal until groups exist (see OwnerToggle).
+              owner: ExpenseOwner.me,
+              source: ExpenseSource.manual,
+              note: note.isNotEmpty ? note : null,
+            ),
+          );
+    } catch (error) {
+      // Logged by the repository; the form stays so nothing is lost. Shown
+      // above the button (a SnackBar would cover it and block a retry).
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = saveErrorMessageFor(error);
+      });
+      return;
+    }
+    if (!mounted) return;
 
     // Warn when this expense pushed its category to 80 % or over the limit.
     // The app-wide ScaffoldMessenger keeps the SnackBar visible on Home.
@@ -152,12 +173,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                 AppSpacing.screenPaddingH,
                 AppSpacing.screenPaddingBottom,
               ),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _canSave ? _save : null,
-                  child: const Text('Kaydet'),
-                ),
+              child: SaveButton(
+                onPressed: _canSave ? _save : null,
+                saving: _saving,
+                errorText: _error,
               ),
             ),
           ],
@@ -237,17 +256,5 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
   }
 
-  Widget _buildOwner() {
-    return LabeledSection(
-      label: 'Bu gider kime ait?',
-      child: SegmentedToggle<ExpenseOwner>(
-        options: const [
-          (ExpenseOwner.me, 'Sadece bana'),
-          (ExpenseOwner.shared, 'Ortak ev'),
-        ],
-        selected: _owner,
-        onChanged: (owner) => setState(() => _owner = owner),
-      ),
-    );
-  }
+  Widget _buildOwner() => const OwnerToggle(label: 'Bu gider kime ait?');
 }

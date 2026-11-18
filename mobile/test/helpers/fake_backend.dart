@@ -6,9 +6,17 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mobile/features/auth/data/app_user.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/features/bills/providers/bills_providers.dart';
+import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
+
+import 'fake_data_repositories.dart';
+import 'sample_bills.dart';
+import 'sample_expenses.dart';
+
+export 'fake_data_repositories.dart';
 
 /// The test account, already registered in every [FakeBackend].
 const testEmail = 'majed@example.com';
@@ -27,6 +35,13 @@ class FakeBackend {
       displayName: 'Majed',
       monthlyIncomeKurus: 2200000,
     );
+    // The test user's data = the mockup numbers (₺13.680 spent, 4 bills,
+    // rent). Reversed, so the newest sample is the "last added" row and
+    // comes first on its day, like `created_at desc`.
+    final now = DateTime.now();
+    expenses.of(testUserId).addAll(buildSampleExpenses(now).reversed);
+    bills.billsOf(testUserId).addAll(buildSampleBills(now));
+    bills.recurringOf(testUserId).addAll(sampleRecurringExpenses);
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
     if (signedIn) {
@@ -36,17 +51,31 @@ class FakeBackend {
 
   late final FakeAuthRepository auth;
   final profiles = FakeProfileRepository();
+  final expenses = FakeExpenseRepository();
+  late final bills = FakeBillsRepository(expenses);
 
   List<Override> get overrides => [
     authRepositoryProvider.overrideWithValue(auth),
     profileRepositoryProvider.overrideWithValue(profiles),
+    expenseRepositoryProvider.overrideWithValue(expenses),
+    billsRepositoryProvider.overrideWithValue(bills),
   ];
 
+  /// Like the app: no automatic retries, so a failure stays visible (and no
+  /// retry timers are left running at the end of a test).
+  static Duration? noRetry(int _, Object _) => null;
+
   ProviderContainer container() {
-    final container = ProviderContainer(overrides: overrides);
+    final container = ProviderContainer(overrides: overrides, retry: noRetry);
     // Build authProvider now (it subscribes to auth events).
     container.read(authProvider);
     return container;
+  }
+
+  /// Waits until the signed-in user's data is loaded (for provider tests).
+  static Future<void> loaded(ProviderContainer container) async {
+    await container.read(expensesProvider.future);
+    await container.read(billsProvider.future);
   }
 }
 

@@ -40,7 +40,7 @@ final budgetLimitsProvider =
 final budgetProgressProvider = Provider<List<CategoryBudget>>(
   (ref) => computeBudgetProgress(
     ref.watch(budgetLimitsProvider),
-    ref.watch(expensesProvider),
+    ref.watch(loadedExpensesProvider),
     DateTime.now(),
   ),
 );

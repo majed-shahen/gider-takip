@@ -20,6 +20,9 @@ Future<FakeBackend> pumpApp(
   bool signedIn = true,
   bool skipSplash = true,
   FakeBackend? backend,
+  // false: don't wait for everything to settle, e.g. to see a loading
+  // spinner (which never settles).
+  bool settle = true,
 }) async {
   // Tests have no network; fall back to the default font.
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -31,6 +34,7 @@ Future<FakeBackend> pumpApp(
   final fake = backend ?? FakeBackend(signedIn: signedIn);
   await tester.pumpWidget(
     ProviderScope(
+      retry: FakeBackend.noRetry,
       overrides: [
         // Skip the splash; the guard then sends signed-in users to Home.
         if (skipSplash)
@@ -41,6 +45,15 @@ Future<FakeBackend> pumpApp(
     ),
   );
   // The splash runs on a timer; its tests advance time themselves.
-  if (skipSplash) await tester.pumpAndSettle();
+  if (skipSplash) {
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      // Enough frames for the redirect to Home and the page fade.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+  }
   return fake;
 }

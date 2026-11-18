@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/utils/debug_log.dart';
 import 'profile.dart';
 
 /// Reads and writes the signed-in user's profile. The app uses
@@ -22,25 +23,41 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   static const _table = 'profiles';
 
+  // logErrors: the original error is printed in debug builds, then rethrown.
+
   @override
-  Future<Profile> fetch(String userId) async {
-    final row = await _db
-        .from(_table)
-        .select('display_name, monthly_income_kurus')
-        .eq('id', userId)
-        .single();
-    return Profile(
-      displayName: row['display_name'] as String,
-      // bigint arrives as a JSON integer, so it is a Dart int (never double).
-      monthlyIncomeKurus: row['monthly_income_kurus'] as int,
-    );
-  }
+  Future<Profile> fetch(String userId) => logErrors(
+    'ProfileRepository.fetch',
+    () async {
+      final row = await _db
+          .from(_table)
+          .select('display_name, monthly_income_kurus')
+          .eq('id', userId)
+          .single();
+      return Profile(
+        displayName: row['display_name'] as String,
+        // bigint arrives as a JSON integer, so it is a Dart int (never double).
+        monthlyIncomeKurus: row['monthly_income_kurus'] as int,
+      );
+    },
+  );
 
   @override
   Future<void> updateDisplayName(String userId, String displayName) =>
-      _db.from(_table).update({'display_name': displayName}).eq('id', userId);
+      logErrors(
+        'ProfileRepository.updateDisplayName',
+        () => _db
+            .from(_table)
+            .update({'display_name': displayName})
+            .eq('id', userId),
+      );
 
   @override
-  Future<void> updateMonthlyIncome(String userId, int kurus) =>
-      _db.from(_table).update({'monthly_income_kurus': kurus}).eq('id', userId);
+  Future<void> updateMonthlyIncome(String userId, int kurus) => logErrors(
+    'ProfileRepository.updateMonthlyIncome',
+    () => _db
+        .from(_table)
+        .update({'monthly_income_kurus': kurus})
+        .eq('id', userId),
+  );
 }

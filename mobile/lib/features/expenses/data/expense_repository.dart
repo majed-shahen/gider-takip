@@ -1,0 +1,140 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/data/category_lookup.dart';
+import '../../../core/models/expense.dart';
+import '../../../core/models/expense_category.dart';
+import '../../../core/utils/debug_log.dart';
+
+/// Reads and writes the signed-in user's personal expenses. The app uses
+/// [SupabaseExpenseRepository]; tests use a fake. Methods throw on error;
+/// the original error is logged in debug builds.
+abstract class ExpenseRepository {
+  /// Personal expenses (group_id is null), newest first.
+  Future<List<Expense>> fetchPersonal(String userId);
+
+  /// Saves [expense] and returns it with its database id.
+  Future<Expense> add(String userId, Expense expense);
+
+  /// Saves this month's recurring expenses (rent...). One that already exists
+  /// for its recurring item and month is skipped, never duplicated.
+  Future<void> addRecurring(String userId, List<Expense> expenses);
+
+  Future<void> remove(String expenseId);
+}
+
+/// public.expenses via PostgREST. RLS (0004/0007) lets a user see and write
+/// only their own personal rows.
+class SupabaseExpenseRepository implements ExpenseRepository {
+  SupabaseExpenseRepository(this._db, this._categories);
+
+  final SupabaseClient _db;
+  final CategoryLookup _categories;
+
+  static const _table = 'expenses';
+
+  /// The columns [expenseFromRow] needs; the category key comes along.
+  static const _columns =
+      'id, title, amount_kurus, spent_at, note, badge, source, group_id, '
+      'bill_id, recurring_id, categories(key)';
+
+  @override
+  Future<List<Expense>> fetchPersonal(String userId) =>
+      logErrors('ExpenseRepository.fetchPersonal', () async {
+        final rows = await _db
+            .from(_table)
+            .select(_columns)
+            .eq('user_id', userId)
+            .isFilter('group_id', null)
+            .order('spent_at', ascending: false)
+            .order('created_at', ascending: false);
+        return [for (final row in rows) expenseFromRow(row)];
+      });
+
+  @override
+  Future<Expense> add(String userId, Expense expense) =>
+      logErrors('ExpenseRepository.add', () async {
+        final row = await _db
+            .from(_table)
+            .insert(await _toRow(userId, expense))
+            .select(_columns)
+            .single();
+        return expenseFromRow(row);
+      });
+
+  @override
+  Future<void> addRecurring(String userId, List<Expense> expenses) =>
+      logErrors('ExpenseRepository.addRecurring', () async {
+        if (expenses.isEmpty) return;
+        // ON CONFLICT DO NOTHING on the plain unique constraint
+        // expenses_recurring_month_unique (recurring_id, recurring_month).
+        await _db
+            .from(_table)
+            .upsert(
+              [for (final e in expenses) await _toRow(userId, e)],
+              onConflict: 'recurring_id,recurring_month',
+              ignoreDuplicates: true,
+            );
+      });
+
+  @override
+  Future<void> remove(String expenseId) => logErrors(
+    'ExpenseRepository.remove',
+    () => _db.from(_table).delete().eq('id', expenseId),
+  );
+
+  Future<Map<String, Object?>> _toRow(String userId, Expense expense) async =>
+      expenseToRow(
+        expense,
+        userId: userId,
+        categoryId: await _categories.idFor(expense.category),
+      );
+}
+
+/// A public.expenses row (with embedded `categories(key)`) → [Expense].
+Expense expenseFromRow(Map<String, dynamic> row) {
+  final category = row['categories'] as Map<String, dynamic>?;
+  return Expense(
+    id: row['id'] as String,
+    title: row['title'] as String,
+    // bigint arrives as a JSON integer → Dart int, never double.
+    amountKurus: row['amount_kurus'] as int,
+    category: ExpenseCategory.fromKey(category?['key'] as String?),
+    // Stored as an instant; shown in the phone's local time.
+    date: DateTime.parse(row['spent_at'] as String).toLocal(),
+    owner: row['group_id'] == null ? ExpenseOwner.me : ExpenseOwner.shared,
+    source: ExpenseSource.values.byName(row['source'] as String),
+    note: row['note'] as String?,
+    badge: row['badge'] as String?,
+    billId: row['bill_id'] as String?,
+    recurringId: row['recurring_id'] as String?,
+  );
+}
+
+/// [Expense] → the columns to insert. Always personal (group_id null): shared
+/// expenses come with groups.
+Map<String, Object?> expenseToRow(
+  Expense expense, {
+  required String userId,
+  required String categoryId,
+}) {
+  final date = expense.date;
+  return {
+    'user_id': userId,
+    'title': expense.title,
+    'amount_kurus': expense.amountKurus,
+    'category_id': categoryId,
+    // The exact instant (local midnight for a picked day), so the day and
+    // month are right in any time zone.
+    'spent_at': date.toUtc().toIso8601String(),
+    'note': expense.note,
+    'badge': expense.badge,
+    'source': expense.source.name,
+    'bill_id': expense.billId,
+    'recurring_id': expense.recurringId,
+    // Which month a recurring expense belongs to: always the 1st.
+    'recurring_month': expense.recurringId == null
+        ? null
+        : '${date.year.toString().padLeft(4, '0')}-'
+              '${date.month.toString().padLeft(2, '0')}-01',
+  };
+}

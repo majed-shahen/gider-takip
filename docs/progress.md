@@ -2,10 +2,10 @@
 
 Last updated: 18 November 2026
 
-## Done (tasks 1–12)
+## Done (tasks 1–13)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 127 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 149 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -21,6 +21,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 10 | Seamless splash handoff | `54439b9` | The first Flutter frame matches the native splash exactly (`SplashGeometry`, with tests), so there is no jump. The receipt animates into the split-receipts layout, then the wordmark fades in. Splash → Onboarding/Home is a fade instead of a hard cut. The native splash has the same size on all Android versions (240 dp), and the launcher icon's receipt is larger. |
 | 11 | Real authentication (Supabase step 1) | — (not committed) | Packages: `supabase_flutter`, `flutter_dotenv`. URL + publishable key from gitignored `mobile/.env` (`.env.example` committed); `SupabaseConfig` refuses a secret/service_role key. `AuthRepository` (Supabase / fake for tests) behind `authProvider`: sign up with `display_name` metadata (the 0002 trigger fills `profiles`), sign in, sign out, auth events drive the router guard, the session survives restarts. Supabase errors → `AuthFailureKind` → Turkish messages (wrong password, email used, weak password, no internet, email not confirmed, too many tries). With "Confirm email" on, Register says so and opens Giriş. Name and monthly income are read from and saved to `public.profiles` (`profileProvider`); the sheets close only after saving and show an error otherwise. Release builds got the `INTERNET` permission. |
 | 12 | Bottom sheets above the navigation bar | — (not committed) | Fix: on Android with 3-button navigation the last button of every sheet was behind the nav bar (the app is edge-to-edge and `useSafeArea` only protects the top). New shared `showAppBottomSheet` (`core/widgets/app_bottom_sheet.dart`) lifts the content by the keyboard or the nav bar, whichever is taller; all 5 sheets use it. Widget test with a bottom view padding, plus a control test that shows the old behaviour. |
+| 13 | Expenses, bills, rent on Supabase (step 2) | — (not committed) | `ExpenseRepository` and `BillsRepository` (Supabase + in-memory fakes for tests); `expensesProvider`, `billsProvider`, `recurringExpensesProvider` are `AsyncNotifier`s that load the user's personal rows and save before changing the list. Categories mapped by `key` (`CategoryLookup`; unknown key → new `ExpenseCategory.diger`). Migration 0009: `mark_bill_paid` / `undo_bill_paid` (bill + expense in one transaction). Rent: this month's missing expense inserted with upsert-ignore-duplicates on `unique (recurring_id, recurring_month)`. Sample seeds removed from the app (now test data only); new users start empty with "Henüz harcama yok" on Home/History. Shared `AsyncStateView`: loader on first load, Turkish error + "Tekrar dene"; no automatic retries. Saves show errors inline (never a SnackBar over the button). "Ortak ev" disabled with a hint until groups exist (`OwnerToggle`). `logError` prints the original error in debug builds only (repositories, auth, profile). |
 
 ## Not done yet
 
@@ -32,7 +33,9 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - While the app stays open, a recurring expense that becomes due is only created at the next start or when another recurring item is added.
 
 ### Earlier items still open
-- **Backend:** auth and the profile (name, income) use Supabase. Everything else (expenses, bills, recurring expenses, budget limits, the bank and bill-reminder switches) is still in memory and resets on restart or sign-out — next Supabase steps.
+- **Backend:** auth, profile, expenses, bills and recurring expenses use Supabase. Still in memory: budget limits (every user starts with the 4 sample limits), the bank and bill-reminder switches — next Supabase step.
+- **Shared ("Ortak ev"):** disabled until groups exist; every saved expense/bill is personal.
+- **Deleting expenses:** `expensesProvider.remove` exists, but there's no button for it yet.
 - **Auth:** Google sign-in and "Şifremi unuttum" only show "Yakında". There is no deep link yet, so the email-confirmation link opens the browser, not the app.
 - **New accounts start with ₺0 income** (database default) until the user enters it on Profil.
 - **Income:** income can be edited but is a single monthly amount, not separate entries, so History has no "Maaş" income row.
@@ -86,14 +89,15 @@ to the test.
 test again (expected 35 / 35).
 There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
-## Next step: Supabase step 2 — expenses
+## Next step: Supabase step 3 — budget limits and switches
 
-Auth and the profile are done (task 11). Next, one data area per step, same pattern
-(repository in the feature's `data/` folder, fake for tests), following `docs/database.md`:
-- Before starting: fill `mobile/.env`, run the app, register a test account and check that its
-  `profiles` row appears with the name (Table Editor).
-- Step 2: `expensesProvider` → `public.expenses` (categories by `key`). Then bills + recurring
-  expenses, budget limits, and the two switches in `profiles`.
-- Propose the plan and wait for approval before each step.
+Expenses, bills and rent are done (task 13). First:
+- Run `0009_bill_payment_functions.sql` in the SQL Editor, then `supabase/tests/rls_check.sql`
+  (expected 38 / 38).
+- On the phone: new account → empty Home/History; add an expense → row in `expenses`;
+  restart → still there; add rent → one expense, restart → still one; pay a bill and undo it.
+
+Then step 3, same pattern: `budgetLimitsProvider` → `public.budget_limits` (no more sample
+limits), and the bank / bill-reminder switches → `profiles`. Propose the plan first.
 
 Receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`) comes after this; deciding where the AI reading runs is easier once Supabase edge functions are available.

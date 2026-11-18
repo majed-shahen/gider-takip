@@ -33,6 +33,9 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
+      // No automatic retries of failed loads (Riverpod's default): the
+      // screens show the error with "Tekrar dene" and the user decides.
+      retry: (_, _) => null,
       overrides: [splashImageProvider.overrideWithValue(splashImage)],
       child: const App(),
     ),

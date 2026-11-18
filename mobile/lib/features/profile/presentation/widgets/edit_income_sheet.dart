@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/error_messages.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
+import '../../../../core/widgets/save_button.dart';
 import '../../providers/profile_providers.dart';
-import 'save_button.dart';
 
 /// "Aylık gelir (maaş)": change the monthly income.
 Future<void> showEditIncomeSheet(BuildContext context) {
@@ -26,7 +27,7 @@ class _EditIncomeSheet extends ConsumerStatefulWidget {
 class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
   late int _incomeKurus = ref.read(monthlyIncomeProvider);
   bool _saving = false;
-  bool _failed = false;
+  String? _error;
 
   /// Writes to public.profiles; the sheet closes only once it's saved.
   Future<void> _save() async {
@@ -41,7 +42,7 @@ class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
     } else {
       setState(() {
         _saving = false;
-        _failed = true;
+        _error = saveErrorMessage;
       });
     }
   }
@@ -74,7 +75,7 @@ class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
           SaveButton(
             onPressed: _incomeKurus > 0 ? _save : null,
             saving: _saving,
-            failed: _failed,
+            errorText: _error,
           ),
         ],
       ),

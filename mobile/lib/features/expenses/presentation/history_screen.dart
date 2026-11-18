@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/icon_tile.dart';
@@ -58,10 +59,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             _buildSearch(),
             const SizedBox(height: _gap),
             _buildFilters(),
-            if (groups.isEmpty)
-              _buildEmptyState()
-            else
-              for (final group in groups) ..._buildGroup(group),
+            AsyncStateView(
+              values: [ref.watch(expensesProvider)],
+              onRetry: () => reloadExpenses(ref),
+              builder: (_) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (groups.isEmpty)
+                    _buildEmptyState()
+                  else
+                    for (final group in groups) ..._buildGroup(group),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -162,7 +172,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _buildEmptyState() {
-    final hasExpenses = ref.watch(expensesProvider).isNotEmpty;
+    final hasExpenses = ref.watch(loadedExpensesProvider).isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(top: 48),

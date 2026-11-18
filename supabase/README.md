@@ -18,10 +18,11 @@ paste the whole file and press **Run**:
 | 6 | `migrations/0006_seed.sql` | The 10 built-in categories |
 | 7 | `migrations/0007_fix_rls_recursion.sql` | Fixes "infinite recursion detected in policy" on expenses: policies use security definer helpers instead of reading each other's tables |
 | 8 | `migrations/0008_fix_receipts_returning.sql` | Fixes `INSERT … RETURNING` on receipts: the read policy checks `user_id` on the row before calling the helper |
+| 9 | `migrations/0009_bill_payment_functions.sql` | `mark_bill_paid` / `undo_bill_paid`: bill update + its expense in one transaction (security invoker, RLS applies) |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
-- 0001–0004, 0007 and 0008 are meant to run **once** on a fresh project (running them again fails
+- 0001–0004 and 0007–0009 are meant to run **once** on a fresh project (running them again fails
   with "already exists"). 0005 and 0006 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 

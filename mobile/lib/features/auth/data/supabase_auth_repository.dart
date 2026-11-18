@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/utils/debug_log.dart';
 import 'app_user.dart';
 import 'auth_repository.dart';
 
@@ -32,7 +33,9 @@ class SupabaseAuthRepository implements AuthRepository {
       final user = _toAppUser(response.user);
       if (user == null) throw const AuthFailure(AuthFailureKind.unknown);
       return user;
-    } catch (error) {
+    } catch (error, stack) {
+      // The real cause, before it becomes a Turkish message (debug only).
+      logError('SupabaseAuthRepository', error, stack);
       throw mapAuthError(error);
     }
   }
@@ -58,7 +61,9 @@ class SupabaseAuthRepository implements AuthRepository {
       // No session = the email must be confirmed before signing in.
       if (response.session == null) return const SignUpResult(null);
       return SignUpResult(_toAppUser(user));
-    } catch (error) {
+    } catch (error, stack) {
+      // The real cause, before it becomes a Turkish message (debug only).
+      logError('SupabaseAuthRepository', error, stack);
       throw mapAuthError(error);
     }
   }
@@ -69,7 +74,9 @@ class SupabaseAuthRepository implements AuthRepository {
       // Without network this throws and the stored session stays, so the
       // user stays signed in and sees "no internet" instead.
       await _auth.signOut();
-    } catch (error) {
+    } catch (error, stack) {
+      // The real cause, before it becomes a Turkish message (debug only).
+      logError('SupabaseAuthRepository', error, stack);
       throw mapAuthError(error);
     }
   }

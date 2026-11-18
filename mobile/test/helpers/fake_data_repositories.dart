@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/features/bills/data/bill.dart';
+import 'package:mobile/features/bills/data/bills_repository.dart';
+import 'package:mobile/features/bills/data/recurring_logic.dart';
+import 'package:mobile/features/expenses/data/expense_repository.dart';
+
+/// Shared test controls for the in-memory repositories below.
+mixin FakeCalls {
+  /// The next call throws this (e.g. `SocketException('offline')`), once.
+  Object? failNext;
+
+  /// While set, every call waits for it, so a test can see the loading state.
+  Completer<void>? gate;
+
+  Future<void> before() async {
+    final gate = this.gate;
+    if (gate != null) await gate.future;
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+  }
+}
+
+Expense _withId(Expense e, String id) => Expense(
+  id: id,
+  title: e.title,
+  amountKurus: e.amountKurus,
+  category: e.category,
+  date: e.date,
+  owner: e.owner,
+  source: e.source,
+  note: e.note,
+  badge: e.badge,
+  billId: e.billId,
+  recurringId: e.recurringId,
+);
+
+/// Stand-in for public.expenses (personal rows, per user).
+class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
+  final rows = <String, List<Expense>>{};
+  int _nextId = 1;
+
+  List<Expense> of(String userId) => rows.putIfAbsent(userId, () => []);
+
+  @override
+  Future<List<Expense>> fetchPersonal(String userId) async {
+    await before();
+    // Like `order by spent_at desc, created_at desc`: newest day first, and
+    // on the same day the row added last comes first.
+    final rows = of(userId);
+    final indexed = [for (final (i, e) in rows.indexed) (i, e)];
+    indexed.sort((a, b) {
+      final byDate = b.$2.date.compareTo(a.$2.date);
+      return byDate != 0 ? byDate : b.$1.compareTo(a.$1);
+    });
+    return [for (final (_, e) in indexed) e];
+  }
+
+  @override
+  Future<Expense> add(String userId, Expense expense) async {
+    await before();
+    final saved = _withId(expense, 'expense-${_nextId++}');
+    of(userId).add(saved);
+    return saved;
+  }
+
+  @override
+  Future<void> addRecurring(String userId, List<Expense> expenses) async {
+    await before();
+    for (final e in expenses) {
+      // unique (recurring_id, recurring_month): an existing one is skipped.
+      final exists = of(userId).any(
+        (x) =>
+            x.recurringId == e.recurringId &&
+            x.date.year == e.date.year &&
+            x.date.month == e.date.month,
+      );
+      if (!exists) of(userId).add(_withId(e, 'expense-${_nextId++}'));
+    }
+  }
+
+  @override
+  Future<void> remove(String expenseId) async {
+    await before();
+    for (final list in rows.values) {
+      list.removeWhere((e) => e.id == expenseId);
+    }
+  }
+}
+
+/// Stand-in for public.bills + public.recurring_expenses, with the same
+/// behaviour as mark_bill_paid / undo_bill_paid (0009).
+class FakeBillsRepository with FakeCalls implements BillsRepository {
+  FakeBillsRepository(this._expenses);
+
+  final FakeExpenseRepository _expenses;
+  final bills = <String, List<Bill>>{};
+  final recurring = <String, List<RecurringExpense>>{};
+  int _nextId = 1;
+
+  List<Bill> billsOf(String userId) => bills.putIfAbsent(userId, () => []);
+
+  List<RecurringExpense> recurringOf(String userId) =>
+      recurring.putIfAbsent(userId, () => []);
+
+  String _ownerOf(String billId) =>
+      bills.entries.firstWhere((e) => e.value.any((b) => b.id == billId)).key;
+
+  @override
+  Future<List<Bill>> fetchBills(String userId) async {
+    await before();
+    return [...billsOf(userId)];
+  }
+
+  @override
+  Future<Bill> addBill(String userId, Bill bill) async {
+    await before();
+    final saved = Bill(
+      id: 'bill-${_nextId++}',
+      type: bill.type,
+      amountKurus: bill.amountKurus,
+      dueDate: bill.dueDate,
+      owner: bill.owner,
+    );
+    billsOf(userId).add(saved);
+    return saved;
+  }
+
+  @override
+  Future<String> markPaid(Bill bill) async {
+    await before();
+    final userId = _ownerOf(bill.id);
+    final expenses = _expenses.of(userId);
+    // Already paid: same expense (unique bill_id).
+    for (final e in expenses) {
+      if (e.billId == bill.id) return e.id;
+    }
+    final now = DateTime.now();
+    final list = billsOf(userId);
+    final i = list.indexWhere((b) => b.id == bill.id);
+    list[i] = list[i].copyWith(paidAt: now);
+    final id = 'expense-paid-${bill.id}';
+    expenses.add(expenseForPaidBill(bill, now, id: id));
+    return id;
+  }
+
+  @override
+  Future<void> undoPaid(String billId) async {
+    await before();
+    final userId = _ownerOf(billId);
+    _expenses.of(userId).removeWhere((e) => e.billId == billId);
+    final list = billsOf(userId);
+    final i = list.indexWhere((b) => b.id == billId);
+    list[i] = list[i].copyWith(paidAt: null);
+  }
+
+  @override
+  Future<List<RecurringExpense>> fetchRecurring(String userId) async {
+    await before();
+    return [...recurringOf(userId)];
+  }
+
+  @override
+  Future<RecurringExpense> addRecurring(
+    String userId,
+    RecurringExpense r,
+  ) async {
+    await before();
+    final saved = RecurringExpense(
+      id: 'recurring-${_nextId++}',
+      title: r.title,
+      amountKurus: r.amountKurus,
+      dayOfMonth: r.dayOfMonth,
+      category: r.category,
+      owner: r.owner,
+    );
+    recurringOf(userId).add(saved);
+    return saved;
+  }
+}

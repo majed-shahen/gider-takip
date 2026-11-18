@@ -12,11 +12,16 @@ class SegmentedToggle<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.disabled = const {},
   }) : assert(options.length == 2, 'SegmentedToggle takes two options');
 
   final List<(T value, String label)> options;
   final T selected;
   final ValueChanged<T> onChanged;
+
+  /// Options shown greyed out that can't be chosen (e.g. "Ortak ev" until
+  /// groups exist).
+  final Set<T> disabled;
 
   @override
   Widget build(BuildContext context) {
@@ -32,10 +37,12 @@ class SegmentedToggle<T> extends StatelessWidget {
   Widget _option((T, String) option) {
     final (value, label) = option;
     final isSelected = value == selected;
+    final isDisabled = disabled.contains(value);
 
     return Semantics(
       button: true,
       selected: isSelected,
+      enabled: !isDisabled,
       child: Material(
         color: isSelected ? AppColors.primarySoft : AppColors.surface,
         shape: RoundedRectangleBorder(
@@ -46,7 +53,7 @@ class SegmentedToggle<T> extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => onChanged(value),
+          onTap: isDisabled ? null : () => onChanged(value),
           child: SizedBox(
             height: AppSpacing.toggleHeight,
             child: Center(
@@ -55,6 +62,8 @@ class SegmentedToggle<T> extends StatelessWidget {
                 style: AppTextStyles.control.copyWith(
                   color: isSelected
                       ? AppColors.primaryDark
+                      : isDisabled
+                      ? AppColors.textSecondary
                       : AppColors.textPrimary,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 ),

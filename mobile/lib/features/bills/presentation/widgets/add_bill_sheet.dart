@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/error_messages.dart';
 import '../../../../core/models/expense.dart';
 import '../../../../core/models/expense_category.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -11,6 +12,8 @@ import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
+import '../../../../core/widgets/owner_toggle.dart';
+import '../../../../core/widgets/save_button.dart';
 import '../../../../core/widgets/segmented_toggle.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
@@ -41,7 +44,8 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   _Kind _kind = _Kind.bill;
   int _amountKurus = 0;
-  ExpenseOwner _owner = ExpenseOwner.me;
+  bool _saving = false;
+  String? _error;
 
   // Fatura
   BillType? _type;
@@ -89,37 +93,49 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
     });
   }
 
-  void _save() {
-    // Temporary local ids; Supabase will assign real ids.
-    final id = DateTime.now().microsecondsSinceEpoch;
-    switch (_kind) {
-      case _Kind.bill:
-        ref
-            .read(billsProvider.notifier)
-            .add(
-              Bill(
-                id: 'bill-local-$id',
-                type: _type!,
-                amountKurus: _amountKurus,
-                dueDate: _dueDate,
-                owner: _owner,
-              ),
-            );
-      case _Kind.recurring:
-        ref
-            .read(recurringExpensesProvider.notifier)
-            .add(
-              RecurringExpense(
-                id: 'recurring-local-$id',
-                title: _titleController.text.trim(),
-                amountKurus: _amountKurus,
-                dayOfMonth: _dayOfMonth,
-                category: _category,
-                owner: _owner,
-              ),
-            );
+  /// Saves to Supabase; the sheet closes only once it's saved. Ids come from
+  /// the database. Personal until groups exist (see OwnerToggle).
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      switch (_kind) {
+        case _Kind.bill:
+          await ref
+              .read(billsProvider.notifier)
+              .add(
+                Bill(
+                  id: '',
+                  type: _type!,
+                  amountKurus: _amountKurus,
+                  dueDate: _dueDate,
+                  owner: ExpenseOwner.me,
+                ),
+              );
+        case _Kind.recurring:
+          await ref
+              .read(recurringExpensesProvider.notifier)
+              .add(
+                RecurringExpense(
+                  id: '',
+                  title: _titleController.text.trim(),
+                  amountKurus: _amountKurus,
+                  dayOfMonth: _dayOfMonth,
+                  category: _category,
+                  owner: ExpenseOwner.me,
+                ),
+              );
+      }
+    } catch (error) {
+      // Logged by the repository; the sheet stays so nothing is lost.
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = saveErrorMessageFor(error);
+      });
+      return;
     }
-    Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -182,21 +198,12 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
             _buildCategoryChips(),
           ],
           const SizedBox(height: AppSpacing.sectionGap),
-          LabeledSection(
-            label: 'Kime ait?',
-            child: SegmentedToggle<ExpenseOwner>(
-              options: const [
-                (ExpenseOwner.me, 'Sadece bana'),
-                (ExpenseOwner.shared, 'Ortak ev'),
-              ],
-              selected: _owner,
-              onChanged: (owner) => setState(() => _owner = owner),
-            ),
-          ),
+          const OwnerToggle(label: 'Kime ait?'),
           const SizedBox(height: AppSpacing.sectionGap),
-          FilledButton(
+          SaveButton(
             onPressed: _canSave ? _save : null,
-            child: const Text('Kaydet'),
+            saving: _saving,
+            errorText: _error,
           ),
         ],
       ),

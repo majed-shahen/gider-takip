@@ -23,24 +23,29 @@ void main() {
 
   AuthNotifier auth() => container.read(authProvider.notifier);
 
-  Future<void> signIn([String email = testEmail]) =>
-      auth().signIn(email: email, password: testPassword);
+  /// Signs in and waits until expenses, bills and the profile are loaded.
+  Future<void> signIn([String email = testEmail]) async {
+    await auth().signIn(email: email, password: testPassword);
+    await FakeBackend.loaded(container);
+    await container.read(profileProvider.future);
+  }
 
-  /// Waits for the profile of the current session to load.
-  Future<void> profileLoaded() => container.read(profileProvider.future);
+  bool hasExtra() =>
+      container.read(loadedExpensesProvider).any((e) => e.title == 'Extra');
 
-  /// Changes every kind of in-memory user data away from the seed.
-  void changeInMemoryData() {
+  /// Changes data that is saved in the database (an expense, a paid bill)
+  /// and data that is still in memory (bank switch, budget limits).
+  Future<void> changeData() async {
     container.read(bankReadingEnabledProvider.notifier).set(true);
     container
         .read(budgetLimitsProvider.notifier)
         .remove(ExpenseCategory.market);
-    container.read(billsProvider.notifier).markPaid('bill-su');
-    container
+    await container.read(billsProvider.notifier).markPaid('bill-su');
+    await container
         .read(expensesProvider.notifier)
         .add(
           Expense(
-            id: 'extra',
+            id: '',
             title: 'Extra',
             amountKurus: 1000,
             category: ExpenseCategory.market,
@@ -51,53 +56,67 @@ void main() {
         );
   }
 
-  void expectInMemorySeed() {
-    expect(container.read(bankReadingEnabledProvider), isFalse);
-    expect(container.read(budgetLimitsProvider), hasLength(4));
-    expect(container.read(billsSummaryProvider).pendingKurus, 47500);
-    expect(container.read(monthlySpentProvider), 1368000);
-    expect(
-      container.read(expensesProvider).any((e) => e.id == 'extra'),
-      isFalse,
-    );
-  }
+  test(
+    'signing out and in again: saved data stays, in-memory data resets',
+    () async {
+      await signIn();
+      await changeData();
 
-  test('signing out and in again resets the in-memory data', () async {
-    await signIn();
-    changeInMemoryData();
+      await auth().signOut();
+      expect(container.read(authProvider), isNull);
+      await signIn();
 
-    await auth().signOut();
-    expect(container.read(authProvider), isNull);
-    await signIn();
+      // Saved in the database (Supabase) → still there.
+      expect(hasExtra(), isTrue);
+      expect(container.read(billsSummaryProvider).pendingKurus, 47500 - 21000);
+      // Still in memory → back to the start.
+      expect(container.read(bankReadingEnabledProvider), isFalse);
+      expect(container.read(budgetLimitsProvider), hasLength(4));
+    },
+  );
 
-    expectInMemorySeed();
-  });
-
-  test('a different user does not see the previous user\'s data', () async {
+  test('a new user starts with no expenses, bills or rent', () async {
     await auth().signUp(
       name: 'Ayşe',
       email: 'ayse@example.com',
       password: 'secret1',
     );
-    await profileLoaded();
-    expect(container.read(displayNameProvider), 'Ayşe');
-    expect(container.read(monthlyIncomeProvider), 0); // new account
-    changeInMemoryData();
+    await FakeBackend.loaded(container);
+    await container.read(profileProvider.future);
 
+    expect(container.read(displayNameProvider), 'Ayşe');
+    expect(container.read(monthlyIncomeProvider), 0);
+    expect(container.read(loadedExpensesProvider), isEmpty);
+    expect(container.read(billsProvider).requireValue, isEmpty);
+    expect(container.read(recurringExpensesProvider).requireValue, isEmpty);
+    expect(container.read(monthlySpentProvider), 0);
+  });
+
+  test('a different user does not see the previous user\'s data', () async {
+    await signIn();
+    await changeData();
+    await auth().signOut();
+
+    await auth().signUp(
+      name: 'Ayşe',
+      email: 'ayse@example.com',
+      password: 'secret1',
+    );
+    await FakeBackend.loaded(container);
+    expect(hasExtra(), isFalse);
+    expect(container.read(monthlySpentProvider), 0);
+
+    // And Majed's data is untouched.
     await auth().signOut();
     await signIn();
-    await profileLoaded();
-
-    expectInMemorySeed();
+    expect(hasExtra(), isTrue);
     expect(container.read(displayNameProvider), 'Majed');
-    expect(container.read(monthlyIncomeProvider), 2200000);
   });
 
   test(
     'name and income are saved in the profile and survive sign-out',
     () async {
       await signIn();
-      await profileLoaded();
 
       expect(
         await container
@@ -109,15 +128,13 @@ void main() {
 
       await auth().signOut();
       await signIn();
-      await profileLoaded();
       expect(container.read(monthlyIncomeProvider), 2500000);
     },
   );
 
   test('editing the name does not reset anything', () async {
     await signIn();
-    await profileLoaded();
-    changeInMemoryData();
+    await changeData();
 
     await container
         .read(profileProvider.notifier)
@@ -127,15 +144,11 @@ void main() {
     expect(backend.profiles.rows[testUserId]!.displayName, 'Majed Shahen');
     expect(container.read(bankReadingEnabledProvider), isTrue);
     expect(container.read(budgetLimitsProvider), hasLength(3));
-    expect(
-      container.read(expensesProvider).any((e) => e.id == 'extra'),
-      isTrue,
-    );
+    expect(hasExtra(), isTrue);
   });
 
   test('a failed profile save changes nothing', () async {
     await signIn();
-    await profileLoaded();
     backend.profiles.failWrites = true;
 
     expect(
@@ -145,12 +158,12 @@ void main() {
     expect(container.read(displayNameProvider), 'Majed');
   });
 
-  test('a token refresh (same user again) keeps the data', () async {
+  test('a token refresh (same user again) keeps the in-memory data', () async {
     await signIn();
-    changeInMemoryData();
+    await changeData();
 
     // Supabase repeats the signed-in user on token refresh.
-    await signIn();
+    await auth().signIn(email: testEmail, password: testPassword);
 
     expect(container.read(budgetLimitsProvider), hasLength(3));
   });
