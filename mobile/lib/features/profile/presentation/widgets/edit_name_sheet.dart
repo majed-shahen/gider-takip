@@ -5,7 +5,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/labeled_text_field.dart';
 import '../../../auth/data/auth_validators.dart';
-import '../../../auth/providers/auth_provider.dart';
+import '../../providers/profile_providers.dart';
+import 'save_button.dart';
 
 /// "Düzenle" on the Profil card: change the display name.
 Future<void> showEditNameSheet(BuildContext context) {
@@ -28,8 +29,10 @@ class _EditNameSheet extends ConsumerStatefulWidget {
 class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(
-    text: ref.read(authProvider)?.displayName ?? '',
+    text: ref.read(displayNameProvider),
   );
+  bool _saving = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -37,10 +40,22 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
     super.dispose();
   }
 
-  void _save() {
-    if (!_formKey.currentState!.validate()) return;
-    ref.read(authProvider.notifier).updateDisplayName(_nameController.text);
-    Navigator.of(context).pop();
+  /// Writes to public.profiles; the sheet closes only once it's saved.
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final saved = await ref
+        .read(profileProvider.notifier)
+        .updateDisplayName(_nameController.text);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
   }
 
   @override
@@ -70,7 +85,7 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
                 onSubmitted: (_) => _save(),
               ),
               const SizedBox(height: AppSpacing.sectionGap),
-              FilledButton(onPressed: _save, child: const Text('Kaydet')),
+              SaveButton(onPressed: _save, saving: _saving, failed: _failed),
             ],
           ),
         ),

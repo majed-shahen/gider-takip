@@ -1,0 +1,149 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+
+import 'package:mobile/features/auth/data/app_user.dart';
+import 'package:mobile/features/auth/data/auth_repository.dart';
+import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/features/profile/data/profile.dart';
+import 'package:mobile/features/profile/data/profile_repository.dart';
+import 'package:mobile/features/profile/providers/profile_providers.dart';
+
+/// The test account, already registered in every [FakeBackend].
+const testEmail = 'majed@example.com';
+const testPassword = 'secret1';
+const testUserId = 'user-majed';
+
+/// In-memory stand-in for Supabase Auth + public.profiles, so tests never
+/// touch the network. Use [overrides] in a ProviderScope / ProviderContainer.
+class FakeBackend {
+  /// [signedIn]: start with the test user's session "restored", like
+  /// Supabase.initialize does after an app restart.
+  /// [confirmEmail]: sign-up returns no session, like Supabase with
+  /// "Confirm email" on.
+  FakeBackend({bool signedIn = true, bool confirmEmail = false}) {
+    profiles.rows[testUserId] = const Profile(
+      displayName: 'Majed',
+      monthlyIncomeKurus: 2200000,
+    );
+    auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
+      .._accounts[testEmail] = (id: testUserId, password: testPassword);
+    if (signedIn) {
+      auth._current = const AppUser(id: testUserId, email: testEmail);
+    }
+  }
+
+  late final FakeAuthRepository auth;
+  final profiles = FakeProfileRepository();
+
+  List<Override> get overrides => [
+    authRepositoryProvider.overrideWithValue(auth),
+    profileRepositoryProvider.overrideWithValue(profiles),
+  ];
+
+  ProviderContainer container() {
+    final container = ProviderContainer(overrides: overrides);
+    // Build authProvider now (it subscribes to auth events).
+    container.read(authProvider);
+    return container;
+  }
+}
+
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository(this._profiles, {required this.confirmEmail});
+
+  final FakeProfileRepository _profiles;
+  bool confirmEmail;
+
+  /// The next call fails with this, then it's cleared.
+  AuthFailureKind? failNext;
+
+  final _accounts = <String, ({String id, String password})>{};
+  final _events = StreamController<AppUser?>.broadcast();
+  AppUser? _current;
+  int _nextId = 1;
+
+  void _maybeFail() {
+    final kind = failNext;
+    if (kind == null) return;
+    failNext = null;
+    throw AuthFailure(kind);
+  }
+
+  void _setCurrent(AppUser? user) {
+    _current = user;
+    _events.add(user);
+  }
+
+  @override
+  AppUser? get currentUser => _current;
+
+  @override
+  Stream<AppUser?> authStateChanges() => _events.stream;
+
+  @override
+  Future<AppUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    _maybeFail();
+    final account = _accounts[email];
+    if (account == null || account.password != password) {
+      throw const AuthFailure(AuthFailureKind.invalidCredentials);
+    }
+    final user = AppUser(id: account.id, email: email);
+    _setCurrent(user);
+    return user;
+  }
+
+  @override
+  Future<SignUpResult> signUp({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    _maybeFail();
+    if (_accounts.containsKey(email)) {
+      throw const AuthFailure(AuthFailureKind.emailInUse);
+    }
+    final id = 'user-${_nextId++}';
+    _accounts[email] = (id: id, password: password);
+    // Like the 0002 trigger: the profile row comes with the account.
+    _profiles.rows[id] = Profile(displayName: name, monthlyIncomeKurus: 0);
+    if (confirmEmail) return const SignUpResult(null);
+
+    final user = AppUser(id: id, email: email);
+    _setCurrent(user);
+    return SignUpResult(user);
+  }
+
+  @override
+  Future<void> signOut() async {
+    _maybeFail();
+    _setCurrent(null);
+  }
+}
+
+class FakeProfileRepository implements ProfileRepository {
+  final rows = <String, Profile>{};
+
+  /// When true, every update throws (like having no internet).
+  bool failWrites = false;
+
+  @override
+  Future<Profile> fetch(String userId) async =>
+      rows[userId] ?? (throw StateError('no profile for $userId'));
+
+  @override
+  Future<void> updateDisplayName(String userId, String displayName) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(displayName: displayName);
+  }
+
+  @override
+  Future<void> updateMonthlyIncome(String userId, int kurus) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(monthlyIncomeKurus: kurus);
+  }
+}

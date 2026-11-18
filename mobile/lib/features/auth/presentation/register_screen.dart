@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_routes.dart';
 import '../../../core/widgets/labeled_text_field.dart';
+import '../data/auth_error_messages.dart';
+import '../data/auth_repository.dart';
 import '../data/auth_validators.dart';
 import '../providers/auth_provider.dart';
 import 'widgets/auth_scaffold.dart';
@@ -48,14 +50,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _submitting = true);
-    await ref
-        .read(authProvider.notifier)
-        .signUp(
-          name: _nameController.text.trim(),
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+    final SignUpResult result;
+    try {
+      result = await ref
+          .read(authProvider.notifier)
+          .signUp(
+            name: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          );
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      showAuthMessage(context, authErrorMessage(failure.kind));
+      return;
+    }
     if (!mounted) return;
+    if (result.needsEmailConfirmation) {
+      // "Confirm email" is on in Supabase: no session until the link in the
+      // email is clicked. Then the user signs in on Giriş.
+      showAuthMessage(context, confirmEmailMessage);
+      context.go(AppRoutes.login);
+      return;
+    }
     context.go(AppRoutes.home);
   }
 

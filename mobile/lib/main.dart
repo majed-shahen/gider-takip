@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/config/supabase_config.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/splash/providers/splash_image_provider.dart';
@@ -13,6 +16,16 @@ Future<void> main() async {
   // Draw behind the status and navigation bars, like the native splash, so
   // the Flutter splash's screen center is the display center.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  // Supabase URL + publishable key from mobile/.env (see .env.example).
+  // initialize() also restores the stored session, so a signed-in user
+  // starts signed in (authProvider reads it synchronously).
+  await dotenv.load();
+  final config = SupabaseConfig.fromEnv(dotenv.env);
+  await Supabase.initialize(
+    url: config.url,
+    publishableKey: config.publishableKey,
+  );
 
   // Decode the splash image before the first frame (the native splash is
   // still showing), so the Flutter splash can draw it immediately.

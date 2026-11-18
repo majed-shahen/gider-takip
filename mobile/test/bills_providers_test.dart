@@ -7,10 +7,13 @@ import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 
+import 'helpers/fake_backend.dart';
+
 void main() {
   late ProviderContainer container;
 
-  setUp(() => container = ProviderContainer());
+  // Offline auth/profile, so nothing reaches Supabase.
+  setUp(() => container = FakeBackend().container());
   tearDown(() => container.dispose());
 
   List<Expense> expenses() => container.read(expensesProvider);

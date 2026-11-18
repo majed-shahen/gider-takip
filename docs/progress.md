@@ -1,11 +1,11 @@
 # Progress
 
-Last updated: 17 November 2026
+Last updated: 18 November 2026
 
-## Done (tasks 1–10)
+## Done (tasks 1–11)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 101 tests pass.
+`flutter analyze` reports no issues and all 123 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -19,6 +19,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 8 | Profile (Profil) | `fc584c3` | User card with name editing. Monthly income is editable, and Home's balance card updates right away. Links to Budget and Bills. The "Banka mesajlarını oku" switch saves its on/off state only (default off). "Çıkış yap" asks for confirmation. Every data provider watches the current sign-in session (`userSessionProvider`), so all data resets on sign-out or when another user signs in. Editing the name doesn't reset it. |
 | 9 | Rebrand to Payım + icon + splash | `36b8d44`, `b6010df` | App renamed to Payım (Android/iOS label, app title, onboarding, docs). Brand designs added (`AppIcon.dc.html`, `SplashB.dc.html`). Launcher icon and Android adaptive icon (`flutter_launcher_icons`), native splash (`flutter_native_splash`), and an animated Flutter splash that draws the split receipts with a `CustomPainter`. Both packages are dev dependencies only. |
 | 10 | Seamless splash handoff | `54439b9` | The first Flutter frame matches the native splash exactly (`SplashGeometry`, with tests), so there is no jump. The receipt animates into the split-receipts layout, then the wordmark fades in. Splash → Onboarding/Home is a fade instead of a hard cut. The native splash has the same size on all Android versions (240 dp), and the launcher icon's receipt is larger. |
+| 11 | Real authentication (Supabase step 1) | — (not committed) | Packages: `supabase_flutter`, `flutter_dotenv`. URL + publishable key from gitignored `mobile/.env` (`.env.example` committed); `SupabaseConfig` refuses a secret/service_role key. `AuthRepository` (Supabase / fake for tests) behind `authProvider`: sign up with `display_name` metadata (the 0002 trigger fills `profiles`), sign in, sign out, auth events drive the router guard, the session survives restarts. Supabase errors → `AuthFailureKind` → Turkish messages (wrong password, email used, weak password, no internet, email not confirmed, too many tries). With "Confirm email" on, Register says so and opens Giriş. Name and monthly income are read from and saved to `public.profiles` (`profileProvider`); the sheets close only after saving and show an error otherwise. Release builds got the `INTERNET` permission. |
 
 ## Not done yet
 
@@ -30,8 +31,9 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - While the app stays open, a recurring expense that becomes due is only created at the next start or when another recurring item is added.
 
 ### Earlier items still open
-- **Backend:** all data is in memory and resets on restart. Supabase (auth, database, storage) isn't connected yet.
-- **Auth:** sign-in is fake and accepts any valid email/password. Google sign-in and "Şifremi unuttum" only show "Yakında".
+- **Backend:** auth and the profile (name, income) use Supabase. Everything else (expenses, bills, recurring expenses, budget limits, the bank and bill-reminder switches) is still in memory and resets on restart or sign-out — next Supabase steps.
+- **Auth:** Google sign-in and "Şifremi unuttum" only show "Yakında". There is no deep link yet, so the email-confirmation link opens the browser, not the app.
+- **New accounts start with ₺0 income** (database default) until the user enters it on Profil.
 - **Income:** income can be edited but is a single monthly amount, not separate entries, so History has no "Maaş" income row.
 - **Categories:** custom categories ("+ Yeni" on Gider Ekle) are disabled.
 - **Receipt items:** the "6 ürün" count in History subtitles comes with receipt scanning.
@@ -83,13 +85,14 @@ to the test.
 test again (expected 35 / 35).
 There was no local Postgres, so the SQL hasn't been executed anywhere yet.
 
-## Next step: Supabase setup
+## Next step: Supabase step 2 — expenses
 
-Connect the backend so data no longer resets on restart (see "Backend" above), following `docs/database.md`:
-- Run the 6 migrations in the Supabase SQL Editor and go through the RLS checklist in `supabase/README.md`; fix any SQL errors first.
-- Supabase URL and anon key go in `.env` (gitignored) via `flutter_dotenv`. `supabase_flutter` and `flutter_dotenv` must be approved before they are added (CLAUDE.md rule).
-- Replace the fake `authProvider` sign-in with Supabase Auth (email/password first).
-- Move the in-memory providers to repositories in each feature's `data/` folder.
-- Propose the plan and wait for approval before starting (it is a big change).
+Auth and the profile are done (task 11). Next, one data area per step, same pattern
+(repository in the feature's `data/` folder, fake for tests), following `docs/database.md`:
+- Before starting: fill `mobile/.env`, run the app, register a test account and check that its
+  `profiles` row appears with the name (Table Editor).
+- Step 2: `expensesProvider` → `public.expenses` (categories by `key`). Then bills + recurring
+  expenses, budget limits, and the two switches in `profiles`.
+- Propose the plan and wait for approval before each step.
 
 Receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`) comes after this; deciding where the AI reading runs is easier once Supabase edge functions are available.

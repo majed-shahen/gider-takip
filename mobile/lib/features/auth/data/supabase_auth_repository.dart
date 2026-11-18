@@ -1,0 +1,120 @@
+import 'dart:io';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app_user.dart';
+import 'auth_repository.dart';
+
+/// [AuthRepository] on Supabase Auth. The session is stored on the device by
+/// supabase_flutter and restored in Supabase.initialize (main.dart).
+class SupabaseAuthRepository implements AuthRepository {
+  SupabaseAuthRepository(this._auth);
+
+  final GoTrueClient _auth;
+
+  @override
+  AppUser? get currentUser => _toAppUser(_auth.currentUser);
+
+  @override
+  Stream<AppUser?> authStateChanges() =>
+      _auth.onAuthStateChange.map((state) => _toAppUser(state.session?.user));
+
+  @override
+  Future<AppUser> signIn({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+      final user = _toAppUser(response.user);
+      if (user == null) throw const AuthFailure(AuthFailureKind.unknown);
+      return user;
+    } catch (error) {
+      throw mapAuthError(error);
+    }
+  }
+
+  @override
+  Future<SignUpResult> signUp({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _auth.signUp(
+        email: email,
+        password: password,
+        data: {'display_name': name},
+      );
+      final user = response.user;
+      // With "Confirm email" on, Supabase doesn't reveal that an email is
+      // taken: it answers with a fake user that has no identities.
+      if (user != null && (user.identities?.isEmpty ?? false)) {
+        throw const AuthFailure(AuthFailureKind.emailInUse);
+      }
+      // No session = the email must be confirmed before signing in.
+      if (response.session == null) return const SignUpResult(null);
+      return SignUpResult(_toAppUser(user));
+    } catch (error) {
+      throw mapAuthError(error);
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      // Without network this throws and the stored session stays, so the
+      // user stays signed in and sees "no internet" instead.
+      await _auth.signOut();
+    } catch (error) {
+      throw mapAuthError(error);
+    }
+  }
+
+  static AppUser? _toAppUser(User? user) =>
+      user == null ? null : AppUser(id: user.id, email: user.email ?? '');
+}
+
+/// Turns anything Supabase Auth throws into an [AuthFailure].
+/// Codes: https://supabase.com/docs/guides/auth/debugging/error-codes
+AuthFailure mapAuthError(Object error) {
+  if (error is AuthFailure) return error;
+
+  // No connection / timeout. gotrue wraps network errors in
+  // AuthRetryableFetchException; the others are a safety net.
+  if (error is AuthRetryableFetchException ||
+      error is SocketException ||
+      (error is AuthUnknownException &&
+          error.originalError is SocketException)) {
+    return const AuthFailure(AuthFailureKind.network);
+  }
+
+  if (error is AuthWeakPasswordException) {
+    return const AuthFailure(AuthFailureKind.weakPassword);
+  }
+
+  if (error is AuthException) {
+    switch (error.code) {
+      case 'invalid_credentials':
+        return const AuthFailure(AuthFailureKind.invalidCredentials);
+      case 'user_already_exists':
+      case 'email_exists':
+        return const AuthFailure(AuthFailureKind.emailInUse);
+      case 'weak_password':
+        return const AuthFailure(AuthFailureKind.weakPassword);
+      case 'email_not_confirmed':
+        return const AuthFailure(AuthFailureKind.emailNotConfirmed);
+      case 'over_request_rate_limit':
+      case 'over_email_send_rate_limit':
+        return const AuthFailure(AuthFailureKind.tooManyRequests);
+    }
+    if (error.statusCode == '429') {
+      return const AuthFailure(AuthFailureKind.tooManyRequests);
+    }
+  }
+
+  return const AuthFailure(AuthFailureKind.unknown);
+}

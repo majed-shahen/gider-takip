@@ -3,14 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:mobile/core/widgets/user_avatar.dart';
+import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/profile/presentation/profile_screen.dart';
 
+import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
+  late FakeBackend backend;
+
   /// Home → avatar → Profil.
   Future<void> openProfile(WidgetTester tester) async {
-    await pumpApp(tester);
+    backend = await pumpApp(tester);
     await tester.tap(find.byType(UserAvatar));
     await tester.pumpAndSettle();
   }
@@ -143,20 +147,94 @@ void main() {
       expect(find.text('Başlayalım'), findsOneWidget, reason: path);
     }
 
-    // Signing in again starts from fresh data.
+    // Signing in again: the income was saved in the profile, so it stays.
     await tester.tap(find.text('Zaten hesabım var'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'ornek@mail.com'),
-      'majed@example.com',
+      testEmail,
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, '••••••••'),
-      'secret1',
+      testPassword,
     );
     await tester.tap(find.text('Giriş yap'));
     await tester.pumpAndSettle();
-    expect(find.text('₺22.000'), findsOneWidget); // income back to the seed
-    expect(find.text('₺8.320,00'), findsOneWidget);
+    expect(find.text('₺25.000'), findsOneWidget);
+    // ₺25.000 − ₺13.680 (in-memory expenses, reset to the seed)
+    expect(find.text('₺11.320,00'), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows an error and keeps the sheet open', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    backend.profiles.failWrites = true;
+
+    await tester.tap(find.text('Düzenle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Ayşe');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.'),
+      findsOneWidget,
+    );
+    expect(find.text('Adını düzenle'), findsOneWidget); // sheet still open
+    expect(backend.profiles.rows[testUserId]!.displayName, 'Majed');
+  });
+
+  testWidgets('saved name and income are written to the profile', (
+    tester,
+  ) async {
+    await openProfile(tester);
+
+    await tester.tap(find.text('Düzenle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Ayşe');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aylık gelir (maaş)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '2500000');
+    await tester.pump();
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    final row = backend.profiles.rows[testUserId]!;
+    expect(row.displayName, 'Ayşe');
+    expect(row.monthlyIncomeKurus, 2500000);
+  });
+
+  testWidgets('sign out without internet keeps the user signed in', (
+    tester,
+  ) async {
+    await openProfile(tester);
+    backend.auth.failNext = AuthFailureKind.network;
+
+    await tester.scrollUntilVisible(
+      find.text('Çıkış yap'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ProfileScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Çıkış yap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Çıkış yap'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(ProfileScreen), findsOneWidget);
   });
 }

@@ -5,6 +5,8 @@ import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 
+import 'helpers/fake_backend.dart';
+
 Expense _expense(String id, DateTime date) => Expense(
   id: id,
   title: id,
@@ -18,7 +20,8 @@ Expense _expense(String id, DateTime date) => Expense(
 void main() {
   late ProviderContainer container;
 
-  setUp(() => container = ProviderContainer());
+  // Offline auth/profile, so nothing reaches Supabase.
+  setUp(() => container = FakeBackend().container());
   tearDown(() => container.dispose());
 
   test('seed data totals ₺13.680', () {

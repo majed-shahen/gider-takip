@@ -39,6 +39,8 @@ dependencies:
   google_fonts: ^9.0.0
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
+  supabase_flutter: ^2.18.3
+  flutter_dotenv: ^6.0.2
 
 dev_dependencies:
   flutter_test:
@@ -65,6 +67,9 @@ flutter:
   uses-material-design: true
 
   assets:
+    # Supabase URL + publishable key, loaded by flutter_dotenv. Gitignored;
+    # copy .env.example to .env first.
+    - .env
     # Onboarding logo (green receipt in a white tile).
     - assets/splash/splash_logo.png
     # First frame of the Flutter splash: same image as the native splash.

@@ -147,8 +147,13 @@ class AuthFooterLink extends StatelessWidget {
   }
 }
 
-void showComingSoon(BuildContext context) {
+void showComingSoon(BuildContext context) =>
+    showAuthMessage(context, 'Yakında');
+
+/// Shows [message] (e.g. a Turkish auth error) at the bottom of the screen,
+/// replacing any message that is still visible.
+void showAuthMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('Yakında')));
+    ..showSnackBar(SnackBar(content: Text(message)));
 }

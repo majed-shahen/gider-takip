@@ -1,0 +1,46 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'profile.dart';
+
+/// Reads and writes the signed-in user's profile. The app uses
+/// [SupabaseProfileRepository]; tests use a fake. Methods throw on error
+/// (no network, ...).
+abstract class ProfileRepository {
+  Future<Profile> fetch(String userId);
+
+  Future<void> updateDisplayName(String userId, String displayName);
+
+  Future<void> updateMonthlyIncome(String userId, int kurus);
+}
+
+/// public.profiles via PostgREST. RLS (0004_rls.sql) lets a user read and
+/// update only their own row, so [userId] can't reach anyone else's data.
+class SupabaseProfileRepository implements ProfileRepository {
+  SupabaseProfileRepository(this._db);
+
+  final SupabaseClient _db;
+
+  static const _table = 'profiles';
+
+  @override
+  Future<Profile> fetch(String userId) async {
+    final row = await _db
+        .from(_table)
+        .select('display_name, monthly_income_kurus')
+        .eq('id', userId)
+        .single();
+    return Profile(
+      displayName: row['display_name'] as String,
+      // bigint arrives as a JSON integer, so it is a Dart int (never double).
+      monthlyIncomeKurus: row['monthly_income_kurus'] as int,
+    );
+  }
+
+  @override
+  Future<void> updateDisplayName(String userId, String displayName) =>
+      _db.from(_table).update({'display_name': displayName}).eq('id', userId);
+
+  @override
+  Future<void> updateMonthlyIncome(String userId, int kurus) =>
+      _db.from(_table).update({'monthly_income_kurus': kurus}).eq('id', userId);
+}

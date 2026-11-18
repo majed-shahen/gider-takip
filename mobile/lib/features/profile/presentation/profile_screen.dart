@@ -10,6 +10,8 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/settings_row.dart';
 import '../../../core/widgets/user_avatar.dart';
+import '../../auth/data/auth_error_messages.dart';
+import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../providers/profile_providers.dart';
@@ -111,8 +113,8 @@ class _UserCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider);
-    final name = user?.displayName ?? '';
+    final email = ref.watch(authProvider)?.email ?? '';
+    final name = ref.watch(displayNameProvider);
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -136,7 +138,7 @@ class _UserCard extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    user?.email ?? '',
+                    email,
                     style: AppTextStyles.labelRegular,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -266,7 +268,15 @@ class _SignOutButton extends ConsumerWidget {
 
     // That's all: the data providers reset themselves (they watch
     // userSessionProvider) and the router guard opens Onboarding.
-    ref.read(authProvider.notifier).signOut();
+    try {
+      await ref.read(authProvider.notifier).signOut();
+    } on AuthFailure catch (failure) {
+      // E.g. no internet: the session is kept, so the user stays signed in.
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authErrorMessage(failure.kind))));
+    }
   }
 
   @override

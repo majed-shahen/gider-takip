@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/amount_input_card.dart';
 import '../../providers/profile_providers.dart';
+import 'save_button.dart';
 
 /// "Aylık gelir (maaş)": change the monthly income.
 Future<void> showEditIncomeSheet(BuildContext context) {
@@ -26,10 +27,25 @@ class _EditIncomeSheet extends ConsumerStatefulWidget {
 
 class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
   late int _incomeKurus = ref.read(monthlyIncomeProvider);
+  bool _saving = false;
+  bool _failed = false;
 
-  void _save() {
-    ref.read(monthlyIncomeProvider.notifier).set(_incomeKurus);
-    Navigator.of(context).pop();
+  /// Writes to public.profiles; the sheet closes only once it's saved.
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final saved = await ref
+        .read(profileProvider.notifier)
+        .updateMonthlyIncome(_incomeKurus);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
   }
 
   @override
@@ -58,9 +74,10 @@ class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
               onChanged: (kurus) => setState(() => _incomeKurus = kurus),
             ),
             const SizedBox(height: AppSpacing.sectionGap),
-            FilledButton(
+            SaveButton(
               onPressed: _incomeKurus > 0 ? _save : null,
-              child: const Text('Kaydet'),
+              saving: _saving,
+              failed: _failed,
             ),
           ],
         ),
