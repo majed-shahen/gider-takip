@@ -5,10 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/expense_list_tile.dart';
-import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../providers/home_providers.dart';
@@ -123,23 +122,12 @@ class _NoExpenses extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Column(
-        children: [
-          IconTile.icon(
-            Icons.receipt_long_outlined,
-            colors: CategoryColor.neutral,
-          ),
-          const SizedBox(height: 12),
-          Text('Henüz harcama yok', style: AppTextStyles.sectionTitleSmall),
-          const SizedBox(height: 4),
-          Text(
-            '+ butonuyla ilk giderini ekle.',
-            style: AppTextStyles.small,
-            textAlign: TextAlign.center,
-          ),
-        ],
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 20),
+      child: EmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: 'Henüz harcama yok',
+        message: '+ butonuyla ilk giderini ekle.',
       ),
     );
   }

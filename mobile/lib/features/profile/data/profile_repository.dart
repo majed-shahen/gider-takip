@@ -12,6 +12,10 @@ abstract class ProfileRepository {
   Future<void> updateDisplayName(String userId, String displayName);
 
   Future<void> updateMonthlyIncome(String userId, int kurus);
+
+  Future<void> updateBankReading(String userId, bool enabled);
+
+  Future<void> updateBillReminders(String userId, bool enabled);
 }
 
 /// public.profiles via PostgREST. RLS (0004_rls.sql) lets a user read and
@@ -31,13 +35,18 @@ class SupabaseProfileRepository implements ProfileRepository {
     () async {
       final row = await _db
           .from(_table)
-          .select('display_name, monthly_income_kurus')
+          .select(
+            'display_name, monthly_income_kurus, '
+            'bank_reading_enabled, bill_reminders_enabled',
+          )
           .eq('id', userId)
           .single();
       return Profile(
         displayName: row['display_name'] as String,
         // bigint arrives as a JSON integer, so it is a Dart int (never double).
         monthlyIncomeKurus: row['monthly_income_kurus'] as int,
+        bankReadingEnabled: row['bank_reading_enabled'] as bool,
+        billRemindersEnabled: row['bill_reminders_enabled'] as bool,
       );
     },
   );
@@ -58,6 +67,24 @@ class SupabaseProfileRepository implements ProfileRepository {
     () => _db
         .from(_table)
         .update({'monthly_income_kurus': kurus})
+        .eq('id', userId),
+  );
+
+  @override
+  Future<void> updateBankReading(String userId, bool enabled) => logErrors(
+    'ProfileRepository.updateBankReading',
+    () => _db
+        .from(_table)
+        .update({'bank_reading_enabled': enabled})
+        .eq('id', userId),
+  );
+
+  @override
+  Future<void> updateBillReminders(String userId, bool enabled) => logErrors(
+    'ProfileRepository.updateBillReminders',
+    () => _db
+        .from(_table)
+        .update({'bill_reminders_enabled': enabled})
         .eq('id', userId),
   );
 }

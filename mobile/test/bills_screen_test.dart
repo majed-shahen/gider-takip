@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/errors/error_messages.dart';
+
 import 'helpers/amount_input.dart';
+import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
   /// Home → "Faturalar" quick action.
-  Future<void> openBills(WidgetTester tester) async {
-    await pumpApp(tester);
+  Future<FakeBackend> openBills(WidgetTester tester) async {
+    final backend = await pumpApp(tester);
     await tester.tap(find.text('Faturalar'));
     await tester.pumpAndSettle();
+    return backend;
   }
 
   testWidgets('shows the summary, rent and bills from the mockup', (
@@ -90,8 +94,8 @@ void main() {
     expect(find.text('₺595'), findsOneWidget);
   });
 
-  testWidgets('the reminder switch toggles', (tester) async {
-    await openBills(tester);
+  testWidgets('the reminder switch is saved in the profile', (tester) async {
+    final backend = await openBills(tester);
 
     bool switchValue() => tester.widget<Switch>(find.byType(Switch)).value;
     expect(switchValue(), isTrue);
@@ -100,5 +104,21 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(switchValue(), isFalse);
+    expect(backend.profiles.rows[testUserId]!.billRemindersEnabled, isFalse);
+  });
+
+  testWidgets('a failed switch save shows a SnackBar and keeps it on', (
+    tester,
+  ) async {
+    final backend = await openBills(tester);
+    backend.profiles.failWrites = true;
+
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(find.text(saveErrorMessage), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(backend.profiles.rows[testUserId]!.billRemindersEnabled, isTrue);
   });
 }

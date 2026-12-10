@@ -80,12 +80,21 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     if (_saving) return;
     final category = _category!;
     final note = _noteController.text.trim();
-    final before = budgetFor(ref.read(budgetProgressProvider), category);
 
     setState(() {
       _saving = true;
       _error = null;
     });
+    // The limits must be loaded before "before" is taken: with an empty list
+    // a category that was already over its limit would look newly crossed.
+    try {
+      await ref.read(budgetLimitsProvider.future);
+    } catch (_) {
+      // Limits couldn't load: no warning this time, the save still runs.
+    }
+    if (!mounted) return;
+    final before = budgetFor(ref.read(budgetProgressProvider), category);
+
     try {
       await ref
           .read(expensesProvider.notifier)

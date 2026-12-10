@@ -33,11 +33,11 @@ void main() {
   bool hasExtra() =>
       container.read(loadedExpensesProvider).any((e) => e.title == 'Extra');
 
-  /// Changes data that is saved in the database (an expense, a paid bill)
-  /// and data that is still in memory (bank switch, budget limits).
+  /// Changes saved data: the bank switch, a budget limit, a paid bill and
+  /// an expense.
   Future<void> changeData() async {
-    container.read(bankReadingEnabledProvider.notifier).set(true);
-    container
+    await container.read(profileProvider.notifier).setBankReading(true);
+    await container
         .read(budgetLimitsProvider.notifier)
         .remove(ExpenseCategory.market);
     await container.read(billsProvider.notifier).markPaid('bill-su');
@@ -56,26 +56,24 @@ void main() {
         );
   }
 
-  test(
-    'signing out and in again: saved data stays, in-memory data resets',
-    () async {
-      await signIn();
-      await changeData();
+  test('signing out and in again: all saved data stays', () async {
+    await signIn();
+    await changeData();
 
-      await auth().signOut();
-      expect(container.read(authProvider), isNull);
-      await signIn();
+    await auth().signOut();
+    expect(container.read(authProvider), isNull);
+    expect(await container.read(budgetLimitsProvider.future), isEmpty);
+    await signIn();
 
-      // Saved in the database (Supabase) → still there.
-      expect(hasExtra(), isTrue);
-      expect(container.read(billsSummaryProvider).pendingKurus, 47500 - 21000);
-      // Still in memory → back to the start.
-      expect(container.read(bankReadingEnabledProvider), isFalse);
-      expect(container.read(budgetLimitsProvider), hasLength(4));
-    },
-  );
+    expect(hasExtra(), isTrue);
+    expect(container.read(billsSummaryProvider).pendingKurus, 47500 - 21000);
+    expect(container.read(bankReadingEnabledProvider), isTrue);
+    expect(container.read(loadedBudgetLimitsProvider), hasLength(3));
+    expect(backend.profiles.rows[testUserId]!.bankReadingEnabled, isTrue);
+    expect(backend.budget.of(testUserId), hasLength(3));
+  });
 
-  test('a new user starts with no expenses, bills or rent', () async {
+  test('a new user starts with no expenses, bills, rent or limits', () async {
     await auth().signUp(
       name: 'Ayşe',
       email: 'ayse@example.com',
@@ -90,6 +88,11 @@ void main() {
     expect(container.read(billsProvider).requireValue, isEmpty);
     expect(container.read(recurringExpensesProvider).requireValue, isEmpty);
     expect(container.read(monthlySpentProvider), 0);
+    expect(container.read(loadedBudgetLimitsProvider), isEmpty);
+    expect(container.read(budgetProgressProvider), isEmpty);
+    // Database defaults.
+    expect(container.read(bankReadingEnabledProvider), isFalse);
+    expect(container.read(billRemindersProvider), isTrue);
   });
 
   test('a different user does not see the previous user\'s data', () async {
@@ -103,8 +106,11 @@ void main() {
       password: 'secret1',
     );
     await FakeBackend.loaded(container);
+    await container.read(profileProvider.future);
     expect(hasExtra(), isFalse);
     expect(container.read(monthlySpentProvider), 0);
+    expect(container.read(loadedBudgetLimitsProvider), isEmpty);
+    expect(container.read(bankReadingEnabledProvider), isFalse);
 
     // And Majed's data is untouched.
     await auth().signOut();
@@ -143,8 +149,33 @@ void main() {
     expect(container.read(displayNameProvider), 'Majed Shahen');
     expect(backend.profiles.rows[testUserId]!.displayName, 'Majed Shahen');
     expect(container.read(bankReadingEnabledProvider), isTrue);
-    expect(container.read(budgetLimitsProvider), hasLength(3));
+    expect(container.read(loadedBudgetLimitsProvider), hasLength(3));
     expect(hasExtra(), isTrue);
+  });
+
+  test('a failed limit save changes nothing', () async {
+    await signIn();
+    backend.budget.failNext = StateError('offline');
+
+    await expectLater(
+      container
+          .read(budgetLimitsProvider.notifier)
+          .remove(ExpenseCategory.market),
+      throwsStateError,
+    );
+    expect(container.read(loadedBudgetLimitsProvider), hasLength(4));
+    expect(backend.budget.of(testUserId), hasLength(4));
+  });
+
+  test('a failed switch save changes nothing', () async {
+    await signIn();
+    backend.profiles.failWrites = true;
+
+    expect(
+      await container.read(profileProvider.notifier).setBillReminders(false),
+      isFalse,
+    );
+    expect(container.read(billRemindersProvider), isTrue);
   });
 
   test('a failed profile save changes nothing', () async {
@@ -158,14 +189,16 @@ void main() {
     expect(container.read(displayNameProvider), 'Majed');
   });
 
-  test('a token refresh (same user again) keeps the in-memory data', () async {
+  test('a token refresh (same user again) does not reload the data', () async {
     await signIn();
     await changeData();
+    // Changed behind the app's back: a reload would pick this up.
+    backend.budget.of(testUserId).clear();
 
     // Supabase repeats the signed-in user on token refresh.
     await auth().signIn(email: testEmail, password: testPassword);
 
-    expect(container.read(budgetLimitsProvider), hasLength(3));
+    expect(container.read(loadedBudgetLimitsProvider), hasLength(3));
   });
 
   test('a stored session starts signed in', () {

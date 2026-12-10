@@ -1,11 +1,11 @@
 # Progress
 
-Last updated: 18 November 2026
+Last updated: 10 December 2026
 
-## Done (tasks 1–14)
+## Done (tasks 1–15)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 155 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 180 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -19,10 +19,11 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 8 | Profile (Profil) | `fc584c3` | User card with name editing. Monthly income is editable, and Home's balance card updates right away. Links to Budget and Bills. The "Banka mesajlarını oku" switch saves its on/off state only (default off). "Çıkış yap" asks for confirmation. Every data provider watches the current sign-in session (`userSessionProvider`), so all data resets on sign-out or when another user signs in. Editing the name doesn't reset it. |
 | 9 | Rebrand to Payım + icon + splash | `36b8d44`, `b6010df` | App renamed to Payım (Android/iOS label, app title, onboarding, docs). Brand designs added (`AppIcon.dc.html`, `SplashB.dc.html`). Launcher icon and Android adaptive icon (`flutter_launcher_icons`), native splash (`flutter_native_splash`), and an animated Flutter splash that draws the split receipts with a `CustomPainter`. Both packages are dev dependencies only. |
 | 10 | Seamless splash handoff | `54439b9` | The first Flutter frame matches the native splash exactly (`SplashGeometry`, with tests), so there is no jump. The receipt animates into the split-receipts layout, then the wordmark fades in. Splash → Onboarding/Home is a fade instead of a hard cut. The native splash has the same size on all Android versions (240 dp), and the launcher icon's receipt is larger. |
-| 11 | Real authentication (Supabase step 1) | — (not committed) | Packages: `supabase_flutter`, `flutter_dotenv`. URL + publishable key from gitignored `mobile/.env` (`.env.example` committed); `SupabaseConfig` refuses a secret/service_role key. `AuthRepository` (Supabase / fake for tests) behind `authProvider`: sign up with `display_name` metadata (the 0002 trigger fills `profiles`), sign in, sign out, auth events drive the router guard, the session survives restarts. Supabase errors → `AuthFailureKind` → Turkish messages (wrong password, email used, weak password, no internet, email not confirmed, too many tries). With "Confirm email" on, Register says so and opens Giriş. Name and monthly income are read from and saved to `public.profiles` (`profileProvider`); the sheets close only after saving and show an error otherwise. Release builds got the `INTERNET` permission. |
-| 12 | Bottom sheets above the navigation bar | — (not committed) | Fix: on Android with 3-button navigation the last button of every sheet was behind the nav bar (the app is edge-to-edge and `useSafeArea` only protects the top). New shared `showAppBottomSheet` (`core/widgets/app_bottom_sheet.dart`) lifts the content by the keyboard or the nav bar, whichever is taller; all 5 sheets use it. Widget test with a bottom view padding, plus a control test that shows the old behaviour. |
-| 13 | Expenses, bills, rent on Supabase (step 2) | — (not committed) | `ExpenseRepository` and `BillsRepository` (Supabase + in-memory fakes for tests); `expensesProvider`, `billsProvider`, `recurringExpensesProvider` are `AsyncNotifier`s that load the user's personal rows and save before changing the list. Categories mapped by `key` (`CategoryLookup`; unknown key → new `ExpenseCategory.diger`). Migration 0009: `mark_bill_paid` / `undo_bill_paid` (bill + expense in one transaction). Rent: this month's missing expense inserted with upsert-ignore-duplicates on `unique (recurring_id, recurring_month)`. Sample seeds removed from the app (now test data only); new users start empty with "Henüz harcama yok" on Home/History. Shared `AsyncStateView`: loader on first load, Turkish error + "Tekrar dene"; no automatic retries. Saves show errors inline (never a SnackBar over the button). "Ortak ev" disabled with a hint until groups exist (`OwnerToggle`). `logError` prints the original error in debug builds only (repositories, auth, profile). |
-| 14 | Amount field like bank transfers | — (not committed) | `AmountInputCard` (Gider Ekle, income, bill/rent sheet, budget limit) has a lira zone and a kuruş zone: digits build the lira part (5 → ₺5,00, 5000 → ₺5.000,00); tapping ",00" or the comma/dot key moves to kuruş (",2" + grey "0" = 20 kuruş, then ",25"); tapping the lira part goes back; Backspace deletes in the active zone and, with no kuruş left, returns to lira. No leading zeros, max ₺10.000.000. Rules in the pure `AmountEntry` (`core/utils/amount_entry.dart`, unit-tested); keystrokes come from a hidden field with a sentinel character (so Backspace works on "empty"). Active zone in primary with a blinking caret, untouched parts grey, primary 2px border while focused, no selection or handles, decimal numeric keyboard. A pre-filled value (e.g. income ₺22.000) is edited by deleting first, like bank apps. `KurusInputFormatter` removed. |
+| 11 | Real authentication (Supabase step 1) | `eb44331` | Packages: `supabase_flutter`, `flutter_dotenv`. URL + publishable key from gitignored `mobile/.env` (`.env.example` committed); `SupabaseConfig` refuses a secret/service_role key. `AuthRepository` (Supabase / fake for tests) behind `authProvider`: sign up with `display_name` metadata (the 0002 trigger fills `profiles`), sign in, sign out, auth events drive the router guard, the session survives restarts. Supabase errors → `AuthFailureKind` → Turkish messages (wrong password, email used, weak password, no internet, email not confirmed, too many tries). With "Confirm email" on, Register says so and opens Giriş. Name and monthly income are read from and saved to `public.profiles` (`profileProvider`); the sheets close only after saving and show an error otherwise. Release builds got the `INTERNET` permission. |
+| 12 | Bottom sheets above the navigation bar | `273094b` | Fix: on Android with 3-button navigation the last button of every sheet was behind the nav bar (the app is edge-to-edge and `useSafeArea` only protects the top). New shared `showAppBottomSheet` (`core/widgets/app_bottom_sheet.dart`) lifts the content by the keyboard or the nav bar, whichever is taller; all 5 sheets use it. Widget test with a bottom view padding, plus a control test that shows the old behaviour. |
+| 13 | Expenses, bills, rent on Supabase (step 2) | `561253e` | `ExpenseRepository` and `BillsRepository` (Supabase + in-memory fakes for tests); `expensesProvider`, `billsProvider`, `recurringExpensesProvider` are `AsyncNotifier`s that load the user's personal rows and save before changing the list. Categories mapped by `key` (`CategoryLookup`; unknown key → new `ExpenseCategory.diger`). Migration 0009: `mark_bill_paid` / `undo_bill_paid` (bill + expense in one transaction). Rent: this month's missing expense inserted with upsert-ignore-duplicates on `unique (recurring_id, recurring_month)`. Sample seeds removed from the app (now test data only); new users start empty with "Henüz harcama yok" on Home/History. Shared `AsyncStateView`: loader on first load, Turkish error + "Tekrar dene"; no automatic retries. Saves show errors inline (never a SnackBar over the button). "Ortak ev" disabled with a hint until groups exist (`OwnerToggle`). `logError` prints the original error in debug builds only (repositories, auth, profile). |
+| 14 | Amount field like bank transfers | `cd3cf1b` | `AmountInputCard` (Gider Ekle, income, bill/rent sheet, budget limit) has a lira zone and a kuruş zone: digits build the lira part (5 → ₺5,00, 5000 → ₺5.000,00); tapping ",00" or the comma/dot key moves to kuruş (",2" + grey "0" = 20 kuruş, then ",25"); tapping the lira part goes back; Backspace deletes in the active zone and, with no kuruş left, returns to lira. No leading zeros, max ₺10.000.000. Rules in the pure `AmountEntry` (`core/utils/amount_entry.dart`, unit-tested); keystrokes come from a hidden field with a sentinel character (so Backspace works on "empty"). Active zone in primary with a blinking caret, untouched parts grey, primary 2px border while focused, no selection or handles, decimal numeric keyboard. A pre-filled value (e.g. income ₺22.000) is edited by deleting first, like bank apps. `KurusInputFormatter` removed. |
+| 15 | Budget limits and switches on Supabase (step 3) | — (not committed) | `BudgetRepository` (Supabase + fake): `budgetLimitsProvider` is an `AsyncNotifier` on `public.budget_limits` (oldest first; edit = upsert on the primary key, so the card keeps its place). New users have no limits: Bütçe shows "Henüz limit yok", Profil "Henüz yok". Bütçe has the loader / error + "Tekrar dene" (`AsyncStateView` over limits and expenses). The limit sheet closes only after saving and shows errors above "Kaydet". Gider Ekle waits for the limits before checking 80 % / over, so a category that was already over isn't reported again. "Banka mesajlarını oku" and "Son ödeme günü hatırlat" are saved in `profiles` (derived from `profileProvider`); shared `SavedSwitch` flips only after saving, SnackBar on failure. Shared `EmptyState` (Home, History, Budget). Sample limits are test data only. No migration needed. |
 
 ## Not done yet
 
@@ -34,7 +35,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - While the app stays open, a recurring expense that becomes due is only created at the next start or when another recurring item is added.
 
 ### Earlier items still open
-- **Backend:** auth, profile, expenses, bills and recurring expenses use Supabase. Still in memory: budget limits (every user starts with the 4 sample limits), the bank and bill-reminder switches — next Supabase step.
+- **Backend:** all current personal data is on Supabase (auth, profile and switches, expenses, bills, rent, budget limits). Groups, receipts, bank transactions and notifications are not connected yet.
 - **Shared ("Ortak ev"):** disabled until groups exist; every saved expense/bill is personal.
 - **Deleting expenses:** `expensesProvider.remove` exists, but there's no button for it yet.
 - **Auth:** Google sign-in and "Şifremi unuttum" only show "Yakında". There is no deep link yet, so the email-confirmation link opens the browser, not the app.
@@ -54,7 +55,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
 
-## Database design (done, not committed)
+## Database (run and verified)
 
 [`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 15 tables
 (money as `bigint` kuruş), views for group balances and monthly category totals, DB functions
@@ -63,42 +64,28 @@ the provider → table mapping and 11 accepted decisions (e.g. shared expenses n
 with leftover kuruş to the payer, receipts with "Ben" and "Ortak" items become two expenses,
 raw bank SMS never leaves the device).
 
-## SQL migrations (written, not committed, not yet run)
+`supabase/migrations/0001`–`0009` are all applied in Supabase (SQL Editor). 0001–0006 create every
+table, the sign-up → profile trigger, functions and views, RLS, the private `receipts` bucket and
+the 10 built-in categories; 0009 adds `mark_bill_paid` / `undo_bill_paid`. `supabase/README.md`
+explains the run order. `supabase/tests/rls_check.sql` runs 38 checks as test users A, B and C and
+rolls back all test data: **38 / 38 passed** (18 November 2026).
 
-`supabase/migrations/0001`–`0006` turn `docs/database.md` into SQL for all 15 tables at once:
-schema, sign-up → profile trigger, functions and views, RLS on every table, the private
-`receipts` bucket and the 10 built-in categories. Added while writing them (and reflected in
-database.md): the owner leaving passes ownership to the longest-standing member, and the last
-member leaving closes the group (`closed_at`); `profiles` is owner-only and co-members' names
-come from `group_member_profiles()`; guard triggers for column rules RLS can't express.
-`supabase/README.md` explains the run order and has an RLS checklist (4 test users).
-`supabase/tests/rls_check.sql` runs 35 checks automatically as test users A, B and C,
-shows a pass/fail table and rolls back all test data.
+Two earlier runs failed and were fixed:
+- `0007_fix_rls_recursion.sql`: the expenses insert policy read `receipts`, whose read policy read
+  `expenses` ("infinite recursion detected in policy"). Fixed with security definer helpers.
+- `0008_fix_receipts_returning.sql`: `INSERT … RETURNING` applies the SELECT policy to the new
+  row, so the receipts read policy now checks `user_id = auth.uid()` first.
 
-**First run (0001–0006 applied): 17 / 33 passed.** Every insert into `expenses` failed with
-"infinite recursion detected in policy" (expenses' insert policy read `receipts`, whose read
-policy read `expenses`). The other failures followed from it: setup stopped before the test
-group was created. Fixed in `0007_fix_rls_recursion.sql` with security definer helpers
-(`can_read_expense`, `owns_receipt`, `can_read_receipt`, …), and two receipt checks were added
-to the test.
+Phone test passed (18 November 2026): a new account starts empty, an expense survives a restart,
+rent is added once, and paying a bill then undoing it reverts both `paid_at` and the expense.
 
-**Second run (0007 applied): 19 / 35 passed.** The recursion was gone, but saving a receipt with
-`INSERT … RETURNING` failed: RETURNING makes Postgres apply the SELECT policy to the new row, and
-0007's `can_read_receipt(id)` looked the receipt up by id before it was visible. Fixed in
-`0008_fix_receipts_returning.sql` (`user_id = auth.uid() or can_read_receipt(id)`); the other
-0007 policies were checked and only look up rows that already exist. Next: run 0008, then the
-test again (expected 35 / 35).
-There was no local Postgres, so the SQL hasn't been executed anywhere yet.
+## Next step
 
-## Next step: Supabase step 3 — budget limits and switches
+First, on the phone (task 15): new account → Bütçe shows "Henüz limit yok", Profil "Henüz yok";
+add a limit → row in `budget_limits`; edit it → same row, new amount; restart → still there;
+delete → row gone. Toggle both switches → `profiles` columns change; restart → they keep their
+state. Airplane mode → a limit save shows the error in the sheet; a switch shows a SnackBar and
+stays.
 
-Expenses, bills and rent are done (task 13). First:
-- Run `0009_bill_payment_functions.sql` in the SQL Editor, then `supabase/tests/rls_check.sql`
-  (expected 38 / 38).
-- On the phone: new account → empty Home/History; add an expense → row in `expenses`;
-  restart → still there; add rent → one expense, restart → still one; pay a bill and undo it.
-
-Then step 3, same pattern: `budgetLimitsProvider` → `public.budget_limits` (no more sample
-limits), and the bank / bill-reminder switches → `profiles`. Propose the plan first.
-
-Receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`) comes after this; deciding where the AI reading runs is easier once Supabase edge functions are available.
+Then receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`); deciding where the AI
+reading runs is easier once Supabase edge functions are available. Propose the plan first.

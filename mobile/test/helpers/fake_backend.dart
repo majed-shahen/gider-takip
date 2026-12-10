@@ -7,6 +7,7 @@ import 'package:mobile/features/auth/data/app_user.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
+import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
@@ -14,6 +15,7 @@ import 'package:mobile/features/profile/providers/profile_providers.dart';
 
 import 'fake_data_repositories.dart';
 import 'sample_bills.dart';
+import 'sample_budget_limits.dart';
 import 'sample_expenses.dart';
 
 export 'fake_data_repositories.dart';
@@ -42,6 +44,7 @@ class FakeBackend {
     expenses.of(testUserId).addAll(buildSampleExpenses(now).reversed);
     bills.billsOf(testUserId).addAll(buildSampleBills(now));
     bills.recurringOf(testUserId).addAll(sampleRecurringExpenses);
+    budget.of(testUserId).addAll(sampleBudgetLimits);
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
     if (signedIn) {
@@ -53,12 +56,14 @@ class FakeBackend {
   final profiles = FakeProfileRepository();
   final expenses = FakeExpenseRepository();
   late final bills = FakeBillsRepository(expenses);
+  final budget = FakeBudgetRepository();
 
   List<Override> get overrides => [
     authRepositoryProvider.overrideWithValue(auth),
     profileRepositoryProvider.overrideWithValue(profiles),
     expenseRepositoryProvider.overrideWithValue(expenses),
     billsRepositoryProvider.overrideWithValue(bills),
+    budgetRepositoryProvider.overrideWithValue(budget),
   ];
 
   /// Like the app: no automatic retries, so a failure stays visible (and no
@@ -76,6 +81,7 @@ class FakeBackend {
   static Future<void> loaded(ProviderContainer container) async {
     await container.read(expensesProvider.future);
     await container.read(billsProvider.future);
+    await container.read(budgetLimitsProvider.future);
   }
 }
 
@@ -174,5 +180,17 @@ class FakeProfileRepository implements ProfileRepository {
   Future<void> updateMonthlyIncome(String userId, int kurus) async {
     if (failWrites) throw StateError('offline');
     rows[userId] = rows[userId]!.copyWith(monthlyIncomeKurus: kurus);
+  }
+
+  @override
+  Future<void> updateBankReading(String userId, bool enabled) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(bankReadingEnabled: enabled);
+  }
+
+  @override
+  Future<void> updateBillReminders(String userId, bool enabled) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(billRemindersEnabled: enabled);
   }
 }

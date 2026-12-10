@@ -79,7 +79,7 @@ void main() {
     expect(find.text('Ad gerekli'), findsOneWidget);
   });
 
-  testWidgets('rows open Budget and Bills; the bank switch toggles', (
+  testWidgets('rows open Budget and Bills; the bank switch is saved', (
     tester,
   ) async {
     await openProfile(tester);
@@ -89,6 +89,7 @@ void main() {
     await tester.tap(bankSwitch);
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(bankSwitch).value, isTrue);
+    expect(backend.profiles.rows[testUserId]!.bankReadingEnabled, isTrue);
 
     await tester.tap(find.text('Bütçe limitleri'));
     await tester.pumpAndSettle();

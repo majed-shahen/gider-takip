@@ -1,20 +1,35 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/errors/error_messages.dart';
+import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/widgets/user_avatar.dart';
 
 import 'helpers/amount_input.dart';
+import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
   /// Home → avatar → Profil → Bütçe limitleri (the designed path).
-  Future<void> openBudget(WidgetTester tester) async {
-    await pumpApp(tester);
+  Future<FakeBackend> openBudget(
+    WidgetTester tester, {
+    FakeBackend? backend,
+  }) async {
+    final b = await pumpApp(tester, backend: backend);
     await tester.tap(find.byType(UserAvatar));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bütçe limitleri'));
     await tester.pumpAndSettle();
+    return b;
   }
+
+  /// The limits saved in the fake database, as (category, kuruş).
+  List<(ExpenseCategory, int)> saved(FakeBackend backend) => [
+    for (final l in backend.budget.of(testUserId)) (l.category, l.limitKurus),
+  ];
 
   /// Adds an expense through the "+" button on Home.
   Future<void> addExpense(
@@ -55,7 +70,7 @@ void main() {
   });
 
   testWidgets('add, edit and delete a limit', (tester) async {
-    await openBudget(tester);
+    final backend = await openBudget(tester);
 
     // Add a Kişisel bakım limit of ₺1.000 (₺490 spent in the seed).
     await tester.tap(find.text('+ Yeni limit ekle'));
@@ -66,6 +81,7 @@ void main() {
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
     expect(find.text('₺510 kaldı'), findsOneWidget);
+    expect(saved(backend).last, (ExpenseCategory.kisiselBakim, 100000));
 
     // Edit it down to ₺500 → warning.
     await tester.tap(find.text('₺510 kaldı'));
@@ -76,6 +92,9 @@ void main() {
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
     expect(find.text('₺10 kaldı · dikkat'), findsOneWidget);
+    // Same row (still last), new amount.
+    expect(saved(backend), hasLength(5));
+    expect(saved(backend).last, (ExpenseCategory.kisiselBakim, 50000));
 
     // Delete it.
     await tester.tap(find.text('₺10 kaldı · dikkat'));
@@ -83,6 +102,87 @@ void main() {
     await tester.tap(find.text('Limiti sil'));
     await tester.pumpAndSettle();
     expect(find.text('₺10 kaldı · dikkat'), findsNothing);
+    expect(saved(backend), hasLength(4));
+  });
+
+  testWidgets('a new account sees the empty state', (tester) async {
+    final backend = FakeBackend();
+    backend.budget.of(testUserId).clear();
+    await openBudget(tester, backend: backend);
+
+    expect(find.text('Henüz limit yok'), findsOneWidget);
+    expect(find.text('+ Yeni limit ekle'), findsOneWidget);
+    expect(find.textContaining('kullandın'), findsNothing); // no banner
+  });
+
+  testWidgets('Profil shows "Henüz yok" without limits', (tester) async {
+    final backend = FakeBackend();
+    backend.budget.of(testUserId).clear();
+    await pumpApp(tester, backend: backend);
+    await tester.tap(find.byType(UserAvatar));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Henüz yok'), findsOneWidget);
+  });
+
+  testWidgets('a loader is shown while the limits load', (tester) async {
+    final backend = FakeBackend();
+    final gate = Completer<void>();
+    await pumpApp(tester, backend: backend);
+    backend.budget.gate = gate;
+    await tester.tap(find.byType(UserAvatar));
+    await tester.pumpAndSettle();
+    // Budget hasn't been opened yet, so its limits load now.
+    await tester.tap(find.text('Bütçe limitleri'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    backend.budget.gate = null;
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('₺400 kaldı'), findsOneWidget);
+  });
+
+  testWidgets('a failed load shows "Tekrar dene", which loads them', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    backend.budget.failNext = const SocketException('offline');
+    await openBudget(tester, backend: backend);
+
+    expect(find.text(networkErrorMessage), findsOneWidget);
+    expect(find.text('+ Yeni limit ekle'), findsNothing);
+
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pumpAndSettle();
+    expect(find.text(networkErrorMessage), findsNothing);
+    expect(find.text('₺400 kaldı'), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows the error and keeps the sheet open', (
+    tester,
+  ) async {
+    final backend = await openBudget(tester);
+    await tester.tap(find.text('₺400 kaldı')); // Ulaşım
+    await tester.pumpAndSettle();
+    await enterAmount(tester, '900', backspaces: 3);
+    await tester.pump();
+
+    backend.budget.failNext = const SocketException('offline');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(networkErrorMessage), findsOneWidget);
+    expect(find.text('Ulaşım limiti'), findsOneWidget); // still open
+    expect(saved(backend).last, (ExpenseCategory.ulasim, 80000));
+
+    // Trying again works.
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ulaşım limiti'), findsNothing);
+    expect(saved(backend).last, (ExpenseCategory.ulasim, 90000));
   });
 
   group('SnackBar on Home after saving an expense', () {
@@ -101,6 +201,18 @@ void main() {
       await addExpense(tester, digits: '250', category: 'Yeme-İçme');
 
       expect(find.text('Yeme-İçme limiti ₺40 aşıldı'), findsOneWidget);
+    });
+
+    testWidgets('no SnackBar when it was already over the limit', (
+      tester,
+    ) async {
+      // Budget was never opened, so the limits load during the save.
+      await pumpApp(tester);
+      // Eğlence: ₺720 of ₺600 → already exceeded before this expense.
+      await addExpense(tester, digits: '50', category: 'Eğlence');
+
+      expect(find.text('Son harcamalar'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('no SnackBar while still under 80 %', (tester) async {

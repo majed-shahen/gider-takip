@@ -99,15 +99,6 @@ class RecurringExpensesNotifier extends AsyncNotifier<List<RecurringExpense>> {
   }
 }
 
-/// "Son ödeme günü hatırlat". UI state only; notifications come later
-/// (profiles.bill_reminders_enabled is used in a later step).
-class BillRemindersNotifier extends Notifier<bool> {
-  @override
-  bool build() => true;
-
-  void set(bool enabled) => state = enabled;
-}
-
 final billsProvider = AsyncNotifierProvider<BillsNotifier, List<Bill>>(
   BillsNotifier.new,
 );
@@ -116,10 +107,6 @@ final recurringExpensesProvider =
     AsyncNotifierProvider<RecurringExpensesNotifier, List<RecurringExpense>>(
       RecurringExpensesNotifier.new,
     );
-
-final billRemindersProvider = NotifierProvider<BillRemindersNotifier, bool>(
-  BillRemindersNotifier.new,
-);
 
 final billsSummaryProvider = Provider<BillsSummary>(
   (ref) => summarizeBills(

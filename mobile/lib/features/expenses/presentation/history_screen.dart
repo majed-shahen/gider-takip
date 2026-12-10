@@ -8,9 +8,9 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/async_state_view.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/expense_list_tile.dart';
-import '../../../core/widgets/icon_tile.dart';
 import '../data/expense_history.dart';
 import '../providers/expenses_provider.dart';
 import '../providers/history_providers.dart';
@@ -176,26 +176,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     return Padding(
       padding: const EdgeInsets.only(top: 48),
-      child: Column(
-        children: [
-          IconTile.icon(
-            hasExpenses ? Icons.search_off : Icons.receipt_long_outlined,
-            colors: CategoryColor.neutral,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            hasExpenses ? 'Sonuç bulunamadı' : 'Henüz harcama yok',
-            style: AppTextStyles.sectionTitleSmall,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            hasExpenses
-                ? 'Farklı bir arama veya filtre deneyin.'
-                : '+ butonuyla ilk giderini ekle.',
-            style: AppTextStyles.small,
-            textAlign: TextAlign.center,
-          ),
-        ],
+      child: EmptyState(
+        icon: hasExpenses ? Icons.search_off : Icons.receipt_long_outlined,
+        title: hasExpenses ? 'Sonuç bulunamadı' : 'Henüz harcama yok',
+        message: hasExpenses
+            ? 'Farklı bir arama veya filtre deneyin.'
+            : '+ butonuyla ilk giderini ekle.',
       ),
     );
   }

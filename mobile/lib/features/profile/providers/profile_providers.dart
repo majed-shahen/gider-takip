@@ -38,6 +38,18 @@ class ProfileNotifier extends AsyncNotifier<Profile?> {
     );
   }
 
+  /// "Banka mesajlarını oku". Returns false if it couldn't be saved.
+  Future<bool> setBankReading(bool enabled) => _update(
+    (repo, userId) => repo.updateBankReading(userId, enabled),
+    (profile) => profile.copyWith(bankReadingEnabled: enabled),
+  );
+
+  /// "Son ödeme günü hatırlat". Returns false if it couldn't be saved.
+  Future<bool> setBillReminders(bool enabled) => _update(
+    (repo, userId) => repo.updateBillReminders(userId, enabled),
+    (profile) => profile.copyWith(billRemindersEnabled: enabled),
+  );
+
   /// Writes first, then updates the state, so the screen never shows a
   /// value that isn't saved.
   Future<bool> _update(
@@ -72,19 +84,17 @@ final monthlyIncomeProvider = Provider<int>(
   (ref) => ref.watch(profileProvider).value?.monthlyIncomeKurus ?? 0,
 );
 
-/// "Banka mesajlarını oku". State only; reading SMS / notifications and the
-/// Android permission come in the bank phase. Off until then. Still in
-/// memory (profiles.bank_reading_enabled is used in a later step).
-class BankReadingNotifier extends Notifier<bool> {
-  @override
-  bool build() {
-    ref.watch(userSessionProvider);
-    return false;
-  }
+/// "Banka mesajlarını oku" (profiles.bank_reading_enabled). Saved state
+/// only; reading SMS / notifications and the Android permission come in the
+/// bank phase. Off while loading (the database default). Change it with
+/// [ProfileNotifier.setBankReading].
+final bankReadingEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(profileProvider).value?.bankReadingEnabled ?? false,
+);
 
-  void set(bool enabled) => state = enabled;
-}
-
-final bankReadingEnabledProvider = NotifierProvider<BankReadingNotifier, bool>(
-  BankReadingNotifier.new,
+/// "Son ödeme günü hatırlat" (profiles.bill_reminders_enabled). Saved state
+/// only; notifications come later. On while loading (the database default).
+/// Change it with [ProfileNotifier.setBillReminders].
+final billRemindersProvider = Provider<bool>(
+  (ref) => ref.watch(profileProvider).value?.billRemindersEnabled ?? true,
 );

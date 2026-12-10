@@ -10,11 +10,3 @@ class BudgetLimit {
   /// In kuruş.
   final int limitKurus;
 }
-
-/// Seed limits from docs/design/screens/Budget.dc.html, in mockup order.
-const sampleBudgetLimits = [
-  BudgetLimit(category: ExpenseCategory.market, limitKurus: 400000),
-  BudgetLimit(category: ExpenseCategory.yemeIcme, limitKurus: 150000),
-  BudgetLimit(category: ExpenseCategory.eglence, limitKurus: 60000),
-  BudgetLimit(category: ExpenseCategory.ulasim, limitKurus: 80000),
-];

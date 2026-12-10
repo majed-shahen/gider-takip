@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/data/bills_repository.dart';
 import 'package:mobile/features/bills/data/recurring_logic.dart';
+import 'package:mobile/features/budget/data/budget_limit.dart';
+import 'package:mobile/features/budget/data/budget_repository.dart';
 import 'package:mobile/features/expenses/data/expense_repository.dart';
 
 /// Shared test controls for the in-memory repositories below.
@@ -89,6 +92,38 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
     for (final list in rows.values) {
       list.removeWhere((e) => e.id == expenseId);
     }
+  }
+}
+
+/// Stand-in for public.budget_limits (one limit per category, per user).
+class FakeBudgetRepository with FakeCalls implements BudgetRepository {
+  final rows = <String, List<BudgetLimit>>{};
+
+  List<BudgetLimit> of(String userId) => rows.putIfAbsent(userId, () => []);
+
+  @override
+  Future<List<BudgetLimit>> fetch(String userId) async {
+    await before();
+    return [...of(userId)]; // insertion order, like `order by created_at`
+  }
+
+  @override
+  Future<void> upsert(String userId, BudgetLimit limit) async {
+    await before();
+    final list = of(userId);
+    final i = list.indexWhere((l) => l.category == limit.category);
+    // Primary key (user_id, category_id): an existing row keeps its place.
+    if (i >= 0) {
+      list[i] = limit;
+    } else {
+      list.add(limit);
+    }
+  }
+
+  @override
+  Future<void> remove(String userId, ExpenseCategory category) async {
+    await before();
+    of(userId).removeWhere((l) => l.category == category);
   }
 }
 

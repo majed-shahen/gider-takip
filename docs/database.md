@@ -531,10 +531,13 @@ fail for the items; the app saves the receipt first, then the items.
 | `expensesProvider` | `features/expenses/providers/expenses_provider.dart` | `expenses` (+ `expense_shares` for group expenses) |
 | `billsProvider` | `features/bills/providers/bills_providers.dart` | `bills` (+ `expenses` on mark paid / undo) |
 | `recurringExpensesProvider` | same | `recurring_expenses` |
-| `billRemindersProvider` | same | `profiles.bill_reminders_enabled` |
 | `budgetLimitsProvider` | `features/budget/providers/budget_providers.dart` | `budget_limits` |
-| `monthlyIncomeProvider` | `features/profile/providers/profile_providers.dart` | `profiles.monthly_income_kurus` |
-| `bankReadingEnabledProvider` | same | `profiles.bank_reading_enabled` |
+| `profileProvider` | `features/profile/providers/profile_providers.dart` | `profiles` (name, income, the two switches) |
+| `monthlyIncomeProvider` | same (derived from `profileProvider`) | `profiles.monthly_income_kurus` |
+| `bankReadingEnabledProvider` | same (derived from `profileProvider`) | `profiles.bank_reading_enabled` |
+| `billRemindersProvider` | same (derived from `profileProvider`) | `profiles.bill_reminders_enabled` |
+
+All of the above are connected (Supabase steps 1–3).
 
 **Derived (no table, logic unchanged):** `monthlySpentProvider`, `homeSummaryProvider`,
 `recentExpensesProvider`, `billsSummaryProvider`, `budgetProgressProvider`, `budgetAlertProvider`,

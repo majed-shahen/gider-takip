@@ -13,7 +13,9 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/icon_tile.dart';
+import '../../../core/widgets/saved_switch.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../profile/providers/profile_providers.dart';
 import '../data/bill.dart';
 import '../data/due_status.dart';
 import '../data/recurring_logic.dart';
@@ -289,6 +291,7 @@ class _ReminderToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(billRemindersProvider);
+    final loaded = ref.watch(profileProvider).hasValue;
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -307,9 +310,10 @@ class _ReminderToggle extends ConsumerWidget {
                 ),
               ),
             ),
-            Switch(
+            SavedSwitch(
               value: enabled,
-              onChanged: ref.read(billRemindersProvider.notifier).set,
+              enabled: loaded,
+              onSave: ref.read(profileProvider.notifier).setBillReminders,
             ),
           ],
         ),

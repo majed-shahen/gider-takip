@@ -8,7 +8,10 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/dashed_border.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../expenses/providers/expenses_provider.dart';
 import '../data/budget_progress.dart';
 import '../providers/budget_providers.dart';
 import 'widgets/limit_sheet.dart';
@@ -22,8 +25,9 @@ class BudgetScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = ref.watch(budgetProgressProvider);
-    final alert = ref.watch(budgetAlertProvider);
+    // Spending per limit needs both the limits and the expenses.
+    final limitsState = ref.watch(budgetLimitsProvider);
+    final expensesState = ref.watch(expensesProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -37,33 +41,53 @@ class BudgetScreen extends ConsumerWidget {
           children: [
             _buildHeader(context),
             const SizedBox(height: _gap),
-            if (alert != null) ...[
-              _AlertBanner(alert: alert),
-              const SizedBox(height: _gap),
-            ],
-            if (progress.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Henüz limit yok. Bir kategori için aylık limit ekle.',
-                    style: AppTextStyles.small,
-                  ),
-                ),
-              )
-            else
-              for (final (i, budget) in progress.indexed) ...[
-                if (i > 0) const SizedBox(height: 12),
-                _LimitCard(
-                  budget: budget,
-                  onTap: () => showLimitSheet(context, existing: budget),
-                ),
-              ],
-            const SizedBox(height: _gap),
-            _AddLimitButton(onTap: () => showLimitSheet(context)),
+            AsyncStateView(
+              values: [limitsState, expensesState],
+              onRetry: () {
+                ref.invalidate(budgetLimitsProvider);
+                reloadExpenses(ref);
+              },
+              builder: (context) => _buildContent(context, ref),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(budgetProgressProvider);
+    final alert = ref.watch(budgetAlertProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (alert != null) ...[
+          _AlertBanner(alert: alert),
+          const SizedBox(height: _gap),
+        ],
+        if (progress.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: EmptyState(
+              icon: Icons.savings_outlined,
+              title: 'Henüz limit yok',
+              message:
+                  'Bir kategori için aylık limit belirle, yaklaştığında '
+                  'seni uyaralım.',
+            ),
+          )
+        else
+          for (final (i, budget) in progress.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            _LimitCard(
+              budget: budget,
+              onTap: () => showLimitSheet(context, existing: budget),
+            ),
+          ],
+        const SizedBox(height: _gap),
+        _AddLimitButton(onTap: () => showLimitSheet(context)),
+      ],
     );
   }
 

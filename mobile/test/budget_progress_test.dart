@@ -3,8 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/utils/text_utils.dart';
-import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_progress.dart';
+
+import 'helpers/sample_budget_limits.dart';
 
 CategoryBudget _budget(int spent, {int limit = 100000}) => CategoryBudget(
   category: ExpenseCategory.yemeIcme,

@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/saved_switch.dart';
 import '../../../core/widgets/settings_row.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/data/auth_error_messages.dart';
@@ -175,7 +176,8 @@ class _MoneyCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final income = ref.watch(monthlyIncomeProvider);
-    final limitCount = ref.watch(budgetLimitsProvider).length;
+    // Null while loading or after an error: then no value is shown.
+    final limitCount = ref.watch(budgetLimitsProvider).value?.length;
 
     return _RowsCard(
       children: [
@@ -187,7 +189,11 @@ class _MoneyCard extends ConsumerWidget {
         ),
         SettingsRow(
           title: 'Bütçe limitleri',
-          value: limitCount == 0 ? 'Henüz yok' : '$limitCount kategori',
+          value: switch (limitCount) {
+            null => null,
+            0 => 'Henüz yok',
+            _ => '$limitCount kategori',
+          },
           onTap: () => context.push(AppRoutes.budget),
         ),
         SettingsRow(
@@ -206,6 +212,7 @@ class _BankReadingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(bankReadingEnabledProvider);
+    final loaded = ref.watch(profileProvider).hasValue;
 
     return Card(
       child: Padding(
@@ -221,9 +228,10 @@ class _BankReadingCard extends ConsumerWidget {
                     style: AppTextStyles.bodyStrong,
                   ),
                 ),
-                Switch(
+                SavedSwitch(
                   value: enabled,
-                  onChanged: ref.read(bankReadingEnabledProvider.notifier).set,
+                  enabled: loaded,
+                  onSave: ref.read(profileProvider.notifier).setBankReading,
                 ),
               ],
             ),
