@@ -330,12 +330,14 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
 - **`join_group(invite_code)`** → `group_id`. Security definer, because a non-member cannot
   read `groups` yet. Adds the caller as a member (or re-activates them if they left before).
   Closed groups can't be joined.
-- **`leave_group(group_id)`**: sets the caller's `left_at`. If the caller was the owner, ownership
+- **`leave_group(group_id)`**: refused while the caller's `net_kurus` in `group_balances` isn't 0
+  (`settle_before_leaving`, migration 0011), so nobody leaves with an open debt. Then sets the caller's `left_at`. If the caller was the owner, ownership
   moves to the **longest-standing current member** (earliest `joined_at`). If the caller was the
   last member, the group is **closed** (`groups.closed_at` is set; data is kept, nobody can join).
 - **`remove_member(group_id, user_id)`**: the owner removes another current member.
-- **`group_member_profiles(group_id default null)`** → `group_id, user_id, display_name, role` of
-  the current members of the caller's groups. This is how the app gets co-members' names:
+- **`group_member_profiles(group_id default null)`** → `group_id, user_id, display_name, role, left_at`
+  of the members of the caller's groups: current ones (`left_at` null) and, since 0011, members who
+  left, so a removed member who still owes keeps a name in "Hesaplaşma". This is how the app gets co-members' names:
   `profiles` itself is owner-only, because a row rule can't hide single columns and
   `monthly_income_kurus` must stay private.
 - **`add_group_expense(...)`** → `expense_id`. Inserts the expense and its shares in one
@@ -346,17 +348,23 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
 - **`mark_bill_paid(bill_id, title, badge)`** → `expense_id` and **`undo_bill_paid(bill_id)`**
   (migration 0009): the bill update and its expense in one transaction, so a paid bill never
   lacks its expense. Security **invoker**: RLS and the guard triggers apply as for the app.
-  Paying twice returns the same expense. Personal bills only for now (group bills: groups step).
-- **`save_receipt(id, merchant, badge, purchased_at, total, discount, image_path, ai_model, items jsonb)`**
-  → `expense_id` (migration 0010). Saves the reviewed receipt, its items and the personal
-  expense in one transaction. Security **invoker**, so RLS applies.
-  - The expense: title = merchant, amount = sum(items) − discount, category = the most
-    expensive item's category (ties: the earlier item), `source 'receipt'`.
+  Paying twice returns the same expense. Since 0011 a group bill creates a group expense through
+  `add_group_expense` (paid by the caller, equal split), and only whoever paid it can undo it
+  (`only_payer_can_undo`; only the creator may delete a group expense).
+- **`save_receipt(id, merchant, badge, purchased_at, total, discount, image_path, ai_model, items jsonb, group_id default null)`**
+  → `expense_id` (migration 0010; `group_id` since 0011). Saves the reviewed receipt, its items, the
+  personal expense ("Ben" items) and, with a `group_id`, the group expense ("Ortak" items, through
+  `add_group_expense`) in one transaction (decision 2). Each is skipped when ₺0. Returns the personal
+  expense, or the group one when every item is "Ortak". Security **invoker**, so RLS applies.
+  - Discount: split between the two sides in proportion to their item totals (rounded down);
+    the leftover kuruş goes to the side with the larger total ("Ben" on a tie).
+  - Each expense: title = merchant, amount = that side's items − its discount, category = that
+    side's most expensive item (ties: the earlier item), `source 'receipt'`.
   - The app computes the same numbers with `splitReceipt` for display.
   - Saving the same id again returns the same expense, so a retry after a lost answer is safe.
-  - Rejected: "Ortak" items (`shared_items_need_group`, until groups exist; the group expense
-    will come from `add_group_expense`), a photo outside the caller's folder, unknown category
-    keys, no items, a ₺0 total.
+  - Rejected: "Ortak" items without a group (`shared_items_need_group`), a group the caller isn't
+    in (`not_a_member`), a photo outside the caller's folder, unknown category keys, no items, a
+    ₺0 total.
 - **`receipt_scans_today()`** → the caller's scan attempts since midnight in Turkey (0010); the Edge
   Function refuses a scan at its daily limit.
 - **Edge Function `scan-receipt`** (`supabase/functions/scan-receipt/`): reads a photo from the
@@ -563,7 +571,7 @@ fail for the items; the app saves the receipt first, then the items.
 | `budget_limits` | Owner | As yourself | Owner | Owner |
 | `groups` | Members | Through `create_group` | Owner, `name` column only | Owner (deletes everything in the group) |
 | `group_members` | Members of the same group | Only through `create_group` / `join_group` | Only through `leave_group` (yourself) / `remove_member` (owner), so nobody can make themselves owner | Never (soft leave instead) |
-| `settlements` | Members | A member, and only if you are the `from` or the `to` user | Never | Creator only (undo) |
+| `settlements` | Members | A current member, and only if you are the `from` or the `to` user; the other person may have left (0011) | Never | Creator only (undo) |
 | `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
 | `shopping_list_items` | Members | Any member, as yourself | Any member (tick / untick) | Any member |
 | `ai_insights` | Owner | Edge function only (service role) | Never | Edge function only |

@@ -2,7 +2,7 @@
 
 Last updated: 11 December 2026
 
-## Done (tasks 1–23)
+## Done (tasks 1–24)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 `flutter analyze` reports no issues and all 307 tests pass (offline, with fake backends).
@@ -32,6 +32,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 21 | One rule for the expense row's leading tile | — (not committed) | Paid-bill expenses showed a text badge ("El", "Dğ") while manual ones showed a category icon. Now `ExpenseLeadingTile` (Home, Geçmiş) decides in one place: known chain's **logo** → **bill type icon** (same icon and colors as Faturalar) → **text badge, receipts only** → **category icon** (manual and bank: bank SMS merchant names are messy). **Bill type:** read from the linked bill itself: the expenses query embeds `bills(type)` through `bill_id`, like `categories(key)`. One source of truth, no migration, and bills paid before this change get their icon too. `BillType` moved to `core/models` (expenses use it; `bill.dart` re-exports it) and lost its badge text; `mark_bill_paid` now gets `p_badge: null`, and an old stored badge on a bill expense is ignored. Tests: 10 new. |
 | 22 | Ortak Ev, part 1: groups list, create, join, invite code | — (not committed) | Phase 3 starts (plan: tasks 22–28). **Data** `features/groups/`: `Group`, `GroupMember`, `MemberBalance`, `GroupDetails`; `GroupsRepository` reads `groups`, `group_member_profiles()`, `group_balances` and this month's group expenses (four reads in parallel, RLS: current members only) and calls `create_group` / `join_group`; function errors (`invalid_invite_code`, `group_name_required`…) get Turkish messages. `myGroupsProvider` reloads after create / join. **Screen** (Groups.dc.html): "Sana borçlu / Senin borcun" over all groups, a card per group ("3 kişi · Kasım: ₺10.940", my balance pill +/−/Denk, member avatars and names), empty state, pull to refresh. **Grup oluştur** sheet: name → the invite code with **Kopyala** (Flutter's Clipboard) and **Paylaş** (`share_plus` 13.3.1, Android share sheet). **Kodla katıl** sheet: the field keeps only code characters (upper case, no 0/O/1/I, 6 max); wrong code → message; already a member → "Zaten … grubundasın." Group detail is still a placeholder (task 23). New theme color `dangerSoft`. Tests: 17 new (fake groups repository + the mockup's groups as sample data). |
 | 23 | Ortak Ev, part 2: group detail | — (not committed) | GroupDetail.dc.html. **Logic** `simplifyDebts` (pure, unit-tested): net balances → the fewest payments (largest debtor pays largest creditor; integer kuruş; ties by user id; at most n − 1 payments; members who left included). **Screen:** header with "Üye davet et" (invite code: copy / share); green hero "Toplamda sana borçlular" / "Toplamda borcun" / "Hesaplar denk" with "Kasım ortak harcama: … · kişi başı …"; **Hesaplaşma** rows ("Ahmet → sana ₺275", "Sen → Elif ₺120") with **Ödendi** only for the receiver (confirm → a `settlements` row → balances reload); **Kim ne kadar ödedi?** bars (this month); **Üyeler** (Kurucu label; the owner removes others after a confirm, their balance stays as "Yusuf (ayrıldı)"); **Gruptan ayrıl** (refused with "Önce hesaplaş" while the balance isn't ₺0; otherwise a confirm that says who becomes owner or that the group closes). Joining with a code now opens the group. The shopping list card is left out (optional, later); "Ortak gider ekle" comes with task 25. Tests: 16 new. |
+| 24 | Ortak Ev, part 3: migration 0011 + RLS checks | — (not committed; SQL not run yet) | `supabase/migrations/0011_groups_app_flow.sql`: (1) `group_member_profiles` also returns members who left, with `left_at` (a removed member who owes keeps a name); (2) `leave_group` refuses while your balance isn't 0 (`settle_before_leaving`); (3) the settlements insert policy lets the other person be a member who left (0004 wanted both current, so a removed member's debt could never be marked paid); (4) `save_receipt(…, p_group_id)`: "Ortak" items become a group expense through `add_group_expense` in the same transaction as the receipt and the personal expense; the discount is split between the Ben and Ortak sides by their totals, leftover kuruş to the larger side (Ben on a tie); a retry returns the same expense; (5) `mark_bill_paid` creates a group expense for a group bill (paid by the caller, equal split); (6) `undo_bill_paid` on a group bill only by whoever paid it (`only_payer_can_undo`), because only they can delete its expense. `rls_check.sql`: 14 new checks (59 in total); the old "owner leaves" steps now settle first. `database.md` and `supabase/README.md` updated. App code is unchanged; the old 9-argument `save_receipt` call still works (`p_group_id` defaults to null). |
 
 ## Not done yet
 
@@ -86,6 +87,10 @@ the 10 built-in categories; 0009 adds `mark_bill_paid` / `undo_bill_paid`. `supa
 explains the run order. `supabase/tests/rls_check.sql` runs 38 checks as test users A, B and C and
 rolls back all test data: **38 / 38 passed** (18 November 2026).
 
+**0011 (`0011_groups_app_flow.sql`, task 24): written, not run yet.** It changes six things for the
+shared-house flows (see the task 24 row). After running it, `rls_check.sql` has **59 checks** (14 new
+for 0011, and the old leave steps now settle first, because leaving needs a 0 balance).
+
 Two earlier runs failed and were fixed:
 - `0007_fix_rls_recursion.sql`: the expenses insert policy read `receipts`, whose read policy read
   `expenses` ("infinite recursion detected in policy"). Fixed with security definer helpers.
@@ -137,6 +142,6 @@ the app's camera takes full-size photos. No more prompt changes for now.
 
 ## Next step
 
-1. Phone test of the group detail (task 23) with two accounts.
-2. Ortak Ev tasks 24–28: migration 0011 (also: let a payment with a member who left be recorded; the settlements policy wants both to be current members), my share on Home, "Ortak ev" on Gider Ekle, receipt Ortak items, shared bills.
+1. Run `0011_groups_app_flow.sql`, then `rls_check.sql` (expect 59 / 59).
+2. Ortak Ev tasks 25–28: my share on Home + "Ortak ev" on Gider Ekle (also: offer "Ödendi" for a member who left, now allowed), receipt Ortak items (and `splitReceipt` switches to the 0011 discount rule), shared bills, docs.
 3. Item-level budget: count receipt items under their own categories (`monthly_category_totals`).
