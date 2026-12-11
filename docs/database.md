@@ -166,6 +166,7 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `id` | `uuid` PK | |
 | `user_id` | `uuid not null` | FK → `profiles` |
 | `group_id` | `uuid null` | FK → `groups` on delete cascade |
+| `payer_id` | `uuid null` | FK → `profiles` on delete set null (0012). Who pays a group item every month; null for personal items (`check (payer_id is null or group_id is not null)`) |
 | `title` | `text not null` | e.g. "Kira" |
 | `amount_kurus` | `bigint not null` | `check (> 0)` |
 | `day_of_month` | `smallint not null` | `check (between 1 and 31)`; short months use the last day |
@@ -174,7 +175,11 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `is_active` | `boolean not null default true` | Stopping rent keeps old expenses |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-- Index: `(user_id)`, `(group_id)`.
+- Index: `(user_id)`, `(group_id)`, `(payer_id)`.
+- A group item (shared rent, 0012) is created, edited and stopped only by the group **owner**;
+  its payer must be a current member. Each month it becomes a group expense paid by the payer
+  (`record_group_recurring`). If the payer leaves, the item is skipped until the owner picks a
+  new payer.
 
 ### budget_limits
 | Column | Type | Notes |
@@ -371,12 +376,22 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   `receipts` bucket as the caller, asks the vision model, returns the receipt as kuruş and logs one
   `receipt_scans` row. It saves nothing else; the app calls `save_receipt` after the user's review.
   Details and error codes: `supabase/README.md`.
-- **Recurring expenses** need no function: the app inserts this month's missing ones with upsert
-  "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
+- **Personal recurring expenses** need no function: the app inserts this month's missing ones
+  with upsert "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
+- **`record_group_recurring()`** → number of expenses recorded (migration 0012). Records this
+  month's expense of every due group recurring item (rent) of the caller's current groups, as a
+  group expense **paid by the item's payer** (`user_id = payer_id`) and split equally between the
+  members who are current at that moment (leftover kuruş to the payer, the same rule as
+  `add_group_expense`). Any member may call it; whoever opens the app first records the month.
+  The month and day come from Turkey time on the server, not from the phone. A lock on the group
+  and `on conflict (recurring_id, recurring_month) do nothing` make a second recording
+  impossible. Items whose payer isn't a current member are skipped. Security **definer**,
+  because the expense row belongs to the payer, which the expenses insert policy only allows for
+  yourself; it checks membership itself.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
   `guard_expense_update` (owner and group never change; a group expense's amount never changes)
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`
-  can only be yourself).
+  can only be yourself), and `guard_recurring_update` (0012: creator and group never change).
 - **`set_updated_at()`** trigger → keeps `updated_at` current.
 
 ## 2. ER diagram
@@ -389,6 +404,7 @@ erDiagram
     profiles ||--o{ receipts : "scans"
     profiles ||--o{ bills : "creates"
     profiles ||--o{ recurring_expenses : "creates"
+    profiles ||--o{ recurring_expenses : "pays (group)"
     profiles ||--o{ budget_limits : "sets"
     profiles ||--o{ group_members : "is"
     profiles ||--o{ bank_transactions : "receives"
@@ -478,6 +494,7 @@ erDiagram
         uuid id PK
         uuid user_id FK
         uuid group_id FK
+        uuid payer_id FK
         uuid category_id FK
         bigint amount_kurus
         smallint day_of_month
@@ -567,7 +584,8 @@ fail for the items; the app saves the receipt first, then the items.
 | `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | Owner (the app uses `save_receipt`) | Owner | Owner |
 | `receipt_scans` | Owner | As yourself (the Edge Function, with the user's token) | Never | Never |
 | `bills`, `recurring_expenses` (personal) | Owner | As yourself | Owner | Owner |
-| `bills`, `recurring_expenses` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
+| `bills` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
+| `recurring_expenses` (group) | Any member | Group owner only, with a current member as payer (0012) | Group owner only; the payer must be a current member unless the item is being stopped | Group owner only |
 | `budget_limits` | Owner | As yourself | Owner | Owner |
 | `groups` | Members | Through `create_group` | Owner, `name` column only | Owner (deletes everything in the group) |
 | `group_members` | Members of the same group | Only through `create_group` / `join_group` | Only through `leave_group` (yourself) / `remove_member` (owner), so nobody can make themselves owner | Never (soft leave instead) |

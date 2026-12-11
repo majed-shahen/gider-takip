@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
@@ -220,7 +221,7 @@ class _GroupBody extends ConsumerWidget {
         ? 'Grup yöneticiliği ${others.first.displayName} adlı üyeye geçer.'
         : 'Tekrar katılmak için davet kodu gerekir.';
 
-    final confirmed = await _confirm(
+    final confirmed = await showConfirmDialog(
       context,
       title: '${details.group.name} grubundan ayrılınsın mı?',
       message: consequence,
@@ -235,10 +236,11 @@ class _GroupBody extends ConsumerWidget {
       _showMessage(messenger, groupErrorMessage(error));
       return;
     }
-    // The group's expenses (and my shares in them) and its bills aren't
+    // The group's expenses (my shares in them), bills and recurring items aren't
     // visible any more.
     ref.invalidate(expensesProvider);
     ref.invalidate(billsProvider);
+    ref.invalidate(recurringExpensesProvider);
     _showMessage(messenger, '${details.group.name} grubundan ayrıldın.');
     if (context.mounted) context.go(AppRoutes.groups);
   }
@@ -416,7 +418,7 @@ class _TransfersCard extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final amount = formatKurusCompact(t.amountKurus);
-    final confirmed = await _confirm(
+    final confirmed = await showConfirmDialog(
       context,
       title: '$from sana $amount ödedi mi?',
       message: 'Ödeme kaydedilir ve bakiyeler güncellenir.',
@@ -572,7 +574,7 @@ class _MembersCard extends ConsumerWidget {
     GroupMember member,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await _confirm(
+    final confirmed = await showConfirmDialog(
       context,
       title: '${member.displayName} gruptan çıkarılsın mı?',
       message: 'Bakiyesi grupta kalır ve hesaplaşmada görünmeye devam eder.',
@@ -634,36 +636,6 @@ bool _isCurrent(GroupDetails details, String userId) =>
 Color _colorOf(GroupDetails details, String userId) {
   final i = details.currentMembers.indexWhere((m) => m.userId == userId);
   return i < 0 ? AppColors.textSecondary : memberColor(i);
-}
-
-Future<bool> _confirm(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String action,
-  bool danger = false,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Vazgeç'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: danger
-              ? TextButton.styleFrom(foregroundColor: AppColors.danger)
-              : null,
-          child: Text(action),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
 }
 
 void _showMessage(ScaffoldMessengerState messenger, String text) {

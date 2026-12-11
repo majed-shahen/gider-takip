@@ -17,6 +17,7 @@ import '../../../core/widgets/saved_switch.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/data/group.dart';
+import '../../groups/presentation/widgets/payer_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/bill.dart';
@@ -25,6 +26,8 @@ import '../data/recurring_logic.dart';
 import '../providers/bills_providers.dart';
 import 'widgets/add_bill_sheet.dart';
 import 'widgets/mark_paid_sheet.dart';
+import 'widgets/recurring_detail_sheet.dart';
+import 'widgets/reminder_card.dart';
 
 /// Faturalar — docs/design/screens/Bills.dc.html
 class BillsScreen extends ConsumerWidget {
@@ -87,6 +90,7 @@ class BillsScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ReminderCard(bottomGap: _gap),
         const _SummaryCard(),
         const SizedBox(height: _gap),
         Text('Her ay otomatik', style: AppTextStyles.label),
@@ -96,9 +100,12 @@ class BillsScreen extends ConsumerWidget {
           rows: [
             for (final (i, r) in recurring.indexed)
               _recurringRow(
+                context,
                 r,
                 expenses: expenses,
                 today: today,
+                groups: groups,
+                me: me,
                 showDivider: i < recurring.length - 1,
               ),
           ],
@@ -153,9 +160,12 @@ class BillsScreen extends ConsumerWidget {
   }
 
   ExpenseListTile _recurringRow(
+    BuildContext context,
     RecurringExpense r, {
     required List<Expense> expenses,
     required DateTime today,
+    required List<GroupDetails> groups,
+    required String? me,
     required bool showDivider,
   }) {
     final status = hasRecurringExpenseInMonth(r, expenses, today)
@@ -165,6 +175,12 @@ class BillsScreen extends ConsumerWidget {
             paidAt: null,
             today: today,
           );
+    final day = dayOfMonthLabel(r.dayOfMonth);
+    final group = groupById(groups, r.groupId);
+    // A shared item: "Ortak · Test evi · Ahmet öder". When the payer left it
+    // isn't recorded, so that replaces the status.
+    final payer = group == null ? null : payerLabel(group, r.payerId, me);
+    final payerLeft = group != null && payer == null;
 
     return ExpenseListTile(
       leading: IconTile.icon(
@@ -173,12 +189,20 @@ class BillsScreen extends ConsumerWidget {
         size: _tileSize,
       ),
       title: r.title,
-      subtitle: '${dayOfMonthLabel(r.dayOfMonth)} · ${_ownerLabel(r.owner)}',
+      subtitle: !r.isShared
+          ? '$day · ${_ownerLabel(r.owner)}'
+          : [day, 'Ortak', group?.group.name ?? 'grup', ?payer].join(' · '),
       amount: formatKurusCompact(r.amountKurus),
-      caption: status.label,
-      captionColor: dueStatusColor(status.kind),
+      caption: payerLeft ? payerLeftLabel : status.label,
+      captionColor: payerLeft
+          ? AppColors.warningText
+          : dueStatusColor(status.kind),
       verticalPadding: _rowPadding,
       showDivider: showDivider,
+      // A shared item: the owner edits it, members see the details.
+      onTap: r.isShared && group != null
+          ? () => showRecurringDetailSheet(context, r, group: group)
+          : null,
     );
   }
 
@@ -195,11 +219,11 @@ class BillsScreen extends ConsumerWidget {
       paidAt: bill.paidAt,
       today: today,
     );
-    final group = _groupOf(bill, groups);
+    final group = groupById(groups, bill.groupId);
     final due = 'Son ödeme ${formatTrDayMonth(bill.dueDate)}';
     // A group bill another member paid: "Ahmet ödedi".
     final payer = bill.isPaid && bill.paidBy != me
-        ? _memberName(group, bill.paidBy)
+        ? group?.memberOf(bill.paidBy)?.displayName
         : null;
 
     return ExpenseListTile(
@@ -222,20 +246,6 @@ class BillsScreen extends ConsumerWidget {
           ? null
           : () => showMarkPaidSheet(context, bill, group: group),
     );
-  }
-
-  static GroupDetails? _groupOf(Bill bill, List<GroupDetails> groups) {
-    for (final g in groups) {
-      if (g.group.id == bill.groupId) return g;
-    }
-    return null;
-  }
-
-  static String? _memberName(GroupDetails? group, String? userId) {
-    for (final m in group?.members ?? const <GroupMember>[]) {
-      if (m.userId == userId) return m.displayName;
-    }
-    return null;
   }
 
   static String _ownerLabel(ExpenseOwner owner) =>

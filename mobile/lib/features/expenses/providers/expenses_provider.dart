@@ -6,6 +6,7 @@ import '../../../core/models/expense.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../bills/data/recurring_logic.dart';
 import '../../bills/providers/bills_providers.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../data/expense_repository.dart';
 
 /// Where expenses are stored. Tests override this with a fake.
@@ -43,19 +44,31 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
       _repo.fetchMyShares(userId),
     ]);
     var expenses = loaded[0];
-    final shared = loaded[1];
+    var shared = loaded[1];
+    final now = DateTime.now();
 
     // This month's rent etc. that is due and not recorded yet. The database
     // skips any that already exist (e.g. added from another phone), so this
     // can never create a duplicate.
-    final missing = missingRecurringExpenses(
-      recurring,
-      expenses,
-      DateTime.now(),
-    );
+    final missing = missingRecurringExpenses(recurring, expenses, now);
     if (missing.isNotEmpty) {
       await _repo.addRecurring(userId, missing);
       expenses = await _repo.fetchPersonal(userId);
+    }
+
+    // The same for shared items (group rent): whichever member opens the app
+    // first records the month, paid by the item's payer. The database picks
+    // the month itself and never records one twice (0012).
+    if (hasDueSharedRecurring(recurring, shared, now)) {
+      final recorded = await _repo.recordGroupRecurring();
+      if (recorded > 0) {
+        shared = await _repo.fetchMyShares(userId);
+        // Balances changed. Not during this build: other providers can't be
+        // changed while one is building.
+        Future.microtask(() {
+          if (ref.mounted) ref.invalidate(myGroupsProvider);
+        });
+      }
     }
     return mergeNewestFirst(expenses, shared);
   }

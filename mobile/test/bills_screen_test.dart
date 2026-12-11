@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/core/errors/error_messages.dart';
 import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/core/widgets/expense_list_tile.dart';
+import 'package:mobile/features/groups/data/group.dart';
 
 import 'helpers/amount_input.dart';
 import 'helpers/fake_backend.dart';
@@ -219,18 +221,144 @@ void main() {
       await tapVisible(tester, find.text('Diğer'));
       expect(find.text('Ödendi olarak işaretle'), findsNothing);
     });
+  });
 
-    testWidgets('a recurring item stays personal for now', (tester) async {
-      await openBills(tester);
+  group('shared recurring items (group rent)', () {
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    RecurringExpense item({
+      String id = 'recurring-kira',
+      String groupId = 'group-kuzeykent',
+      String payer = 'user-ahmet',
+    }) => RecurringExpense(
+      id: id,
+      title: 'Kira',
+      amountKurus: 900000,
+      dayOfMonth: 1,
+      category: ExpenseCategory.kira,
+      owner: ExpenseOwner.shared,
+      groupId: groupId,
+      payerId: payer,
+    );
+
+    Future<void> openNewRecurring(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Fatura ekle'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Her ay tekrarlanan'));
       await tester.pumpAndSettle();
+    }
 
-      await tester.ensureVisible(
-        find.text('Ortak tekrarlanan giderler yakında.'),
+    testWidgets('the owner adds rent paid by Ahmet; it is recorded', (
+      tester,
+    ) async {
+      final backend = await openBills(tester);
+      await openNewRecurring(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Ev kirası'),
+        'Kira',
       );
-      expect(find.text('Ortak tekrarlanan giderler yakında.'), findsOneWidget);
+      await enterAmount(tester, '300');
+      await tapVisible(tester, find.text('Ortak ev'));
+
+      // Majed owns only Kuzeykent Evi, so it's chosen by itself; he pays
+      // by default.
+      expect(find.text('Kim ödüyor?'), findsOneWidget);
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · Sen ödersin, eşit bölünür'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('Ahmet'));
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · Ahmet öder, eşit bölünür'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Kaydet'));
+
+      final saved = backend.expenses.groupRecurring.single;
+      expect(saved.groupId, 'group-kuzeykent');
+      expect(saved.payerId, 'user-ahmet');
+      expect(
+        find.text("Her ayın 1'i · Ortak · Kuzeykent Evi · Ahmet öder"),
+        findsOneWidget,
+      );
+      // Day 1 has come: this month's expense, paid by Ahmet.
+      final row = backend.expenses.groupRows.single;
+      expect(row.paidBy, 'user-ahmet');
+      expect(row.expense.recurringId, saved.id);
+    });
+
+    testWidgets('only the group owner can add one', (tester) async {
+      final backend = FakeBackend();
+      // Make Ahmet the owner of Kuzeykent Evi: Majed owns no group now.
+      final members = backend.groups.groups.first.members;
+      for (final (i, m) in [...members].indexed) {
+        members[i] = GroupMember(
+          userId: m.userId,
+          displayName: m.displayName,
+          isOwner: m.userId == 'user-ahmet',
+        );
+      }
+      await openBills(tester, backend: backend);
+      await openNewRecurring(tester);
+
+      const hint =
+          'Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir.';
+      await tester.ensureVisible(find.text(hint));
+      expect(find.text(hint), findsOneWidget);
+      await tapVisible(tester, find.text('Ortak ev'));
+      expect(find.text('Kim ödüyor?'), findsNothing);
+    });
+
+    testWidgets('the owner changes the payer, then stops it', (tester) async {
+      final backend = FakeBackend();
+      backend.expenses.groupRecurring.add(item());
+      await openBills(tester, backend: backend);
+
+      await tapVisible(tester, find.text('Kira'));
+      expect(
+        find.text('Ahmet öder · 3 kişiye bölünür · payın ₺3.000,00'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('Yusuf'));
+      await tapVisible(tester, find.widgetWithText(FilledButton, 'Kaydet'));
+      expect(backend.expenses.groupRecurring.single.payerId, 'user-yusuf');
+      expect(find.textContaining('Kuzeykent Evi · Yusuf öder'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Kira'));
+      await tapVisible(tester, find.widgetWithText(TextButton, 'Durdur'));
+      expect(find.text('Kira durdurulsun mu?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Durdur').last);
+      await tester.pumpAndSettle();
+      expect(backend.expenses.groupRecurring, isEmpty);
+      expect(find.text('Kira'), findsNothing);
+    });
+
+    testWidgets('a member sees it read-only; a payer who left is shown', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      // Elif's group: Majed is a member, not the owner.
+      backend.expenses.groupRecurring
+        ..add(item(groupId: 'group-yurt', payer: 'user-elif'))
+        ..add(item(id: 'recurring-left', payer: 'user-gone'));
+      await openBills(tester, backend: backend);
+
+      expect(find.text('Ödeyen gruptan ayrıldı'), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.text("Her ayın 1'i · Ortak · Yurt · Oda 204 · Elif öder"),
+      );
+      expect(
+        find.text('Yalnızca grup kurucusu değiştirebilir.'),
+        findsOneWidget,
+      );
+      expect(find.text('Kim ödüyor?'), findsNothing);
+      expect(find.text('Durdur'), findsNothing);
     });
   });
 }

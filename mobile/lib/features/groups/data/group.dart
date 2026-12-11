@@ -76,6 +76,23 @@ class GroupDetails {
       if (m.isCurrent) m,
   ];
 
+  /// [userId] as a member (current or former), or null.
+  GroupMember? memberOf(String? userId) {
+    for (final m in members) {
+      if (m.userId == userId) return m;
+    }
+    return null;
+  }
+
+  /// Whether [userId] is a current member.
+  bool isCurrentMember(String? userId) => memberOf(userId)?.isCurrent ?? false;
+
+  /// Whether [userId] is the current owner (Kurucu).
+  bool isOwnedBy(String? userId) {
+    final m = memberOf(userId);
+    return m != null && m.isCurrent && m.isOwner;
+  }
+
   /// This month's shared spending of the whole group.
   int get monthTotalKurus => monthPaidKurus.values.fold(0, (a, b) => a + b);
 
@@ -116,4 +133,13 @@ String normalizeInviteCode(String input) {
     for (final c in upper.split(''))
       if (inviteCodeAlphabet.contains(c)) c,
   ].join();
+}
+
+/// The group with [groupId] among [groups], or null (not loaded, or a group
+/// I'm no longer in).
+GroupDetails? groupById(List<GroupDetails> groups, String? groupId) {
+  for (final g in groups) {
+    if (g.group.id == groupId) return g;
+  }
+  return null;
 }

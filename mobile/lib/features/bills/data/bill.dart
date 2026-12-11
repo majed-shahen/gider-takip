@@ -54,7 +54,9 @@ class Bill {
   );
 }
 
-/// An expense that repeats every month on [dayOfMonth], e.g. rent.
+/// An expense that repeats every month on [dayOfMonth], e.g. rent. A
+/// personal one is recorded as my expense; a group one (0012) as a group
+/// expense paid by [payerId] and split equally between the current members.
 class RecurringExpense {
   const RecurringExpense({
     required this.id,
@@ -63,6 +65,8 @@ class RecurringExpense {
     required this.dayOfMonth,
     required this.category,
     required this.owner,
+    this.groupId,
+    this.payerId,
   }) : assert(dayOfMonth >= 1 && dayOfMonth <= 31);
 
   final String id;
@@ -75,4 +79,29 @@ class RecurringExpense {
   final int dayOfMonth;
   final ExpenseCategory category;
   final ExpenseOwner owner;
+
+  /// The group of a shared item; null for a personal one.
+  final String? groupId;
+
+  /// Who pays a shared item every month (a member of [groupId]). Null for a
+  /// personal item, or when the payer's account was deleted.
+  final String? payerId;
+
+  bool get isShared => groupId != null;
+
+  /// What the group owner can change (0012): amount, day and payer.
+  RecurringExpense copyWith({
+    int? amountKurus,
+    int? dayOfMonth,
+    String? payerId,
+  }) => RecurringExpense(
+    id: id,
+    title: title,
+    amountKurus: amountKurus ?? this.amountKurus,
+    dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+    category: category,
+    owner: owner,
+    groupId: groupId,
+    payerId: payerId ?? this.payerId,
+  );
 }

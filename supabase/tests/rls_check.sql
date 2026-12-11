@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0011). The last statement shows a table:
+-- run it once (after migrations 0001–0012). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -52,6 +52,14 @@ declare
   v_e3     uuid;     -- its personal expense
   v_items2 jsonb;    -- its items
   v_bill2  uuid;     -- a group bill (0011 mark_bill_paid)
+  v_g3     uuid;     -- third test group (0012 shared recurring)
+  v_code3  text;
+  v_rec    uuid;     -- its rent, paid by B
+  v_rec2   uuid;     -- a second item, paid by C (who is then removed)
+  v_rent   uuid;     -- built-in "kira" category
+  v_e4     uuid;     -- expense returned for A's "only Ortak" receipt
+  v_scans_a bigint;  -- A's / B's scans today before the test (real scans
+  v_scans_b bigint;  -- may exist, so the checks count the difference)
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -624,18 +632,21 @@ begin
       'B cannot reuse A''s receipt id', 'error: duplicate key', coalesce(v, 'NULL')));
 
     begin
-      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
       set local role authenticated;
+      v_scans_b := public.receipt_scans_today();
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      v_scans_a := public.receipt_scans_today();
       insert into public.receipt_scans (image_path, model, status, duration_ms)
       values (v_a::text || '/' || v_r2::text || '.jpg', 'test-model', 'ok', 1200);
-      v := public.receipt_scans_today()::text;
+      v := (public.receipt_scans_today() - v_scans_a)::text;
       perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
-      v := v || '|' || public.receipt_scans_today()::text
+      v := v || '|' || (public.receipt_scans_today() - v_scans_b)::text
         || '|' || (select count(*) from public.receipt_scans where user_id = v_a)::text;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'Scan log: A has 1 today, B has 0 and sees none of A''s (A today|B today|B sees A''s)',
+      'Scan log: A''s scan adds 1 to A''s count today, 0 to B''s, and B sees none of A''s (A +|B +|B sees A''s)',
       '1|0|0', coalesce(v, 'NULL')));
 
     begin
@@ -643,11 +654,11 @@ begin
       set local role authenticated;
       delete from public.receipt_scans where user_id = v_a;
       get diagnostics v_rows = row_count;
-      v := v_rows::text || '|' || public.receipt_scans_today()::text;
+      v := v_rows::text || '|' || (public.receipt_scans_today() - v_scans_a)::text;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'A cannot delete own scans to reset the daily limit (deleted|today)', '0|1', coalesce(v, 'NULL')));
+      'A cannot delete own scans to reset the daily limit (deleted|added today)', '0|1', coalesce(v, 'NULL')));
 
     -- ---- 13d. Groups app flows (0011) ----------------------------------
     -- A second group "TEST Ev 2" with A (owner) and B.
@@ -716,11 +727,13 @@ begin
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       set local role authenticated;
-      v := (select e.group_id = v_g2 from public.expenses e
-            where e.id = public.save_receipt(v_r4, 'TEST BİM', 'BİM', now(), 2000, 0, null, null,
-                   jsonb_build_array(jsonb_build_object('position', 1, 'name', 'Deterjan',
-                     'total_kurus', 2000, 'category_key', 'temizlik', 'is_shared', true)),
-                   v_g2))::text
+      -- Two statements: one statement doesn't see rows its own function call
+      -- inserted (it reads from a snapshot taken when it started).
+      v_e4 := public.save_receipt(v_r4, 'TEST BİM', 'BİM', now(), 2000, 0, null, null,
+                jsonb_build_array(jsonb_build_object('position', 1, 'name', 'Deterjan',
+                  'total_kurus', 2000, 'category_key', 'temizlik', 'is_shared', true)),
+                v_g2);
+      v := (select e.group_id = v_g2 from public.expenses e where e.id = v_e4)::text
         || '|' || (select count(*) from public.expenses
                    where receipt_id = v_r4 and group_id is null)::text;
     exception when others then v := 'ERROR: ' || sqlerrm;
@@ -826,6 +839,186 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'A marks the removed B''s debt paid (0011 settlements policy) (paid|B''s balance)',
       '7798|0', coalesce(v, 'NULL')));
+
+    -- ---- 13e. Shared recurring expenses (0012) -------------------------
+    -- "TEST Ev 3": A (owner) and B; C joins later.
+    begin
+      reset role;
+      select id into v_rent from public.categories where key = 'kira';
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g3 := public.create_group('TEST Ev 3');
+      select g.invite_code into v_code3 from public.groups g where g.id = v_g3;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v := case when public.join_group(v_code3) = v_g3 and v_rent is not null then 'ok' else 'setup failed' end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Setup: A creates "TEST Ev 3", B joins', 'ok', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.recurring_expenses (user_id, group_id, payer_id, title, amount_kurus, day_of_month, category_id)
+      values (v_b, v_g3, v_b, 'TEST Kira', 9000, 1, v_rent);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Member B cannot create a shared recurring item', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.recurring_expenses (user_id, group_id, payer_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, v_g3, v_b, 'TEST Kira', 9000, 1, v_rent)
+      returning id into v_rec;
+      v := case when v_rec is not null then 'ok' else 'not created' end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A creates rent ₺90 on day 1, paid by B', 'ok', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.recurring_expenses (user_id, group_id, payer_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, v_g3, v_c, 'TEST Aidat', 5000, 1, v_rent);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A cannot choose C (not a member) as payer', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.recurring_expenses where group_id = v_g3;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Non-member C cannot see the group''s recurring items', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text || '|'
+          || coalesce(max(case re.payer_id when v_a then 'A' when v_b then 'B' else '?' end), '-')
+      into v
+      from public.recurring_expenses re where re.group_id = v_g3;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Member B sees the item and its payer (count|payer)', '1|B', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.recurring_expenses
+      set amount_kurus = 1, payer_id = v_a, is_active = false
+      where id = v_rec;
+      get diagnostics v_rows = row_count;
+      select v_rows::text || '|' || re.amount_kurus::text || '|'
+          || case re.payer_id when v_a then 'A' when v_b then 'B' else '?' end || '|'
+          || re.is_active::text
+      into v
+      from public.recurring_expenses re where re.id = v_rec;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Member B cannot edit, change the payer or stop it (rows|amount|payer|active)',
+      '0|9000|B|true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.recurring_expenses set amount_kurus = 10000 where id = v_rec;
+      select re.amount_kurus::text into v from public.recurring_expenses re where re.id = v_rec;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A changes the amount to ₺100', '10000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.recurring_expenses set group_id = v_g2 where id = v_rec;
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A cannot move the item to another group', 'error: recurring_owner_cannot_change', coalesce(v, 'NULL')));
+
+    -- C joins, then records the month: one expense paid by B, split 3 ways
+    -- with the leftover kuruş to B.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.join_group(v_code3);
+      -- Record first, then read in a separate statement (see check above).
+      v_rows := public.record_group_recurring();
+      v := v_rows::text || '|'
+        || (select case e.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end
+                   || '|' || e.amount_kurus::text
+            from public.expenses e where e.recurring_id = v_rec) || '|'
+        || (select string_agg(x.who || ':' || x.share, ', ' order by x.who)
+            from (select case s.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
+                         s.share_kurus as share
+                  from public.expense_shares s
+                  join public.expenses e on e.id = s.expense_id
+                  where e.recurring_id = v_rec) x);
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'C joins and records the month: paid by B, split among 3 (recorded|payer|amount|shares)',
+      '1|B|10000|A:3333, B:3334, C:3333', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_rows := public.record_group_recurring();
+      v := v_rows::text || '|'
+        || (select count(*) from public.expenses e where e.recurring_id = v_rec)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A records again: nothing new (recorded|expenses)', '0|1', coalesce(v, 'NULL')));
+
+    -- A second item paid by C; A removes C, so it must not be recorded.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.recurring_expenses (user_id, group_id, payer_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, v_g3, v_c, 'TEST Aidat', 5000, 1, v_rent)
+      returning id into v_rec2;
+      perform public.remove_member(v_g3, v_c);
+      v_rows := public.record_group_recurring();
+      v := v_rows::text || '|'
+        || (select count(*) from public.expenses e where e.recurring_id = v_rec2)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Payer C removed: their item is not recorded (recorded|expenses)', '0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.recurring_expenses set payer_id = v_c, amount_kurus = 6000 where id = v_rec2;
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A cannot keep or choose a payer who left', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.recurring_expenses set is_active = false where id = v_rec2;
+      select re.is_active::text into v from public.recurring_expenses re where re.id = v_rec2;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Owner A can stop it although its payer left (active)', 'false', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

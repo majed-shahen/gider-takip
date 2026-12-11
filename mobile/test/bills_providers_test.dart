@@ -9,6 +9,9 @@ import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
+import 'package:mobile/features/bills/data/bills_repository.dart'
+    show onlyOwnerRecurringCode;
+import 'package:mobile/features/groups/data/group.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -220,6 +223,189 @@ void main() {
       await container.read(billsProvider.future);
 
       expect(bills().where((b) => b.groupId != null), isEmpty);
+    });
+  });
+
+  group('shared recurring items (group rent, 0012)', () {
+    // Majed owns "Kuzeykent Evi" (with Ahmet and Yusuf) and is a member of
+    // Elif's "Yurt · Oda 204". Day 1 is always due, so it's recorded at once.
+    RecurringExpense rent({
+      String groupId = 'group-kuzeykent',
+      String payer = 'user-ahmet',
+      int amount = 10000,
+    }) => RecurringExpense(
+      id: '',
+      title: 'Kira',
+      amountKurus: amount,
+      dayOfMonth: 1,
+      category: ExpenseCategory.kira,
+      owner: ExpenseOwner.shared,
+      groupId: groupId,
+      payerId: payer,
+    );
+
+    RecurringExpensesNotifier items() =>
+        container.read(recurringExpensesProvider.notifier);
+    List<RecurringExpense> loaded() =>
+        container.read(recurringExpensesProvider).requireValue;
+    Iterable<FakeGroupExpense> recorded(String id) =>
+        backend.expenses.groupRows.where((g) => g.expense.recurringId == id);
+
+    Matcher refused() => throwsA(
+      isA<PostgrestException>().having(
+        (e) => e.message,
+        'message',
+        onlyOwnerRecurringCode,
+      ),
+    );
+
+    test(
+      'recorded once, paid by the payer, split; my share in totals',
+      () async {
+        await container.read(myGroupsProvider.future);
+        final fixedBefore = container
+            .read(billsSummaryProvider)
+            .fixedTotalKurus;
+        final spentBefore = spent();
+
+        await items().add(rent());
+        await container.read(expensesProvider.future);
+        final id = loaded().last.id;
+
+        // One group expense paid by Ahmet: 10000 / 3 → Ahmet 3334, others 3333.
+        final row = recorded(id).single;
+        expect(row.paidBy, 'user-ahmet');
+        expect(row.shares, {
+          testUserId: 3333,
+          'user-ahmet': 3334,
+          'user-yusuf': 3333,
+        });
+        expect(spent(), spentBefore + 3333);
+        expect(
+          container.read(billsSummaryProvider).fixedTotalKurus,
+          fixedBefore + 3333,
+        );
+
+        // Another member opening the app (or me, again) records nothing new.
+        expect(await backend.expenses.recordGroupRecurring(), 0);
+        container.invalidate(expensesProvider);
+        await container.read(expensesProvider.future);
+        expect(recorded(id), hasLength(1));
+        expect(spent(), spentBefore + 3333);
+      },
+    );
+
+    test('as the payer my part includes the leftover kuruş', () async {
+      await container.read(myGroupsProvider.future);
+      final fixedBefore = container.read(billsSummaryProvider).fixedTotalKurus;
+      await items().add(rent(payer: testUserId));
+      expect(
+        container.read(billsSummaryProvider).fixedTotalKurus,
+        fixedBefore + 3334,
+      );
+    });
+
+    test('split only among the members current when recorded', () async {
+      final group = backend.groups.groups.first;
+      final i = group.members.indexWhere((m) => m.userId == 'user-yusuf');
+      group.members[i] = GroupMember(
+        userId: 'user-yusuf',
+        displayName: 'Yusuf',
+        isOwner: false,
+        leftAt: DateTime.now(),
+      );
+
+      await items().add(rent());
+      await container.read(expensesProvider.future);
+
+      expect(recorded(loaded().last.id).single.shares, {
+        testUserId: 5000,
+        'user-ahmet': 5000,
+      });
+    });
+
+    test('the payer left: the item is not recorded', () async {
+      final group = backend.groups.groups.first;
+      // An item paid by Yusuf, then Yusuf leaves.
+      backend.expenses.groupRecurring.add(
+        RecurringExpense(
+          id: 'recurring-yusuf',
+          title: 'Kira',
+          amountKurus: 10000,
+          dayOfMonth: 1,
+          category: ExpenseCategory.kira,
+          owner: ExpenseOwner.shared,
+          groupId: group.id,
+          payerId: 'user-yusuf',
+        ),
+      );
+      final i = group.members.indexWhere((m) => m.userId == 'user-yusuf');
+      group.members[i] = GroupMember(
+        userId: 'user-yusuf',
+        displayName: 'Yusuf',
+        isOwner: false,
+        leftAt: DateTime.now(),
+      );
+      container.invalidate(recurringExpensesProvider);
+      await container.read(expensesProvider.future);
+
+      expect(backend.expenses.recordCalls, greaterThan(0));
+      expect(recorded('recurring-yusuf'), isEmpty);
+      // Nor can the owner keep that payer.
+      await expectLater(
+        items().edit(loaded().last.copyWith(amountKurus: 20000)),
+        refused(),
+      );
+    });
+
+    test('the owner changes the amount and payer, then stops it', () async {
+      await items().add(rent(payer: 'user-ahmet'));
+      await container.read(expensesProvider.future); // this month recorded
+      final item = loaded().last;
+
+      await items().edit(
+        item.copyWith(amountKurus: 20000, payerId: 'user-yusuf'),
+      );
+      expect(loaded().last.amountKurus, 20000);
+      expect(loaded().last.payerId, 'user-yusuf');
+      expect(backend.expenses.groupRecurring.single.payerId, 'user-yusuf');
+
+      await items().stop(item.id);
+      expect(loaded().where((r) => r.isShared), isEmpty);
+      expect(backend.expenses.groupRecurring, isEmpty);
+      // What was already recorded this month stays.
+      expect(recorded(item.id), hasLength(1));
+    });
+
+    test('a member (not the owner) cannot add, edit or stop', () async {
+      // Elif owns the Yurt group; Majed is only a member.
+      await expectLater(
+        items().add(rent(groupId: 'group-yurt', payer: testUserId)),
+        refused(),
+      );
+      backend.expenses.groupRecurring.add(
+        RecurringExpense(
+          id: 'recurring-yurt',
+          title: 'Yurt aidatı',
+          amountKurus: 50000,
+          dayOfMonth: 1,
+          category: ExpenseCategory.kira,
+          owner: ExpenseOwner.shared,
+          groupId: 'group-yurt',
+          payerId: 'user-elif',
+        ),
+      );
+      container.invalidate(recurringExpensesProvider);
+      await container.read(expensesProvider.future);
+      final item = loaded().firstWhere((r) => r.id == 'recurring-yurt');
+
+      await expectLater(
+        items().edit(item.copyWith(amountKurus: 1, payerId: testUserId)),
+        refused(),
+      );
+      await expectLater(items().stop(item.id), refused());
+      expect(loaded().firstWhere((r) => r.id == item.id).amountKurus, 50000);
+      expect(backend.expenses.groupRecurring.single.payerId, 'user-elif');
     });
   });
 }

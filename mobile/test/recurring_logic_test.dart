@@ -159,4 +159,126 @@ void main() {
     expect(e.badge, isNull);
     expect(e.category, ExpenseCategory.fatura);
   });
+
+  group('shared recurring items (0012)', () {
+    RecurringExpense shared({int day = 1, String? payer = 'user-ahmet'}) =>
+        RecurringExpense(
+          id: 'shared-rent',
+          title: 'Kira',
+          amountKurus: 800000,
+          dayOfMonth: day,
+          category: ExpenseCategory.kira,
+          owner: ExpenseOwner.shared,
+          groupId: 'group-test',
+          payerId: payer,
+        );
+
+    Expense recordedIn(DateTime date) => Expense(
+      id: 'e1',
+      title: 'Kira',
+      amountKurus: 800000,
+      category: ExpenseCategory.kira,
+      date: date,
+      owner: ExpenseOwner.shared,
+      source: ExpenseSource.manual,
+      recurringId: 'shared-rent',
+      groupId: 'group-test',
+      shareKurus: 266666,
+    );
+
+    final today = DateTime(2026, 11, 16);
+
+    test('the app never records a shared item itself', () {
+      expect(missingRecurringExpenses([shared()], [], today), isEmpty);
+    });
+
+    test('due and missing → ask the database; otherwise not', () {
+      expect(hasDueSharedRecurring([shared(day: 5)], [], today), isTrue);
+      // Not due yet this month.
+      expect(hasDueSharedRecurring([shared(day: 20)], [], today), isFalse);
+      // Already recorded this month (by any member: it's in my shares).
+      expect(
+        hasDueSharedRecurring(
+          [shared(day: 5)],
+          [recordedIn(DateTime(2026, 11, 5))],
+          today,
+        ),
+        isFalse,
+      );
+      // Recorded last month only: this month is still missing.
+      expect(
+        hasDueSharedRecurring(
+          [shared(day: 5)],
+          [recordedIn(DateTime(2026, 10, 5))],
+          today,
+        ),
+        isTrue,
+      );
+      // No payer (account deleted): nothing to record.
+      expect(hasDueSharedRecurring([shared(payer: null)], [], today), isFalse);
+      // Personal items are recorded by the app, not here.
+      expect(hasDueSharedRecurring([_rent(day: 5)], [], today), isFalse);
+    });
+
+    group('recurringReminders', () {
+      List<String> remind(
+        List<RecurringExpense> items, {
+        required DateTime today,
+        String myId = 'user-majed',
+        bool enabled = true,
+        bool payerIsCurrent = true,
+      }) => recurringReminders(
+        items,
+        myId: myId,
+        today: today,
+        enabled: enabled,
+        groupName: (_) => 'Test evi',
+        isCurrentPayer: (_) => payerIsCurrent,
+      );
+
+      final nov16 = DateTime(2026, 11, 16, 21, 30);
+
+      test('only the payer of a shared item is reminded, the day before', () {
+        final item = shared(day: 17, payer: 'user-majed');
+        expect(remind([item], today: nov16), [
+          'Kira yarın — ₺8.000 (Test evi)',
+        ]);
+        expect(remind([item], today: nov16, myId: 'user-ahmet'), isEmpty);
+        // Not tomorrow: nothing.
+        expect(
+          remind([shared(day: 18, payer: 'user-majed')], today: nov16),
+          isEmpty,
+        );
+      });
+
+      test('a personal item reminds me, without a group name', () {
+        expect(remind([_rent(day: 17)], today: nov16), [
+          'Ev kirası yarın — ₺7.500',
+        ]);
+      });
+
+      test('nothing while the switch is off or the payer left', () {
+        final item = shared(day: 17, payer: 'user-majed');
+        expect(remind([item], today: nov16, enabled: false), isEmpty);
+        expect(remind([item], today: nov16, payerIsCurrent: false), isEmpty);
+      });
+
+      test('across a month end and in short months', () {
+        // 31 December → rent on the 1st of January.
+        expect(
+          remind([
+            shared(day: 1, payer: 'user-majed'),
+          ], today: DateTime(2026, 12, 31)),
+          hasLength(1),
+        );
+        // 27 February 2026 → "day 31" falls on the 28th (the last day).
+        expect(
+          remind([
+            shared(day: 31, payer: 'user-majed'),
+          ], today: DateTime(2026, 2, 27)),
+          hasLength(1),
+        );
+      });
+    });
+  });
 }

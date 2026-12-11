@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mobile/core/models/bill_type.dart';
+import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/widgets/expense_list_tile.dart';
+import 'package:mobile/features/bills/data/bill.dart';
+
+import 'helpers/fake_backend.dart';
 
 import 'helpers/pump_app.dart';
 
@@ -68,5 +71,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mağaza veya ürün ara'), findsOneWidget);
+  });
+
+  group('reminder card ("Son ödeme günü hatırlat")', () {
+    /// A backend with shared rent in Kuzeykent Evi due tomorrow.
+    FakeBackend dueTomorrow({required String payer}) {
+      final now = DateTime.now();
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      return FakeBackend()
+        ..expenses.groupRecurring.add(
+          RecurringExpense(
+            id: 'recurring-kira',
+            title: 'Kira',
+            amountKurus: 300000,
+            dayOfMonth: tomorrow.day,
+            category: ExpenseCategory.kira,
+            owner: ExpenseOwner.shared,
+            groupId: 'group-kuzeykent',
+            payerId: payer,
+          ),
+        );
+    }
+
+    testWidgets('the payer is reminded the day before', (tester) async {
+      await pumpApp(tester, backend: dueTomorrow(payer: testUserId));
+      expect(find.text('Kira yarın — ₺3.000 (Kuzeykent Evi)'), findsOneWidget);
+    });
+
+    testWidgets('another member is not', (tester) async {
+      await pumpApp(tester, backend: dueTomorrow(payer: 'user-ahmet'));
+      expect(find.textContaining('Kira yarın'), findsNothing);
+    });
+
+    testWidgets('nothing while the switch is off', (tester) async {
+      final backend = dueTomorrow(payer: testUserId);
+      backend.profiles.rows[testUserId] = backend.profiles.rows[testUserId]!
+          .copyWith(billRemindersEnabled: false);
+      await pumpApp(tester, backend: backend);
+      expect(find.textContaining('Kira yarın'), findsNothing);
+    });
   });
 }

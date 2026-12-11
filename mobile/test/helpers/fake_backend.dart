@@ -53,6 +53,7 @@ class FakeBackend {
     budget.of(testUserId).addAll(sampleBudgetLimits);
     groups.groups.addAll(buildSampleGroups(testUserId));
     expenses.groups = groups;
+    expenses.currentUserId = () => auth.currentUser?.id;
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
     if (signedIn) {

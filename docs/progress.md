@@ -2,10 +2,10 @@
 
 Last updated: 11 December 2026
 
-## Done (tasks 1–28)
+## Done (tasks 1–29)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 333 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 351 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -36,14 +36,16 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 25 | Ortak Ev, part 4: my share on Home, "Ortak ev" on Gider Ekle | `12764ee` | **My share:** `ExpenseRepository.fetchMyShares` loads the group expenses I have a share in (`expense_shares!inner(share_kurus)`, filtered to me), loaded together with the personal ones and merged newest first. `Expense` gets `groupId`, `shareKurus` and `myAmountKurus` (share, or the whole amount). Home's "harcanan" and remaining, Bütçe progress and alerts, Geçmiş's month total and the row amounts use `myAmountKurus`; a shared row's subtitle reads "Market · Ortak · toplam ₺640". What I paid for others shows on Ortak Ev as owed to me, not as spending. **Gider Ekle:** `OwnerToggle` enables "Ortak ev" when I'm in a group (otherwise disabled with "Ortak gider için önce Ortak Ev sekmesinden bir gruba katıl."); with two or more groups "Hangi grup?" chips, with one it's chosen by itself; a preview line with the split ("Kuzeykent Evi · 3 kişi · senin payın ₺213,34, diğerleri ₺213,33", `equalSplit`, the same rule as `add_group_expense`); saved through the `add_group_expense` RPC, then the groups reload. **Group detail:** "Ortak gider ekle" opens Gider Ekle with that group (`/add-expense?group=<id>`); "Ödendi" is offered for a member who left too (0011); leaving reloads the expenses. The Faturalar sheet and Tarama Sonucu still show "yakında" (tasks 26–27). Tests: 12 new (319 in total). |
 | 26 | Ortak Ev, part 5: receipt items marked "Ortak" (Tarama Sonucu) | `93f1fef` | **Toggle:** each row's `MiniOwnerToggle` switches Ben ↔ Ortak when I'm in a group (as in the mockup: Ben filled dark, Ortak filled green); without a group "Ortak" is dimmed and a tap explains "Ortak gider için önce Ortak Ev sekmesinden bir gruba katıl." Switching keeps an item's warning (`ScannedItem.withShared`, `ReceiptDraft.setShared`). **Group:** with Ortak items, "Hangi grup?" chips (two or more groups; one group is chosen by itself) and the line "Kuzeykent Evi · 3 kişi · toplam payın ₺186,63" (Ben part + my equal share of the Ortak part, leftover kuruş to me as the payer). Kaydet reads "Kaydet ve böl" and waits for a group ("Ortak ürünler için bir grup seç."). **Save:** `save_receipt` gets `p_group_id` (0011): the personal and the group expense in one transaction; the groups reload; SnackBar "Fiş kaydedildi · 6 ürün · payın ₺186,63". **Split rule:** `splitReceipt` now splits the receipt discount between the two sides like 0011 (`splitDiscount`: by side totals, rounded down, leftover kuruş to the larger side, Ben on a tie), so the app shows exactly what is saved; the per-item `allocateDiscount` is removed. A test repeats the rls_check receipt (3743 / 13597). Tests: 8 more (327 in total). |
 | 27 | Ortak Ev, part 6: shared bills | `4aacce0` | **Load:** `fetchBills` reads my personal bills and the bills of my current groups (`user_id = me or group_id not null`; RLS shows group bills only to current members). `Bill` gets `groupId` and `paidBy`. **Add:** the Yeni ekle sheet's "Kime ait?" enables "Ortak ev" for a bill when I'm in a group, with the shared `GroupPicker` ("Hangi grup?", also used now by Gider Ekle and Tarama Sonucu) and "Kuzeykent Evi · 3 kişi · ödeyen kişi eşit böler"; the row is inserted with `group_id`. Recurring items stay personal ("Ortak tekrarlanan giderler yakında."). **Faturalar:** a group bill reads "Son ödeme 18 Kas · Ortak · Kuzeykent Evi"; one another member paid shows "Ahmet ödedi" and can't be tapped. "Bu ay sabit giderler" and "Bekleyen" count my equal share of group bills. **Pay:** the sheet shows "Kuzeykent Evi · 3 kişiye bölünür · payın ₺100,00"; `mark_bill_paid` (0011) creates the group expense, then the expenses (my share) and groups (balances) reload. "Geri al" appears only in the payer's SnackBar; the database refuses anyone else (`only_payer_can_undo`, Turkish message). Joining or leaving a group reloads the bills. Tests: 6 new (333 in total). |
-| 28 | Ortak Ev, part 7: docs | — (not committed) | Phase 3 (tasks 22–27) wrapped up in this file: the "Not done yet" lists no longer say "Ortak" is disabled, the Ortak Ev limits have their own section below, and the database section lists 0010–0011 as applied. `database.md` and `supabase/README.md` were already updated in task 24. Docs only, no code change. |
+| 28 | Ortak Ev, part 7: docs | `578ab1b` | Phase 3 (tasks 22–27) wrapped up in this file: the "Not done yet" lists no longer say "Ortak" is disabled, the Ortak Ev limits have their own section below, and the database section lists 0010–0011 as applied. `database.md` and `supabase/README.md` were already updated in task 24. Docs only, no code change. |
+| 29 | Shared rent (recurring group items) | — (not committed) | **Database** `0012_group_recurring.sql`: `recurring_expenses.payer_id`; only the group **owner** creates, edits or stops a group item, with a current member as payer (stopping works after the payer left); `guard_recurring_update` (creator and group never change); `record_group_recurring()`: this month's expense of every due group item of my groups, **paid by the item's payer** and split equally between the members current at that moment (leftover kuruş to the payer). Security definer (the expense row belongs to the payer); month and day from Turkey time on the server; a lock on the group + `on conflict (recurring_id, recurring_month) do nothing`, so it is recorded once, whoever opens the app first. **Payer left:** the item is skipped (never moved to someone else) and shows "Ödeyen gruptan ayrıldı" until the owner picks a new payer. `rls_check.sql`: 14 new checks (73 in total). **App:** the recurring sheet's "Kime ait?" enables "Ortak ev" for groups I own (members see "Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir."), `GroupPicker` + new "Kim ödüyor?" chips (`PayerPicker`, Sen by default) + "Kuzeykent Evi · 3 kişi · Ahmet öder, eşit bölünür". `fetchRecurring` loads my items and my groups' (RLS: current members). `ExpensesNotifier` records shared items next to the personal ones: when one is due and missing from my shares it calls the RPC and reloads (balances too). Faturalar "Her ay otomatik": "Her ayın 1'i · Ortak · Kuzeykent Evi · Ahmet öder" / "Sen ödersin"; "Bu ay sabit giderler" counts my share (as payer with the leftover kuruş). Tapping a shared row opens `RecurringDetailSheet`: the owner edits amount, day and payer or stops it (confirm; this month's expense stays), members see it read-only ("Yalnızca grup kurucusu değiştirebilir."). **Reminder:** an in-app card on Home and Faturalar while "Son ödeme günü hatırlat" is on: "Kira yarın — ₺8.000 (Kuzeykent Evi)" for items due tomorrow that I pay (a shared item only for its payer), also across a month end. Shared helpers: `showConfirmDialog` (core), `DayOfMonthPicker`, `groupById` / `GroupDetails.memberOf`. Tests: 18 new (351 in total). |
 
 ## Not done yet
 
 ### Ortak Ev (phase 3, tasks 22–28)
-- **Shared recurring expenses (group rent):** the database is ready (`recurring_expenses.group_id`,
-  `add_group_expense(p_recurring_id, p_recurring_month)`), but the app creates personal recurring
-  items only ("Ortak tekrarlanan giderler yakında.").
+- **Shared rent, editing personal items:** personal recurring items still can't be edited or
+  stopped in the app (shared ones can, by the group owner).
+- **Shared rent, months nobody opened the app in** aren't recorded afterwards (same as personal
+  items).
 - **Known limitation, leaving a group:** its expenses are no longer visible to me (RLS: current
   members only), so earlier months' totals on Home, Geçmiş and Bütçe drop by my old shares. The
   group's bills disappear from Faturalar too.
@@ -67,7 +69,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 
 ### From the Bills task
 - A group bill shows "Ortak · Kuzeykent Evi" and the split on the pay sheet, instead of the mockup's "Ortak (3 kişi)".
-- Reminder notifications: the "Son ödeme günü hatırlat" switch saves its state but sends nothing.
+- Reminders: "Son ödeme günü hatırlat" shows an in-app card for recurring items due tomorrow (task 29). Bills have no reminder yet, and there are no phone notifications (they need a package such as `flutter_local_notifications`).
 - Months the app wasn't opened in: their recurring expenses aren't created afterwards. A Supabase scheduled job should do this later.
 - Editing or deleting bills.
 - While the app stays open, a recurring expense that becomes due is only created at the next start or when another recurring item is added.
@@ -106,6 +108,16 @@ the 10 built-in categories; 0009 adds `mark_bill_paid` / `undo_bill_paid`; 0010 
 (`save_receipt`, `receipt_scans`); 0011 the shared-house flows (below). `supabase/README.md`
 explains the run order. `supabase/tests/rls_check.sql` runs 38 checks as test users A, B and C and
 rolls back all test data: **38 / 38 passed** (18 November 2026).
+
+**0012 (`0012_group_recurring.sql`, task 29): run. First `rls_check.sql` run: 69 / 73, all four
+failures in the checks, not in 0012:**
+- 44, 45 counted all of A's scans today, and the test account had 19 real scans. They now count
+  only the difference the test makes.
+- 49 and 66 called a function and read its new rows in the same SQL statement, which reads from a
+  snapshot taken before the call, so the subquery found nothing (NULL). Fixed by calling the function
+  first and reading in a second statement; 67 and 68 use the same fix.
+
+Expected on the rerun: 73 / 73.
 
 **0011 (`0011_groups_app_flow.sql`, task 24): run, `rls_check.sql` 59 / 59 passed.** It changes six
 things for the shared-house flows (see the task 24 row): 14 new checks for 0011, and the old leave
@@ -164,9 +176,12 @@ the app's camera takes full-size photos. No more prompt changes for now.
 
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 
-1. Phone test of the whole shared-house flow with two accounts: create and join, a shared
+1. Run 0012 and `rls_check.sql` (expected 73 / 73), then phone-test shared rent with two
+   accounts: the owner adds Kira (day = today) paid by B; B opens the app first → one expense paid
+   by B, each Home counts its share; A opens it → no second expense; B can't edit; a reminder the
+   day before for the payer only.
+2. Phone test of the whole shared-house flow with two accounts: create and join, a shared
    expense, "Ödendi", a receipt with Ortak items, a group bill (pay, undo by the payer only),
    leaving with and without a balance.
-2. Shared recurring expenses (group rent), the same pattern as the group bills.
 3. Item-level budget: count receipt items under their own categories (`monthly_category_totals`).
 4. Phase 4: bank SMS / notification reading (`docs/requirements.md`).

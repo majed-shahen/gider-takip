@@ -52,8 +52,9 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
       final result = await ref
           .read(myGroupsProvider.notifier)
           .join(_codeController.text);
-      // The new group's bills show up on Faturalar.
+      // The new group's bills and recurring items show up on Faturalar.
       ref.invalidate(billsProvider);
+      ref.invalidate(recurringExpensesProvider);
       if (mounted) Navigator.of(context).pop(result);
     } catch (error) {
       if (mounted) {

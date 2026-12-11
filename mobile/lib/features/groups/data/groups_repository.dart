@@ -202,6 +202,7 @@ String? groupErrorCode(Object error) {
         'settle_before_leaving',
         'only_owner_can_remove',
         'only_payer_can_undo',
+        'only_owner_edits_recurring',
       }.contains(code)
       ? code
       : null;
@@ -232,5 +233,8 @@ String groupErrorMessage(Object error) => error is SettleBeforeLeaving
         'settle_before_leaving' => settleBeforeLeavingMessage,
         'only_owner_can_remove' => 'Üyeleri yalnızca grubu kuran çıkarabilir.',
         'only_payer_can_undo' => 'Bu faturayı yalnızca ödeyen geri alabilir.',
+        'only_owner_edits_recurring' =>
+          'Ortak tekrarlanan gideri yalnızca grup kurucusu değiştirebilir; '
+              'ödeyen de grupta olmalı.',
         _ => saveErrorMessageFor(error),
       };

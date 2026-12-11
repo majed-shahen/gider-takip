@@ -5,7 +5,9 @@ import '../../../core/data/category_lookup.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/data/equal_split.dart';
+import '../../groups/data/group.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../profile/providers/profile_providers.dart';
 import '../data/bill.dart';
 import '../data/bills_repository.dart';
 import '../data/bills_summary.dart';
@@ -95,8 +97,9 @@ class BillsNotifier extends AsyncNotifier<List<Bill>> {
       state = AsyncData([for (final b in _current) b.id == bill.id ? bill : b]);
 }
 
-/// The signed-in user's active recurring expenses (rent...). expensesProvider
-/// watches this and creates the missing expenses of this month.
+/// The signed-in user's active recurring expenses (rent...): personal ones
+/// and those of their groups. expensesProvider watches this and records the
+/// missing expenses of this month.
 class RecurringExpensesNotifier extends AsyncNotifier<List<RecurringExpense>> {
   @override
   Future<List<RecurringExpense>> build() async {
@@ -115,6 +118,25 @@ class RecurringExpensesNotifier extends AsyncNotifier<List<RecurringExpense>> {
         .addRecurring(userId, r);
     state = AsyncData([...state.value ?? const [], saved]);
   }
+
+  /// Saves a new amount, day or payer of [r] (a shared item: group owner
+  /// only, the database refuses others). Throws if it couldn't be saved.
+  Future<void> edit(RecurringExpense r) async {
+    final saved = await ref.read(billsRepositoryProvider).updateRecurring(r);
+    state = AsyncData([
+      for (final x in state.value ?? const <RecurringExpense>[])
+        x.id == saved.id ? saved : x,
+    ]);
+  }
+
+  /// Stops [recurringId]: no more monthly expenses; recorded ones stay.
+  Future<void> stop(String recurringId) async {
+    await ref.read(billsRepositoryProvider).stopRecurring(recurringId);
+    state = AsyncData([
+      for (final x in state.value ?? const <RecurringExpense>[])
+        if (x.id != recurringId) x,
+    ]);
+  }
 }
 
 final billsProvider = AsyncNotifierProvider<BillsNotifier, List<Bill>>(
@@ -131,12 +153,19 @@ final billsSummaryProvider = Provider<BillsSummary>((ref) {
   // A group bill costs me an equal share (the payer also gets the leftover
   // kuruş, unknown until someone pays).
   int myPart(Bill bill) {
-    for (final g in groups) {
-      if (g.group.id == bill.groupId) {
-        return equalSplit(bill.amountKurus, g.currentMembers.length).each;
-      }
-    }
-    return bill.amountKurus;
+    final group = groupById(groups, bill.groupId);
+    if (group == null) return bill.amountKurus;
+    return equalSplit(bill.amountKurus, group.currentMembers.length).each;
+  }
+
+  // A shared recurring item: my equal share; as its payer, also the
+  // leftover kuruş (the same rule as record_group_recurring).
+  final myId = ref.watch(authProvider)?.id;
+  int myRecurringPart(RecurringExpense r) {
+    final group = groupById(groups, r.groupId);
+    if (group == null) return r.amountKurus;
+    final split = equalSplit(r.amountKurus, group.currentMembers.length);
+    return r.payerId == myId ? split.payer : split.each;
   }
 
   return summarizeBills(
@@ -144,5 +173,23 @@ final billsSummaryProvider = Provider<BillsSummary>((ref) {
     ref.watch(recurringExpensesProvider).value ?? const [],
     DateTime.now(),
     myPart: myPart,
+    myRecurringPart: myRecurringPart,
+  );
+});
+
+/// "Kira yarın — ₺8.000 (Test evi)": recurring items due tomorrow that I
+/// pay (a shared one only reminds its payer), while "Son ödeme günü
+/// hatırlat" is on. Shown as a card on Home and Faturalar.
+final recurringRemindersProvider = Provider<List<String>>((ref) {
+  final groups = ref.watch(myGroupsProvider).value ?? const [];
+  return recurringReminders(
+    ref.watch(recurringExpensesProvider).value ?? const [],
+    myId: ref.watch(authProvider)?.id,
+    today: DateTime.now(),
+    enabled: ref.watch(billRemindersProvider),
+    groupName: (id) => groupById(groups, id)?.group.name,
+    // Until the groups load, nobody counts as the payer.
+    isCurrentPayer: (r) =>
+        groupById(groups, r.groupId)?.isCurrentMember(r.payerId) ?? false,
   );
 });

@@ -33,6 +33,12 @@ abstract class ExpenseRepository {
   /// for its recurring item and month is skipped, never duplicated.
   Future<void> addRecurring(String userId, List<Expense> expenses);
 
+  /// record_group_recurring (0012): records this month's expense of every
+  /// due shared recurring item of my groups, paid by the item's payer and
+  /// split equally. Already recorded months and items whose payer left are
+  /// skipped. Returns how many were recorded.
+  Future<int> recordGroupRecurring();
+
   Future<void> remove(String expenseId);
 }
 
@@ -133,6 +139,12 @@ class SupabaseExpenseRepository implements ExpenseRepository {
               ignoreDuplicates: true,
             );
       });
+
+  @override
+  Future<int> recordGroupRecurring() => logErrors(
+    'ExpenseRepository.recordGroupRecurring',
+    () async => await _db.rpc('record_group_recurring') as int,
+  );
 
   @override
   Future<void> remove(String expenseId) => logErrors(

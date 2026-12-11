@@ -79,6 +79,17 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   /// Group expenses, oldest first.
   final groupRows = <FakeGroupExpense>[];
 
+  /// Shared recurring items (recurring_expenses with a group_id). Written
+  /// by [FakeBillsRepository], recorded by [recordGroupRecurring].
+  final groupRecurring = <RecurringExpense>[];
+
+  /// The signed-in user (auth.uid() in record_group_recurring). Set by
+  /// FakeBackend.
+  String? Function() currentUserId = () => null;
+
+  /// How often [recordGroupRecurring] was called.
+  int recordCalls = 0;
+
   List<Expense> of(String userId) => rows.putIfAbsent(userId, () => []);
 
   @override
@@ -147,6 +158,7 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
         badge: expense.badge,
         billId: expense.billId,
         billType: expense.billType,
+        recurringId: expense.recurringId,
         groupId: groupId,
       ),
       'expense-${_nextId++}',
@@ -200,6 +212,46 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
       );
       if (!exists) of(userId).add(_withId(e, 'expense-${_nextId++}'));
     }
+  }
+
+  /// Like record_group_recurring (0012): for the caller's current groups,
+  /// every active item due this month whose payer is still a current member
+  /// and that has no expense this month yet becomes a group expense paid by
+  /// the payer, split equally between the current members.
+  @override
+  Future<int> recordGroupRecurring() async {
+    await before();
+    recordCalls++;
+    final caller =
+        currentUserId() ??
+        (throw const PostgrestException(message: 'not_signed_in'));
+    final today = DateTime.now();
+    var recorded = 0;
+    for (final r in groupRecurring) {
+      final group = _group(r.groupId!);
+      final payer = r.payerId;
+      if (!group.hasCurrent(caller) ||
+          payer == null ||
+          !group.hasCurrent(payer) ||
+          !isDueThisMonth(r, today)) {
+        continue;
+      }
+      // unique (recurring_id, recurring_month)
+      final exists = groupRows.any(
+        (g) =>
+            g.expense.recurringId == r.id &&
+            g.expense.date.year == today.year &&
+            g.expense.date.month == today.month,
+      );
+      if (exists) continue;
+      await addGroupExpense(
+        payer,
+        r.groupId!,
+        expenseForRecurring(r, dueDateInMonth(r, today.year, today.month)),
+      );
+      recorded++;
+    }
+    return recorded;
   }
 
   @override
@@ -374,10 +426,29 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
     list[j] = list[j].copyWith(paidAt: null);
   }
 
+  /// Shared recurring items live in the expenses fake, which records them.
+  List<RecurringExpense> get groupRecurring => _expenses.groupRecurring;
+
   @override
   Future<List<RecurringExpense>> fetchRecurring(String userId) async {
     await before();
-    return [...recurringOf(userId)];
+    // RLS: group items only of groups I'm a current member of.
+    return [
+      ...recurringOf(userId),
+      for (final r in groupRecurring)
+        if (_group(r.groupId!).hasCurrent(userId)) r,
+    ];
+  }
+
+  /// Like the 0012 policies: a shared item only by the group owner, with a
+  /// payer who is a current member (stopping needs only the owner).
+  void _checkOwner(RecurringExpense r, {bool stopping = false}) {
+    final group = _group(r.groupId!);
+    final payer = r.payerId;
+    if (!group.details.isOwnedBy(_caller()) ||
+        (!stopping && (payer == null || !group.hasCurrent(payer)))) {
+      throw const PostgrestException(message: onlyOwnerRecurringCode);
+    }
   }
 
   @override
@@ -386,6 +457,7 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
     RecurringExpense r,
   ) async {
     await before();
+    if (r.isShared) _checkOwner(r);
     final saved = RecurringExpense(
       id: 'recurring-${_nextId++}',
       title: r.title,
@@ -393,9 +465,45 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
       dayOfMonth: r.dayOfMonth,
       category: r.category,
       owner: r.owner,
+      groupId: r.groupId,
+      payerId: r.payerId,
     );
-    recurringOf(userId).add(saved);
+    if (r.isShared) {
+      groupRecurring.add(saved);
+    } else {
+      recurringOf(userId).add(saved);
+    }
     return saved;
+  }
+
+  @override
+  Future<RecurringExpense> updateRecurring(RecurringExpense r) async {
+    await before();
+    if (r.isShared) {
+      _checkOwner(r);
+      final i = groupRecurring.indexWhere((x) => x.id == r.id);
+      groupRecurring[i] = r;
+    } else {
+      final list = recurringOf(_caller());
+      final i = list.indexWhere((x) => x.id == r.id);
+      if (i < 0) {
+        throw const PostgrestException(message: onlyOwnerRecurringCode);
+      }
+      list[i] = r;
+    }
+    return r;
+  }
+
+  @override
+  Future<void> stopRecurring(String recurringId) async {
+    await before();
+    final i = groupRecurring.indexWhere((x) => x.id == recurringId);
+    if (i >= 0) {
+      _checkOwner(groupRecurring[i], stopping: true);
+      groupRecurring.removeAt(i);
+    } else {
+      recurringOf(_caller()).removeWhere((x) => x.id == recurringId);
+    }
   }
 }
 

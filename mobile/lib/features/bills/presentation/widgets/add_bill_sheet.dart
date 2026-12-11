@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/errors/error_messages.dart';
 import '../../../../core/models/expense.dart';
 import '../../../../core/models/expense_category.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
-import '../../../../core/utils/text_utils.dart';
 import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/category_chip.dart';
@@ -16,10 +14,14 @@ import '../../../../core/widgets/owner_toggle.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../../../core/widgets/segmented_toggle.dart';
 import '../../../groups/data/group.dart';
+import '../../../groups/data/groups_repository.dart';
+import '../../../auth/providers/auth_provider.dart';
 import '../../../groups/presentation/widgets/group_picker.dart';
+import '../../../groups/presentation/widgets/payer_picker.dart';
 import '../../../groups/providers/groups_providers.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
+import 'day_of_month_picker.dart';
 
 /// "+" on Faturalar: add a bill or a recurring monthly expense.
 Future<void> showAddBillSheet(BuildContext context) {
@@ -50,29 +52,38 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
   bool _saving = false;
   String? _error;
 
-  /// "Kime ait?" for a bill. Recurring items stay personal for now.
+  /// "Kime ait?"
   ExpenseOwner _owner = ExpenseOwner.me;
   String? _groupId;
 
-  /// Shared recurring items (group rent) come later.
-  static const _recurringSharedHint = 'Ortak tekrarlanan giderler yakında.';
+  /// "Kim ödüyor?" for a shared recurring item; null = me (the default).
+  String? _payerId;
+
+  /// A shared recurring item can only be created by the group owner (0012).
+  static const _ownerOnlyHint =
+      'Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir.';
+
+  String? get _myId => ref.read(authProvider)?.id;
 
   /// My groups, or none while they load / after an error. (Read here; the
   /// build watches myGroupsProvider.)
-  List<GroupDetails> get _groups =>
+  List<GroupDetails> get _allGroups =>
       ref.read(myGroupsProvider).value ?? const [];
 
-  /// The group of a shared bill; null for a personal one, or while none is
-  /// picked among several groups.
-  GroupDetails? get _group =>
-      _kind == _Kind.bill && _owner == ExpenseOwner.shared
-      ? chosenGroup(_groups, _groupId)
-      : null;
+  /// The groups this item may go to: any of mine for a bill, only those I
+  /// own (Kurucu) for a recurring item.
+  List<GroupDetails> get _groups => _kind == _Kind.bill
+      ? _allGroups
+      : [
+          for (final g in _allGroups)
+            if (g.isOwnedBy(_myId)) g,
+        ];
 
-  bool get _isShared =>
-      _kind == _Kind.bill &&
-      _owner == ExpenseOwner.shared &&
-      _groups.isNotEmpty;
+  bool get _isShared => _owner == ExpenseOwner.shared && _groups.isNotEmpty;
+
+  /// The group of a shared item; null for a personal one, or while none is
+  /// picked among several groups.
+  GroupDetails? get _group => _isShared ? chosenGroup(_groups, _groupId) : null;
 
   // Fatura
   BillType? _type;
@@ -153,7 +164,11 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
                   amountKurus: _amountKurus,
                   dayOfMonth: _dayOfMonth,
                   category: _category,
-                  owner: ExpenseOwner.me,
+                  owner: group == null ? ExpenseOwner.me : ExpenseOwner.shared,
+                  groupId: group?.group.id,
+                  payerId: group == null
+                      ? null
+                      : payerOrMe(group, _payerId, _myId!),
                 ),
               );
       }
@@ -162,7 +177,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = saveErrorMessageFor(error);
+        _error = groupErrorMessage(error);
       });
       return;
     }
@@ -224,7 +239,10 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
               ),
             )
           else ...[
-            _buildDayPicker(),
+            DayOfMonthPicker(
+              value: _dayOfMonth,
+              onChanged: (day) => setState(() => _dayOfMonth = day),
+            ),
             const SizedBox(height: AppSpacing.sectionGap),
             _buildCategoryChips(),
           ],
@@ -243,6 +261,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   Widget _buildOwner() {
     final groupsState = ref.watch(myGroupsProvider);
+    final myId = ref.watch(authProvider)?.id;
     final groups = _groups;
     final group = _group;
     final forBill = _kind == _Kind.bill;
@@ -252,17 +271,19 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
       children: [
         OwnerToggle(
           label: 'Kime ait?',
-          selected: _owner,
-          onChanged: forBill && groups.isNotEmpty
+          // A personal item when no group is allowed (e.g. switched to
+          // "Her ay tekrarlanan" without owning a group).
+          selected: _isShared ? _owner : ExpenseOwner.me,
+          onChanged: groups.isNotEmpty
               ? (owner) => setState(() => _owner = owner)
               : null,
-          hint: !forBill
-              ? _recurringSharedHint
-              : groupsState.isLoading
+          hint: groupsState.isLoading
               ? null
               : groupsState.hasError
               ? 'Gruplar yüklenemedi.'
-              : OwnerToggle.noGroupHint,
+              : _allGroups.isEmpty
+              ? OwnerToggle.noGroupHint
+              : _ownerOnlyHint,
         ),
         if (_isShared && groups.length > 1) ...[
           const SizedBox(height: AppSpacing.sectionGap),
@@ -272,11 +293,27 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
             onSelected: (id) => setState(() => _groupId = id),
           ),
         ],
-        if (_isShared && group != null) ...[
+        if (_isShared && group != null && forBill) ...[
           const SizedBox(height: 8),
           Text(
             '${group.group.name} · ${group.currentMembers.length} kişi · '
             'ödeyen kişi eşit böler',
+            style: AppTextStyles.small,
+          ),
+        ],
+        if (_isShared && group != null && !forBill && myId != null) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          PayerPicker(
+            group: group,
+            myId: myId,
+            selectedId: payerOrMe(group, _payerId, myId),
+            onSelected: (id) => setState(() => _payerId = id),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${group.group.name} · ${group.currentMembers.length} kişi · '
+            '${payerLabel(group, payerOrMe(group, _payerId, myId), myId)}, '
+            'eşit bölünür',
             style: AppTextStyles.small,
           ),
         ],
@@ -298,21 +335,6 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
               onTap: () => setState(() => _type = type),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildDayPicker() {
-    return LabeledSection(
-      label: 'Her ayın kaçında?',
-      gap: 6,
-      child: DropdownButtonFormField<int>(
-        initialValue: _dayOfMonth,
-        items: [
-          for (var day = 1; day <= 31; day++)
-            DropdownMenuItem(value: day, child: Text(trNumberSuffix(day))),
-        ],
-        onChanged: (day) => setState(() => _dayOfMonth = day ?? 1),
       ),
     );
   }

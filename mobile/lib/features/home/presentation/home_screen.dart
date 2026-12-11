@@ -9,6 +9,7 @@ import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../bills/presentation/widgets/reminder_card.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
@@ -45,6 +46,7 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: AppSpacing.sectionGap),
               BalanceCard(summary: summary),
               const SizedBox(height: AppSpacing.sectionGap),
+              const ReminderCard(bottomGap: AppSpacing.sectionGap),
               Row(
                 children: [
                   Expanded(
