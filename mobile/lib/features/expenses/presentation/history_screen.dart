@@ -165,8 +165,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ];
   }
 
-  /// "Market · Fiş · Ortak", "Yeme-İçme · Banka"
+  /// "Market · Fiş", "Yeme-İçme · Banka", "Fatura · Ortak · toplam ₺640"
   static String _subtitle(Expense e) {
+    final sharedTotal = ExpenseListTile.sharedTotalLabel(e);
+    if (sharedTotal != null) return '${e.category.label} · $sharedTotal';
     final shared = e.owner == ExpenseOwner.shared ? ' · Ortak' : '';
     return '${e.category.label} · ${e.source.shortLabel}$shared';
   }

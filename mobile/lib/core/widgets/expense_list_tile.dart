@@ -24,8 +24,8 @@ class ExpenseListTile extends StatelessWidget {
   });
 
   /// Row for an [Expense]: its [ExpenseLeadingTile] (logo, bill icon, receipt
-  /// badge or category icon) on the left, and the
-  /// amount shown as spending, e.g. "-₺183,40".
+  /// badge or category icon) on the left, and what it cost me shown as
+  /// spending, e.g. "-₺183,40" (my share for a group expense).
   ExpenseListTile.fromExpense(
     Expense expense, {
     Key? key,
@@ -37,10 +37,16 @@ class ExpenseListTile extends StatelessWidget {
          leading: ExpenseLeadingTile(expense),
          title: expense.title,
          subtitle: subtitle,
-         amount: formatKurus(-expense.amountKurus),
+         amount: formatKurus(-expense.myAmountKurus),
          showDivider: showDivider,
          onTap: onTap,
        );
+
+  /// "Ortak · toplam ₺640" for a group expense (the row shows my share),
+  /// null otherwise. For the subtitles on Home and Geçmiş.
+  static String? sharedTotalLabel(Expense e) => e.shareKurus == null
+      ? null
+      : 'Ortak · toplam ${formatKurusCompact(e.amountKurus)}';
 
   final Widget leading;
   final String title;

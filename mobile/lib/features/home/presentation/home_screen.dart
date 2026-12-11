@@ -100,7 +100,8 @@ class HomeScreen extends ConsumerWidget {
                                 ExpenseListTile.fromExpense(
                                   e,
                                   subtitle:
-                                      '${e.category.label} · ${e.source.label}',
+                                      '${e.category.label} · '
+                                      '${ExpenseListTile.sharedTotalLabel(e) ?? e.source.label}',
                                   showDivider: i < expenses.length - 1,
                                 ),
                             ],

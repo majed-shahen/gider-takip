@@ -9,10 +9,14 @@ import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_repository.dart';
 import 'package:mobile/features/expenses/data/expense_repository.dart';
+import 'package:mobile/features/groups/data/equal_split.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import 'fake_groups_repository.dart';
 
 /// Shared test controls for the in-memory repositories below.
 mixin FakeCalls {
@@ -33,7 +37,7 @@ mixin FakeCalls {
   }
 }
 
-Expense _withId(Expense e, String id) => Expense(
+Expense _withId(Expense e, String id, {int? shareKurus}) => Expense(
   id: id,
   title: e.title,
   amountKurus: e.amountKurus,
@@ -46,12 +50,31 @@ Expense _withId(Expense e, String id) => Expense(
   billId: e.billId,
   billType: e.billType,
   recurringId: e.recurringId,
+  groupId: e.groupId,
+  shareKurus: shareKurus ?? e.shareKurus,
 );
 
-/// Stand-in for public.expenses (personal rows, per user).
+/// A group expense in [FakeExpenseRepository]: the row and its
+/// expense_shares (user id → share).
+class FakeGroupExpense {
+  FakeGroupExpense(this.expense, this.shares);
+
+  final Expense expense;
+  final Map<String, int> shares;
+}
+
+/// Stand-in for public.expenses: personal rows per user, and group
+/// expenses with their shares (add_group_expense, 0003).
 class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   final rows = <String, List<Expense>>{};
   int _nextId = 1;
+
+  /// The groups (members, balances) group expenses belong to. Set by
+  /// FakeBackend.
+  FakeGroupsRepository? groups;
+
+  /// Group expenses, oldest first.
+  final groupRows = <FakeGroupExpense>[];
 
   List<Expense> of(String userId) => rows.putIfAbsent(userId, () => []);
 
@@ -68,6 +91,73 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
     });
     return [for (final (_, e) in indexed) e];
   }
+
+  @override
+  Future<List<Expense>> fetchMyShares(String userId) async {
+    await before();
+    // RLS: only groups I'm a current member of; `!inner`: only expenses
+    // with a share for me. Newest first, like fetchPersonal.
+    final mine = [
+      for (final (i, g) in groupRows.indexed)
+        if (g.shares.containsKey(userId) &&
+            _group(g.expense.groupId!).hasCurrent(userId))
+          (i, _withId(g.expense, g.expense.id, shareKurus: g.shares[userId])),
+    ];
+    mine.sort((a, b) {
+      final byDate = b.$2.date.compareTo(a.$2.date);
+      return byDate != 0 ? byDate : b.$1.compareTo(a.$1);
+    });
+    return [for (final (_, e) in mine) e];
+  }
+
+  @override
+  Future<Expense> addGroupExpense(
+    String userId,
+    String groupId,
+    Expense expense,
+  ) async {
+    await before();
+    final group = _group(groupId);
+    if (!group.hasCurrent(userId)) {
+      throw const PostgrestException(message: 'not_a_member');
+    }
+    // Like add_group_expense: equal shares between the current members,
+    // leftover kuruş to the payer.
+    final members = [
+      for (final m in group.members)
+        if (m.isCurrent) m.userId,
+    ];
+    final split = equalSplit(expense.amountKurus, members.length);
+    final shares = {
+      for (final id in members) id: id == userId ? split.payer : split.each,
+    };
+    final saved = _withId(
+      Expense(
+        id: '',
+        title: expense.title,
+        amountKurus: expense.amountKurus,
+        category: expense.category,
+        date: expense.date,
+        owner: ExpenseOwner.shared,
+        source: expense.source,
+        note: expense.note,
+        badge: expense.badge,
+        groupId: groupId,
+      ),
+      'expense-${_nextId++}',
+    );
+    groupRows.add(FakeGroupExpense(saved, shares));
+    // group_balances: net = paid − owed (+ sent − received).
+    group.monthPaid[userId] =
+        (group.monthPaid[userId] ?? 0) + expense.amountKurus;
+    group.nets[userId] = (group.nets[userId] ?? 0) + expense.amountKurus;
+    shares.forEach((id, share) {
+      group.nets[id] = (group.nets[id] ?? 0) - share;
+    });
+    return _withId(saved, saved.id, shareKurus: shares[userId]);
+  }
+
+  FakeGroup _group(String id) => groups!.groups.firstWhere((g) => g.id == id);
 
   @override
   Future<Expense> add(String userId, Expense expense) async {

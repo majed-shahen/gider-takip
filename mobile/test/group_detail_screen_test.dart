@@ -143,10 +143,10 @@ void main() {
     expect(kuzeykent.members[1].isOwner, isTrue); // Ahmet
   });
 
-  testWidgets('the owner removes a member; their debt stays visible', (
+  testWidgets('the owner removes a member; their debt stays and can be paid', (
     tester,
   ) async {
-    await openGroup(tester, 'Kuzeykent Evi');
+    final fake = await openGroup(tester, 'Kuzeykent Evi');
 
     final remove = find.byTooltip('Yusuf adlı üyeyi çıkar');
     await scrollTo(tester, remove);
@@ -163,9 +163,22 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    // Settlements need both people to be current members (RLS), so this
-    // row has no "Ödendi"; Ahmet's still does.
-    expect(find.widgetWithText(OutlinedButton, 'Ödendi'), findsOneWidget);
+    // 0011: a payment with a member who left is accepted, so Yusuf's row
+    // keeps its "Ödendi" (next to Ahmet's).
+    final paid = find.widgetWithText(OutlinedButton, 'Ödendi');
+    expect(paid, findsNWidgets(2));
+    await tester.tap(paid.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Ödendi'));
+    await tester.pumpAndSettle();
+
+    expect(fake.groups.settlements.single, (
+      groupId: 'group-kuzeykent',
+      from: 'user-yusuf',
+      to: testUserId,
+      amount: 14000,
+    ));
+    expect(rich('Yusuf (ayrıldı) → sana ₺140'), findsNothing);
   });
 
   testWidgets('a member who is not the owner cannot remove anyone', (

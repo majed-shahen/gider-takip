@@ -9,6 +9,7 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/date_format.dart';
+import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/amount_input_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
@@ -17,12 +18,21 @@ import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../budget/data/budget_progress.dart';
 import '../../budget/providers/budget_providers.dart';
+import '../../groups/data/equal_split.dart';
+import '../../groups/data/group.dart';
+import '../../groups/data/groups_repository.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
 
 /// Gider Ekle — docs/design/screens/AddExpense.dc.html
+///
+/// With [groupId] (opened from a group's "Ortak gider ekle") the form starts
+/// on "Ortak ev" with that group chosen.
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({super.key});
+  const AddExpenseScreen({super.key, this.groupId});
+
+  final String? groupId;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -35,10 +45,39 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   bool _saving = false;
   String? _error;
 
+  late ExpenseOwner _owner = widget.groupId == null
+      ? ExpenseOwner.me
+      : ExpenseOwner.shared;
+
+  /// The group picked for a shared expense (see [_sharedGroup]).
+  late String? _groupId = widget.groupId;
+
   final _noteController = TextEditingController();
   late final _dateController = TextEditingController(text: formatTrDate(_date));
 
-  bool get _canSave => _amountKurus > 0 && _category != null;
+  /// My groups, or none while they load / after an error. (Read here; the
+  /// build watches myGroupsProvider in [_buildOwner].)
+  List<GroupDetails> get _groups =>
+      ref.read(myGroupsProvider).value ?? const [];
+
+  /// The group a shared expense goes to: the picked one, or the only one.
+  /// Null when the expense is personal or no group is picked yet.
+  GroupDetails? get _sharedGroup {
+    final groups = _groups;
+    if (_owner != ExpenseOwner.shared || groups.isEmpty) return null;
+    if (groups.length == 1) return groups.single;
+    for (final g in groups) {
+      if (g.group.id == _groupId) return g;
+    }
+    return null;
+  }
+
+  bool get _isShared => _owner == ExpenseOwner.shared && _groups.isNotEmpty;
+
+  bool get _canSave =>
+      _amountKurus > 0 &&
+      _category != null &&
+      (!_isShared || _sharedGroup != null);
 
   static DateTime _today() {
     final now = DateTime.now();
@@ -94,34 +133,41 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     }
     if (!mounted) return;
     final before = budgetFor(ref.read(budgetProgressProvider), category);
+    final group = _isShared ? _sharedGroup : null;
 
+    final expense = Expense(
+      id: '', // given by the database
+      title: note.isNotEmpty ? note : category.label,
+      amountKurus: _amountKurus,
+      category: category,
+      date: _date,
+      owner: group == null ? ExpenseOwner.me : ExpenseOwner.shared,
+      source: ExpenseSource.manual,
+      note: note.isNotEmpty ? note : null,
+      groupId: group?.group.id,
+    );
+    final notifier = ref.read(expensesProvider.notifier);
     try {
-      await ref
-          .read(expensesProvider.notifier)
-          .add(
-            Expense(
-              id: '', // given by the database
-              title: note.isNotEmpty ? note : category.label,
-              amountKurus: _amountKurus,
-              category: category,
-              date: _date,
-              // Personal until groups exist (see OwnerToggle).
-              owner: ExpenseOwner.me,
-              source: ExpenseSource.manual,
-              note: note.isNotEmpty ? note : null,
-            ),
-          );
+      if (group == null) {
+        await notifier.add(expense);
+      } else {
+        await notifier.addGroupExpense(group.group.id, expense);
+      }
     } catch (error) {
       // Logged by the repository; the form stays so nothing is lost. Shown
       // above the button (a SnackBar would cover it and block a retry).
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = saveErrorMessageFor(error);
+        _error = groupErrorCode(error) == 'not_a_member'
+            ? 'Artık bu grubun üyesi değilsin.'
+            : saveErrorMessageFor(error);
       });
       return;
     }
     if (!mounted) return;
+    // The group's balances and "Kim ne kadar ödedi?" changed.
+    if (group != null) ref.invalidate(myGroupsProvider);
 
     // Warn when this expense pushed its category to 80 % or over the limit.
     // The app-wide ScaffoldMessenger keeps the SnackBar visible on Home.
@@ -265,5 +311,64 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
   }
 
-  Widget _buildOwner() => const OwnerToggle(label: 'Bu gider kime ait?');
+  Widget _buildOwner() {
+    final groupsState = ref.watch(myGroupsProvider);
+    final groups = _groups;
+    final group = _sharedGroup;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OwnerToggle(
+          label: 'Bu gider kime ait?',
+          selected: _owner,
+          onChanged: groups.isEmpty
+              ? null
+              : (owner) => setState(() => _owner = owner),
+          hint: groupsState.isLoading
+              ? null
+              : groupsState.hasError
+              ? 'Gruplar yüklenemedi.'
+              : OwnerToggle.noGroupHint,
+        ),
+        if (_isShared && groups.length > 1) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          LabeledSection(
+            label: 'Hangi grup?',
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final g in groups)
+                  CategoryChip(
+                    label: g.group.name,
+                    selected: g == group,
+                    onTap: () => setState(() => _groupId = g.group.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (group != null) ...[
+          const SizedBox(height: 8),
+          Text(_splitPreview(group), style: AppTextStyles.small),
+        ],
+      ],
+    );
+  }
+
+  /// "3 kişi · kişi başı ₺213,33", or with leftover kuruş (they go to the
+  /// payer, like add_group_expense): "3 kişi · senin payın ₺213,34,
+  /// diğerleri ₺213,33".
+  String _splitPreview(GroupDetails group) {
+    final count = group.currentMembers.length;
+    final people = '${group.group.name} · $count kişi';
+    if (_amountKurus == 0) return '$people · eşit bölünür';
+    final split = equalSplit(_amountKurus, count);
+    if (split.each == split.payer) {
+      return '$people · kişi başı ${formatKurus(split.each)}';
+    }
+    return '$people · senin payın ${formatKurus(split.payer)}, '
+        'diğerleri ${formatKurus(split.each)}';
+  }
 }

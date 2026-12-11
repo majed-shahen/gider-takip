@@ -140,7 +140,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Full-screen pages without the bottom navigation bar.
       GoRoute(
         path: AppRoutes.addExpense,
-        builder: (context, state) => const AddExpenseScreen(),
+        builder: (context, state) =>
+            AddExpenseScreen(groupId: state.uri.queryParameters['group']),
       ),
       GoRoute(
         path: AppRoutes.scan,

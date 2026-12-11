@@ -13,6 +13,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../expenses/providers/expenses_provider.dart';
 import '../data/group.dart';
 import '../data/groups_repository.dart';
 import '../data/settle_up.dart';
@@ -164,6 +165,13 @@ class _GroupBody extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _HeroCard(details: details, myNet: details.netOf(me)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () =>
+              context.push(AppRoutes.addSharedExpensePath(details.group.id)),
+          icon: const Icon(Icons.add),
+          label: const Text('Ortak gider ekle'),
+        ),
         const SizedBox(height: _gap),
         _label('Hesaplaşma'),
         const SizedBox(height: _gap),
@@ -226,6 +234,8 @@ class _GroupBody extends ConsumerWidget {
       _showMessage(messenger, groupErrorMessage(error));
       return;
     }
+    // The group's expenses (and my shares in them) aren't visible any more.
+    ref.invalidate(expensesProvider);
     _showMessage(messenger, '${details.group.name} grubundan ayrıldın.');
     if (context.mounted) context.go(AppRoutes.groups);
   }
@@ -336,10 +346,9 @@ class _TransfersCard extends ConsumerWidget {
     final fromIsMe = t.fromUserId == me;
     final toIsMe = t.toUserId == me;
     final bold = AppTextStyles.control.copyWith(fontWeight: FontWeight.w700);
-    // Only the receiver confirms a payment, and the database accepts it
-    // only between current members (settlements RLS, 0004).
-    final canConfirm =
-        toIsMe && _isCurrent(details, t.fromUserId) && _isCurrent(details, me);
+    // Only the receiver confirms a payment. The debtor may have left the
+    // group: 0011 accepts a payment with a former member.
+    final canConfirm = toIsMe && _isCurrent(details, me);
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),

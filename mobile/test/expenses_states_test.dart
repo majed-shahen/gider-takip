@@ -133,10 +133,14 @@ void main() {
       );
     });
 
-    testWidgets('"Ortak ev" is disabled until groups exist', (tester) async {
-      await openAddExpense(tester);
+    testWidgets('"Ortak ev" is disabled without a group', (tester) async {
+      final backend = FakeBackend();
+      backend.groups.groups.clear();
+      await pumpApp(tester, backend: backend);
+      await tester.tap(find.byTooltip('Gider ekle'));
+      await tester.pumpAndSettle();
 
-      expect(find.text(OwnerToggle.comingSoonHint), findsOneWidget);
+      expect(find.text(OwnerToggle.noGroupHint), findsOneWidget);
       await tester.tap(find.text('Ortak ev'));
       await tester.pump();
 

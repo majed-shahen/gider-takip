@@ -16,8 +16,9 @@ final expenseRepositoryProvider = Provider<ExpenseRepository>(
   ),
 );
 
-/// All of the signed-in user's personal expenses, newest first, from
-/// public.expenses. Loading / error states are shown by the screens.
+/// The signed-in user's expenses, newest first, from public.expenses: their
+/// personal ones and the group expenses they have a share in (with that
+/// share). Loading / error states are shown by the screens.
 ///
 /// Every change is saved first; the list changes only after the database
 /// confirms, so the screen never shows something that isn't saved.
@@ -35,7 +36,14 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
 
     // Rebuilds when a recurring item is added, so its expense appears.
     final recurring = await ref.watch(recurringExpensesProvider.future);
-    var expenses = await _repo.fetchPersonal(userId);
+    // Both at once; Future.wait reports the first error (and handles the
+    // other), so a failed load becomes the error state.
+    final loaded = await Future.wait([
+      _repo.fetchPersonal(userId),
+      _repo.fetchMyShares(userId),
+    ]);
+    var expenses = loaded[0];
+    final shared = loaded[1];
 
     // This month's rent etc. that is due and not recorded yet. The database
     // skips any that already exist (e.g. added from another phone), so this
@@ -49,7 +57,7 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
       await _repo.addRecurring(userId, missing);
       expenses = await _repo.fetchPersonal(userId);
     }
-    return expenses;
+    return mergeNewestFirst(expenses, shared);
   }
 
   List<Expense> get _current => state.value ?? const [];
@@ -60,6 +68,16 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
     final userId = _userId;
     if (userId == null) return;
     final saved = await _repo.add(userId, expense);
+    state = AsyncData(_inserted(_current, saved));
+  }
+
+  /// Saves [expense] as a group expense of [groupId] paid by me (split
+  /// equally, add_group_expense) and adds it with my share. Throws if it
+  /// couldn't be saved.
+  Future<void> addGroupExpense(String groupId, Expense expense) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final saved = await _repo.addGroupExpense(userId, groupId, expense);
     state = AsyncData(_inserted(_current, saved));
   }
 
@@ -94,6 +112,19 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
   static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 }
 
+/// Merges two newest-first lists into one, newest first. On the same instant
+/// the row from [a] comes first.
+List<Expense> mergeNewestFirst(List<Expense> a, List<Expense> b) {
+  final merged = <Expense>[];
+  var i = 0, j = 0;
+  while (i < a.length || j < b.length) {
+    final takeB =
+        i == a.length || (j < b.length && b[j].date.isAfter(a[i].date));
+    merged.add(takeB ? b[j++] : a[i++]);
+  }
+  return merged;
+}
+
 final expensesProvider = AsyncNotifierProvider<ExpensesNotifier, List<Expense>>(
   ExpensesNotifier.new,
 );
@@ -113,11 +144,12 @@ final loadedExpensesProvider = Provider<List<Expense>>(
   (ref) => ref.watch(expensesProvider).value ?? const [],
 );
 
-/// Total spent this month, in kuruş.
+/// What I spent this month, in kuruş: personal expenses plus my shares of
+/// group expenses (what I paid for others is owed back, not spent).
 final monthlySpentProvider = Provider<int>((ref) {
   final now = DateTime.now();
   return ref
       .watch(loadedExpensesProvider)
       .where((e) => e.date.year == now.year && e.date.month == now.month)
-      .fold(0, (sum, e) => sum + e.amountKurus);
+      .fold(0, (sum, e) => sum + e.myAmountKurus);
 });

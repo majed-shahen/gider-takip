@@ -69,6 +69,26 @@ void main() {
     test('a group expense is shared', () {
       expect(expenseFromRow(row(groupId: 'g1')).owner, ExpenseOwner.shared);
     });
+
+    test('a group expense brings my share; it is what it costs me', () {
+      final e = expenseFromRow({
+        ...row(groupId: 'g1'),
+        'amount_kurus': 64000,
+        // Embedded expense_shares!inner(share_kurus), filtered to my row.
+        'expense_shares': [
+          {'share_kurus': 21334},
+        ],
+      });
+      expect(e.groupId, 'g1');
+      expect(e.amountKurus, 64000);
+      expect(e.shareKurus, 21334);
+      expect(e.myAmountKurus, 21334);
+
+      final personal = expenseFromRow(row());
+      expect(personal.groupId, isNull);
+      expect(personal.shareKurus, isNull);
+      expect(personal.myAmountKurus, 18340);
+    });
   });
 
   group('expenseToRow (Expense → insert)', () {

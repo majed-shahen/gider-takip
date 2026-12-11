@@ -52,6 +52,7 @@ class FakeBackend {
     bills.recurringOf(testUserId).addAll(sampleRecurringExpenses);
     budget.of(testUserId).addAll(sampleBudgetLimits);
     groups.groups.addAll(buildSampleGroups(testUserId));
+    expenses.groups = groups;
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
     if (signedIn) {

@@ -64,7 +64,8 @@ List<CategoryBudget> computeBudgetProgress(
             e.date.year == today.year &&
             e.date.month == today.month,
       )
-      .fold(0, (sum, e) => sum + e.amountKurus);
+      // My share of a group expense, not the whole amount.
+      .fold(0, (sum, e) => sum + e.myAmountKurus);
 
   return [
     for (final limit in limits)

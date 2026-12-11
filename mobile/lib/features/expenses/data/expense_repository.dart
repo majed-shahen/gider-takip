@@ -6,12 +6,25 @@ import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/debug_log.dart';
 
-/// Reads and writes the signed-in user's personal expenses. The app uses
+/// Reads and writes the signed-in user's expenses: personal ones, and group
+/// expenses they have a share in. The app uses
 /// [SupabaseExpenseRepository]; tests use a fake. Methods throw on error;
 /// the original error is logged in debug builds.
 abstract class ExpenseRepository {
   /// Personal expenses (group_id is null), newest first.
   Future<List<Expense>> fetchPersonal(String userId);
+
+  /// Group expenses of my current groups that I have a share in, with my
+  /// share ([Expense.shareKurus]), newest first.
+  Future<List<Expense>> fetchMyShares(String userId);
+
+  /// add_group_expense: [expense] paid by me in [groupId], split equally
+  /// between the group's current members. Returns it with my share.
+  Future<Expense> addGroupExpense(
+    String userId,
+    String groupId,
+    Expense expense,
+  );
 
   /// Saves [expense] and returns it with its database id.
   Future<Expense> add(String userId, Expense expense);
@@ -24,7 +37,7 @@ abstract class ExpenseRepository {
 }
 
 /// public.expenses via PostgREST. RLS (0004/0007) lets a user see and write
-/// only their own personal rows.
+/// their own personal rows, and read the expenses of their current groups.
 class SupabaseExpenseRepository implements ExpenseRepository {
   SupabaseExpenseRepository(this._db, this._categories);
 
@@ -51,6 +64,49 @@ class SupabaseExpenseRepository implements ExpenseRepository {
             .order('created_at', ascending: false);
         return [for (final row in rows) expenseFromRow(row)];
       });
+
+  /// [_columns] plus my row of expense_shares. `!inner` keeps only the
+  /// expenses that have such a row: the filter below picks mine.
+  static const _sharedColumns = '$_columns, expense_shares!inner(share_kurus)';
+
+  @override
+  Future<List<Expense>> fetchMyShares(String userId) =>
+      logErrors('ExpenseRepository.fetchMyShares', () async {
+        final rows = await _db
+            .from(_table)
+            .select(_sharedColumns)
+            .not('group_id', 'is', null)
+            .eq('expense_shares.user_id', userId)
+            .order('spent_at', ascending: false)
+            .order('created_at', ascending: false);
+        return [for (final row in rows) expenseFromRow(row)];
+      });
+
+  @override
+  Future<Expense> addGroupExpense(
+    String userId,
+    String groupId,
+    Expense expense,
+  ) => logErrors('ExpenseRepository.addGroupExpense', () async {
+    final id = await _db.rpc(
+      'add_group_expense',
+      params: {
+        'p_group_id': groupId,
+        'p_title': expense.title,
+        'p_amount_kurus': expense.amountKurus,
+        'p_category_id': await _categories.idFor(expense.category),
+        'p_spent_at': expense.date.toUtc().toIso8601String(),
+        'p_note': expense.note,
+      },
+    ) as String;
+    final row = await _db
+        .from(_table)
+        .select(_sharedColumns)
+        .eq('id', id)
+        .eq('expense_shares.user_id', userId)
+        .single();
+    return expenseFromRow(row);
+  });
 
   @override
   Future<Expense> add(String userId, Expense expense) =>
@@ -92,10 +148,16 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       );
 }
 
-/// A public.expenses row (with embedded `categories(key)`) → [Expense].
+/// A public.expenses row (with embedded `categories(key)`, and for a group
+/// expense my `expense_shares` row) → [Expense].
 Expense expenseFromRow(Map<String, dynamic> row) {
   final category = row['categories'] as Map<String, dynamic>?;
   final bill = row['bills'] as Map<String, dynamic>?;
+  // One-to-many, so a list; filtered to my row (at most one).
+  final shares = row['expense_shares'] as List<dynamic>?;
+  final myShare = shares == null || shares.isEmpty
+      ? null
+      : (shares.first as Map<String, dynamic>)['share_kurus'] as int;
   return Expense(
     id: row['id'] as String,
     title: row['title'] as String,
@@ -111,6 +173,8 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     billId: row['bill_id'] as String?,
     billType: BillType.fromName(bill?['type'] as String?),
     recurringId: row['recurring_id'] as String?,
+    groupId: row['group_id'] as String?,
+    shareKurus: myShare,
   );
 }
 

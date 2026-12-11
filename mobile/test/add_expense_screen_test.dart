@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/widgets/amount_input_card.dart';
 
 import 'helpers/amount_input.dart';
+import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -78,5 +79,113 @@ void main() {
 
     // Still only 3 rows: the oldest of them dropped off.
     expect(find.text('Elektrik faturası'), findsNothing);
+  });
+
+  group('Ortak ev', () {
+    /// Taps [finder] after scrolling it onto the screen.
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('two groups: pick one, see the split, Home counts my share', (
+      tester,
+    ) async {
+      final backend = await pumpApp(tester);
+      await tester.tap(find.byTooltip('Gider ekle'));
+      await tester.pumpAndSettle();
+
+      await enterAmount(tester, '640');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+      await tapVisible(tester, find.text('Ortak ev'));
+
+      // In two groups: one must be picked before saving.
+      expect(find.text('Hangi grup?'), findsOneWidget);
+      expect(saveEnabled(tester), isFalse);
+      await tapVisible(tester, find.text('Yurt · Oda 204'));
+      expect(
+        find.text('Yurt · Oda 204 · 2 kişi · kişi başı ₺320,00'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('Kuzeykent Evi'));
+      expect(
+        find.text(
+          'Kuzeykent Evi · 3 kişi · senin payın ₺213,34, diğerleri ₺213,33',
+        ),
+        findsOneWidget,
+      );
+      expect(saveEnabled(tester), isTrue);
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+
+      final saved = backend.expenses.groupRows.single;
+      expect(saved.expense.groupId, 'group-kuzeykent');
+      expect(saved.shares[testUserId], 21334);
+
+      // Home: the row shows my share and the total; the month counts my
+      // share only: ₺22.000 − ₺13.680 − ₺213,34 = ₺8.106,66.
+      expect(find.text('-₺213,34'), findsOneWidget);
+      expect(find.text('Market · Ortak · toplam ₺640'), findsOneWidget);
+      expect(find.text('₺8.106,66'), findsOneWidget);
+    });
+
+    testWidgets('one group: chosen by itself, no picker', (tester) async {
+      final backend = FakeBackend();
+      backend.groups.groups.removeAt(1); // only Kuzeykent Evi is left
+      await pumpApp(tester, backend: backend);
+      await tester.tap(find.byTooltip('Gider ekle'));
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('Ortak ev'));
+      expect(find.text('Hangi grup?'), findsNothing);
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · eşit bölünür'),
+        findsOneWidget,
+      );
+
+      await enterAmount(tester, '300');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · kişi başı ₺100,00'),
+        findsOneWidget,
+      );
+      expect(saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('"Ortak gider ekle" in a group opens the form for it', (
+      tester,
+    ) async {
+      final backend = await pumpApp(tester);
+      await tester.tap(find.text('Ortak Ev'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yurt · Oda 204'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Ortak gider ekle'));
+
+      expect(find.text('Gider ekle'), findsOneWidget);
+      await enterAmount(tester, '100');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Ortak ev'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Yurt · Oda 204 · 2 kişi · kişi başı ₺50,00'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(backend.expenses.groupRows.single.expense.groupId, 'group-yurt');
+      // Back on the group, which reloaded: I paid ₺100, my share is ₺50,
+      // so I owe Elif ₺120 − ₺50 = ₺70.
+      expect(find.text('Ortak gider ekle'), findsOneWidget);
+      expect(backend.groups.groups[1].nets[testUserId], -7000);
+    });
   });
 }

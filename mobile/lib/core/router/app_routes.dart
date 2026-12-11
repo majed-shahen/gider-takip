@@ -21,4 +21,8 @@ abstract final class AppRoutes {
   static const profile = '/profile';
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
+
+  /// Gider Ekle on "Ortak ev" with [groupId] chosen.
+  static String addSharedExpensePath(String groupId) =>
+      '$addExpense?group=${Uri.encodeQueryComponent(groupId)}';
 }

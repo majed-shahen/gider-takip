@@ -32,6 +32,8 @@ class Expense {
     this.billId,
     this.billType,
     this.recurringId,
+    this.groupId,
+    this.shareKurus,
   });
 
   final String id;
@@ -58,4 +60,16 @@ class Expense {
 
   /// Set when this expense was generated from a recurring expense (rent...).
   final String? recurringId;
+
+  /// The group of a shared expense (null for personal ones).
+  final String? groupId;
+
+  /// My part of a group expense (expense_shares.share_kurus). Null for
+  /// personal expenses, which are all mine.
+  final int? shareKurus;
+
+  /// What this expense costs me: my share of a group expense, otherwise the
+  /// whole amount. Totals, budgets and row amounts use this, so a ₺640 bill
+  /// split three ways counts ₺213,33 (₺213,34 for the payer), not ₺640.
+  int get myAmountKurus => shareKurus ?? amountKurus;
 }

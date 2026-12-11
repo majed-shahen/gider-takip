@@ -7,18 +7,38 @@ import 'segmented_toggle.dart';
 
 /// "Sadece bana / Ortak ev" for Gider Ekle and the Yeni ekle sheet.
 ///
-/// A shared expense needs a group (docs/database.md, decision 1), and groups
-/// aren't built yet, so "Ortak ev" is shown disabled with a hint and every
-/// expense is saved as personal.
+/// A shared expense needs a group (docs/database.md, decision 1). Without
+/// [onChanged] (no group yet, or a form that can't save shared items yet)
+/// "Ortak ev" is shown disabled and [hint] explains why.
 class OwnerToggle extends StatelessWidget {
-  const OwnerToggle({super.key, required this.label});
+  const OwnerToggle({
+    super.key,
+    required this.label,
+    this.selected = ExpenseOwner.me,
+    this.onChanged,
+    this.hint = comingSoonHint,
+  });
 
   final String label;
+  final ExpenseOwner selected;
 
+  /// Null: "Ortak ev" can't be chosen.
+  final ValueChanged<ExpenseOwner>? onChanged;
+
+  /// Shown under the toggle while "Ortak ev" is disabled; null for none.
+  final String? hint;
+
+  /// For forms that don't save shared items yet.
   static const comingSoonHint = 'Ortak ev grupları yakında.';
+
+  /// When the user isn't in any group.
+  static const noGroupHint =
+      'Ortak gider için önce Ortak Ev sekmesinden bir gruba katıl.';
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    final hint = this.hint;
     return LabeledSection(
       label: label,
       child: Column(
@@ -29,12 +49,14 @@ class OwnerToggle extends StatelessWidget {
               (ExpenseOwner.me, 'Sadece bana'),
               (ExpenseOwner.shared, 'Ortak ev'),
             ],
-            selected: ExpenseOwner.me,
-            disabled: const {ExpenseOwner.shared},
-            onChanged: (_) {},
+            selected: enabled ? selected : ExpenseOwner.me,
+            disabled: enabled ? const {} : const {ExpenseOwner.shared},
+            onChanged: onChanged ?? (_) {},
           ),
-          const SizedBox(height: 6),
-          Text(comingSoonHint, style: AppTextStyles.small),
+          if (!enabled && hint != null) ...[
+            const SizedBox(height: 6),
+            Text(hint, style: AppTextStyles.small),
+          ],
         ],
       ),
     );
