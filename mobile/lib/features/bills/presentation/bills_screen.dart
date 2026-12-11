@@ -14,7 +14,10 @@ import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/saved_switch.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../groups/data/group.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/bill.dart';
 import '../data/due_status.dart';
@@ -37,6 +40,9 @@ class BillsScreen extends ConsumerWidget {
     final billsState = ref.watch(billsProvider);
     final recurringState = ref.watch(recurringExpensesProvider);
     final expensesState = ref.watch(expensesProvider);
+    // For the group bills' names; the list doesn't wait for them.
+    final groups = ref.watch(myGroupsProvider).value ?? const [];
+    final me = ref.watch(authProvider)?.id;
 
     return Scaffold(
       body: SafeArea(
@@ -58,6 +64,8 @@ class BillsScreen extends ConsumerWidget {
                 bills: billsState.requireValue,
                 recurring: recurringState.requireValue,
                 expenses: expensesState.requireValue,
+                groups: groups,
+                me: me,
               ),
             ),
           ],
@@ -71,6 +79,8 @@ class BillsScreen extends ConsumerWidget {
     required List<Bill> bills,
     required List<RecurringExpense> recurring,
     required List<Expense> expenses,
+    required List<GroupDetails> groups,
+    required String? me,
   }) {
     final today = DateTime.now();
 
@@ -104,6 +114,8 @@ class BillsScreen extends ConsumerWidget {
                 context,
                 bill,
                 today: today,
+                groups: groups,
+                me: me,
                 showDivider: i < bills.length - 1,
               ),
           ],
@@ -174,6 +186,8 @@ class BillsScreen extends ConsumerWidget {
     BuildContext context,
     Bill bill, {
     required DateTime today,
+    required List<GroupDetails> groups,
+    required String? me,
     required bool showDivider,
   }) {
     final status = dueStatus(
@@ -181,6 +195,12 @@ class BillsScreen extends ConsumerWidget {
       paidAt: bill.paidAt,
       today: today,
     );
+    final group = _groupOf(bill, groups);
+    final due = 'Son ödeme ${formatTrDayMonth(bill.dueDate)}';
+    // A group bill another member paid: "Ahmet ödedi".
+    final payer = bill.isPaid && bill.paidBy != me
+        ? _memberName(group, bill.paidBy)
+        : null;
 
     return ExpenseListTile(
       leading: IconTile.icon(
@@ -189,15 +209,33 @@ class BillsScreen extends ConsumerWidget {
         size: _tileSize,
       ),
       title: bill.type.label,
-      subtitle: 'Son ödeme ${formatTrDayMonth(bill.dueDate)}',
+      subtitle: bill.isGroupBill
+          ? '$due · Ortak · ${group?.group.name ?? 'grup'}'
+          : due,
       amount: formatKurusCompact(bill.amountKurus),
-      caption: status.label,
+      caption: payer == null ? status.label : '$payer ödedi',
       captionColor: dueStatusColor(status.kind),
       verticalPadding: _rowPadding,
       showDivider: showDivider,
       // Paid bills have nothing to do yet.
-      onTap: bill.isPaid ? null : () => showMarkPaidSheet(context, bill),
+      onTap: bill.isPaid
+          ? null
+          : () => showMarkPaidSheet(context, bill, group: group),
     );
+  }
+
+  static GroupDetails? _groupOf(Bill bill, List<GroupDetails> groups) {
+    for (final g in groups) {
+      if (g.group.id == bill.groupId) return g;
+    }
+    return null;
+  }
+
+  static String? _memberName(GroupDetails? group, String? userId) {
+    for (final m in group?.members ?? const <GroupMember>[]) {
+      if (m.userId == userId) return m.displayName;
+    }
+    return null;
   }
 
   static String _ownerLabel(ExpenseOwner owner) =>

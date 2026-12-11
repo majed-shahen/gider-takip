@@ -15,6 +15,9 @@ import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/owner_toggle.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../../../core/widgets/segmented_toggle.dart';
+import '../../../groups/data/group.dart';
+import '../../../groups/presentation/widgets/group_picker.dart';
+import '../../../groups/providers/groups_providers.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
 
@@ -47,6 +50,30 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
   bool _saving = false;
   String? _error;
 
+  /// "Kime ait?" for a bill. Recurring items stay personal for now.
+  ExpenseOwner _owner = ExpenseOwner.me;
+  String? _groupId;
+
+  /// Shared recurring items (group rent) come later.
+  static const _recurringSharedHint = 'Ortak tekrarlanan giderler yakında.';
+
+  /// My groups, or none while they load / after an error. (Read here; the
+  /// build watches myGroupsProvider.)
+  List<GroupDetails> get _groups =>
+      ref.read(myGroupsProvider).value ?? const [];
+
+  /// The group of a shared bill; null for a personal one, or while none is
+  /// picked among several groups.
+  GroupDetails? get _group =>
+      _kind == _Kind.bill && _owner == ExpenseOwner.shared
+      ? chosenGroup(_groups, _groupId)
+      : null;
+
+  bool get _isShared =>
+      _kind == _Kind.bill &&
+      _owner == ExpenseOwner.shared &&
+      _groups.isNotEmpty;
+
   // Fatura
   BillType? _type;
   DateTime _dueDate = _today();
@@ -66,6 +93,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   bool get _canSave =>
       _amountKurus > 0 &&
+      (!_isShared || _group != null) &&
       switch (_kind) {
         _Kind.bill => _type != null,
         _Kind.recurring => _titleController.text.trim().isNotEmpty,
@@ -94,9 +122,11 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
   }
 
   /// Saves to Supabase; the sheet closes only once it's saved. Ids come from
-  /// the database. Personal until groups exist (see OwnerToggle).
+  /// the database. A shared bill belongs to its group: every member sees it
+  /// and whoever pays it splits it equally.
   Future<void> _save() async {
     if (_saving) return;
+    final group = _isShared ? _group : null;
     setState(() => _saving = true);
     try {
       switch (_kind) {
@@ -109,7 +139,8 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
                   type: _type!,
                   amountKurus: _amountKurus,
                   dueDate: _dueDate,
-                  owner: ExpenseOwner.me,
+                  owner: group == null ? ExpenseOwner.me : ExpenseOwner.shared,
+                  groupId: group?.group.id,
                 ),
               );
         case _Kind.recurring:
@@ -198,7 +229,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
             _buildCategoryChips(),
           ],
           const SizedBox(height: AppSpacing.sectionGap),
-          const OwnerToggle(label: 'Kime ait?'),
+          _buildOwner(),
           const SizedBox(height: AppSpacing.sectionGap),
           SaveButton(
             onPressed: _canSave ? _save : null,
@@ -207,6 +238,49 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildOwner() {
+    final groupsState = ref.watch(myGroupsProvider);
+    final groups = _groups;
+    final group = _group;
+    final forBill = _kind == _Kind.bill;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OwnerToggle(
+          label: 'Kime ait?',
+          selected: _owner,
+          onChanged: forBill && groups.isNotEmpty
+              ? (owner) => setState(() => _owner = owner)
+              : null,
+          hint: !forBill
+              ? _recurringSharedHint
+              : groupsState.isLoading
+              ? null
+              : groupsState.hasError
+              ? 'Gruplar yüklenemedi.'
+              : OwnerToggle.noGroupHint,
+        ),
+        if (_isShared && groups.length > 1) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          GroupPicker(
+            groups: groups,
+            selected: group,
+            onSelected: (id) => setState(() => _groupId = id),
+          ),
+        ],
+        if (_isShared && group != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${group.group.name} · ${group.currentMembers.length} kişi · '
+            'ödeyen kişi eşit böler',
+            style: AppTextStyles.small,
+          ),
+        ],
+      ],
     );
   }
 

@@ -63,7 +63,10 @@ class FakeBackend {
   late final FakeAuthRepository auth;
   final profiles = FakeProfileRepository();
   final expenses = FakeExpenseRepository();
-  late final bills = FakeBillsRepository(expenses);
+  late final bills = FakeBillsRepository(
+    expenses,
+    currentUserId: () => auth.currentUser?.id,
+  );
   final budget = FakeBudgetRepository();
   late final receipts = FakeReceiptRepository(expenses);
   late final groups = FakeGroupsRepository(

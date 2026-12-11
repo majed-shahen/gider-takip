@@ -57,10 +57,13 @@ Expense _withId(Expense e, String id, {int? shareKurus}) => Expense(
 /// A group expense in [FakeExpenseRepository]: the row and its
 /// expense_shares (user id → share).
 class FakeGroupExpense {
-  FakeGroupExpense(this.expense, this.shares);
+  FakeGroupExpense(this.expense, this.shares, {required this.paidBy});
 
   final Expense expense;
   final Map<String, int> shares;
+
+  /// The creator (expenses.user_id), who paid it.
+  final String paidBy;
 }
 
 /// Stand-in for public.expenses: personal rows per user, and group
@@ -142,11 +145,13 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
         source: expense.source,
         note: expense.note,
         badge: expense.badge,
+        billId: expense.billId,
+        billType: expense.billType,
         groupId: groupId,
       ),
       'expense-${_nextId++}',
     );
-    groupRows.add(FakeGroupExpense(saved, shares));
+    groupRows.add(FakeGroupExpense(saved, shares, paidBy: userId));
     // group_balances: net = paid − owed (+ sent − received).
     group.monthPaid[userId] =
         (group.monthPaid[userId] ?? 0) + expense.amountKurus;
@@ -158,6 +163,21 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   }
 
   FakeGroup _group(String id) => groups!.groups.firstWhere((g) => g.id == id);
+
+  /// Deletes group expenses (as their creator would): their shares go too,
+  /// and the group's balances are back to what they were.
+  void removeGroupExpensesWhere(bool Function(Expense e) test) {
+    for (final g in [...groupRows.where((g) => test(g.expense))]) {
+      groupRows.remove(g);
+      final group = _group(g.expense.groupId!);
+      final amount = g.expense.amountKurus;
+      group.monthPaid[g.paidBy] = (group.monthPaid[g.paidBy] ?? 0) - amount;
+      group.nets[g.paidBy] = (group.nets[g.paidBy] ?? 0) - amount;
+      g.shares.forEach((id, share) {
+        group.nets[id] = (group.nets[id] ?? 0) + share;
+      });
+    }
+  }
 
   @override
   Future<Expense> add(String userId, Expense expense) async {
@@ -226,11 +246,18 @@ class FakeBudgetRepository with FakeCalls implements BudgetRepository {
 /// Stand-in for public.bills + public.recurring_expenses, with the same
 /// behaviour as mark_bill_paid / undo_bill_paid (0009).
 class FakeBillsRepository with FakeCalls implements BillsRepository {
-  FakeBillsRepository(this._expenses);
+  FakeBillsRepository(this._expenses, {required this.currentUserId});
 
   final FakeExpenseRepository _expenses;
+
+  /// The signed-in user (auth.uid() in mark_bill_paid / undo_bill_paid).
+  final String? Function() currentUserId;
+
   final bills = <String, List<Bill>>{};
   final recurring = <String, List<RecurringExpense>>{};
+
+  /// Group bills (any member of the group sees them).
+  final groupBills = <Bill>[];
   int _nextId = 1;
 
   List<Bill> billsOf(String userId) => bills.putIfAbsent(userId, () => []);
@@ -241,29 +268,57 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
   String _ownerOf(String billId) =>
       bills.entries.firstWhere((e) => e.value.any((b) => b.id == billId)).key;
 
+  String _caller() =>
+      currentUserId() ??
+      (throw const PostgrestException(message: 'not_signed_in'));
+
+  FakeGroup _group(String id) =>
+      _expenses.groups!.groups.firstWhere((g) => g.id == id);
+
+  int _groupBillIndex(String billId) =>
+      groupBills.indexWhere((b) => b.id == billId);
+
   @override
   Future<List<Bill>> fetchBills(String userId) async {
     await before();
-    return [...billsOf(userId)];
+    // RLS: group bills only of groups I'm a current member of.
+    return [
+      ...billsOf(userId),
+      for (final b in groupBills)
+        if (_group(b.groupId!).hasCurrent(userId)) b,
+    ];
   }
 
   @override
   Future<Bill> addBill(String userId, Bill bill) async {
     await before();
+    final groupId = bill.groupId;
+    if (groupId != null && !_group(groupId).hasCurrent(userId)) {
+      // Like the insert policy (0004): members only.
+      throw const PostgrestException(message: 'new row violates RLS');
+    }
     final saved = Bill(
       id: 'bill-${_nextId++}',
       type: bill.type,
       amountKurus: bill.amountKurus,
       dueDate: bill.dueDate,
       owner: bill.owner,
+      groupId: groupId,
     );
-    billsOf(userId).add(saved);
+    if (groupId == null) {
+      billsOf(userId).add(saved);
+    } else {
+      groupBills.add(saved);
+    }
     return saved;
   }
 
   @override
   Future<String> markPaid(Bill bill) async {
     await before();
+    final i = _groupBillIndex(bill.id);
+    if (i >= 0) return _markGroupBillPaid(i);
+
     final userId = _ownerOf(bill.id);
     final expenses = _expenses.of(userId);
     // Already paid: same expense (unique bill_id).
@@ -272,21 +327,51 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
     }
     final now = DateTime.now();
     final list = billsOf(userId);
-    final i = list.indexWhere((b) => b.id == bill.id);
-    list[i] = list[i].copyWith(paidAt: now);
+    final j = list.indexWhere((b) => b.id == bill.id);
+    list[j] = list[j].copyWith(paidAt: now, paidBy: userId);
     final id = 'expense-paid-${bill.id}';
     expenses.add(expenseForPaidBill(bill, now, id: id));
     return id;
   }
 
+  /// Like mark_bill_paid (0011) for a group bill: a group expense paid by
+  /// the caller, split equally.
+  Future<String> _markGroupBillPaid(int i) async {
+    final bill = groupBills[i];
+    for (final g in _expenses.groupRows) {
+      if (g.expense.billId == bill.id) return g.expense.id;
+    }
+    final caller = _caller();
+    final now = DateTime.now();
+    final saved = await _expenses.addGroupExpense(
+      caller,
+      bill.groupId!,
+      expenseForPaidBill(bill, now, id: ''),
+    );
+    groupBills[i] = bill.copyWith(paidAt: now, paidBy: caller);
+    return saved.id;
+  }
+
   @override
   Future<void> undoPaid(String billId) async {
     await before();
+    final i = _groupBillIndex(billId);
+    if (i >= 0) {
+      final bill = groupBills[i];
+      if (!bill.isPaid) return;
+      // 0011: only whoever paid it (only they can delete its expense).
+      if (bill.paidBy != _caller()) {
+        throw const PostgrestException(message: 'only_payer_can_undo');
+      }
+      _expenses.removeGroupExpensesWhere((e) => e.billId == billId);
+      groupBills[i] = bill.copyWith(paidAt: null);
+      return;
+    }
     final userId = _ownerOf(billId);
     _expenses.of(userId).removeWhere((e) => e.billId == billId);
     final list = billsOf(userId);
-    final i = list.indexWhere((b) => b.id == billId);
-    list[i] = list[i].copyWith(paidAt: null);
+    final j = list.indexWhere((b) => b.id == billId);
+    list[j] = list[j].copyWith(paidAt: null);
   }
 
   @override

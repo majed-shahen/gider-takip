@@ -14,6 +14,8 @@ class Bill {
     required this.dueDate,
     required this.owner,
     this.paidAt,
+    this.groupId,
+    this.paidBy,
   });
 
   final String id;
@@ -27,15 +29,28 @@ class Bill {
   /// Null while unpaid.
   final DateTime? paidAt;
 
+  /// The group of a shared bill (null for a personal one). Any member sees
+  /// and pays it; paying creates a group expense split equally.
+  final String? groupId;
+
+  /// Who marked it paid (for a group bill: the payer, the only one who can
+  /// undo it). Null while unpaid.
+  final String? paidBy;
+
   bool get isPaid => paidAt != null;
 
-  Bill copyWith({required DateTime? paidAt}) => Bill(
+  bool get isGroupBill => groupId != null;
+
+  /// Paid ([paidAt] and [paidBy]) or unpaid again (both null).
+  Bill copyWith({required DateTime? paidAt, String? paidBy}) => Bill(
     id: id,
     type: type,
     amountKurus: amountKurus,
     dueDate: dueDate,
     owner: owner,
     paidAt: paidAt,
+    groupId: groupId,
+    paidBy: paidAt == null ? null : paidBy,
   );
 }
 

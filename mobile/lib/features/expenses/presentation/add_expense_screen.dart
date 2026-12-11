@@ -21,6 +21,7 @@ import '../../budget/providers/budget_providers.dart';
 import '../../groups/data/equal_split.dart';
 import '../../groups/data/group.dart';
 import '../../groups/data/groups_repository.dart';
+import '../../groups/presentation/widgets/group_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
@@ -62,15 +63,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   /// The group a shared expense goes to: the picked one, or the only one.
   /// Null when the expense is personal or no group is picked yet.
-  GroupDetails? get _sharedGroup {
-    final groups = _groups;
-    if (_owner != ExpenseOwner.shared || groups.isEmpty) return null;
-    if (groups.length == 1) return groups.single;
-    for (final g in groups) {
-      if (g.group.id == _groupId) return g;
-    }
-    return null;
-  }
+  GroupDetails? get _sharedGroup =>
+      _owner == ExpenseOwner.shared ? chosenGroup(_groups, _groupId) : null;
 
   bool get _isShared => _owner == ExpenseOwner.shared && _groups.isNotEmpty;
 
@@ -333,20 +327,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         ),
         if (_isShared && groups.length > 1) ...[
           const SizedBox(height: AppSpacing.sectionGap),
-          LabeledSection(
-            label: 'Hangi grup?',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final g in groups)
-                  CategoryChip(
-                    label: g.group.name,
-                    selected: g == group,
-                    onTap: () => setState(() => _groupId = g.group.id),
-                  ),
-              ],
-            ),
+          GroupPicker(
+            groups: groups,
+            selected: group,
+            onSelected: (id) => setState(() => _groupId = id),
           ),
         ],
         if (group != null) ...[

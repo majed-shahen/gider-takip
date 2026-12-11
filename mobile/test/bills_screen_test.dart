@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/core/errors/error_messages.dart';
-import 'package:mobile/core/models/bill_type.dart';
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/features/bills/data/bill.dart';
+import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/core/widgets/expense_list_tile.dart';
 
 import 'helpers/amount_input.dart';
@@ -11,8 +13,11 @@ import 'helpers/pump_app.dart';
 
 void main() {
   /// Home → "Faturalar" quick action.
-  Future<FakeBackend> openBills(WidgetTester tester) async {
-    final backend = await pumpApp(tester);
+  Future<FakeBackend> openBills(
+    WidgetTester tester, {
+    FakeBackend? backend,
+  }) async {
+    backend = await pumpApp(tester, backend: backend);
     await tester.tap(find.text('Faturalar'));
     await tester.pumpAndSettle();
     return backend;
@@ -130,5 +135,102 @@ void main() {
     expect(find.text(saveErrorMessage), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     expect(backend.profiles.rows[testUserId]!.billRemindersEnabled, isTrue);
+  });
+
+  group('group bills', () {
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('"+" adds one for a group; paying splits it, I count ₺100', (
+      tester,
+    ) async {
+      final backend = await openBills(tester);
+      await tester.tap(find.byTooltip('Fatura ekle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Diğer'));
+      await enterAmount(tester, '300');
+      await tapVisible(tester, find.text('Ortak ev'));
+
+      Finder saveButton() => find.widgetWithText(FilledButton, 'Kaydet');
+      expect(find.text('Hangi grup?'), findsOneWidget);
+      expect(tester.widget<FilledButton>(saveButton()).enabled, isFalse);
+      await tapVisible(tester, find.text('Kuzeykent Evi'));
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · ödeyen kişi eşit böler'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, saveButton());
+
+      expect(backend.bills.groupBills.single.groupId, 'group-kuzeykent');
+      expect(find.textContaining('· Ortak · Kuzeykent Evi'), findsOneWidget);
+      // Pending: ₺475 + my share of ₺300 between 3 = ₺575.
+      expect(find.text('₺575'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Diğer'));
+      expect(
+        find.text('Kuzeykent Evi · 3 kişiye bölünür · payın ₺100,00'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Ödendi olarak işaretle'));
+      await tester.pumpAndSettle();
+
+      final paid = backend.expenses.groupRows.single;
+      expect(paid.expense.billId, backend.bills.groupBills.single.id);
+      expect(paid.shares[testUserId], 10000);
+      expect(backend.bills.groupBills.single.paidBy, testUserId);
+      expect(find.text('₺475'), findsOneWidget);
+
+      // I paid it, so I can undo it.
+      await tester.tap(find.text('Geri al'));
+      await tester.pumpAndSettle();
+      expect(backend.expenses.groupRows, isEmpty);
+      expect(backend.bills.groupBills.single.isPaid, isFalse);
+      expect(find.text('₺575'), findsOneWidget);
+    });
+
+    testWidgets('paid by another member: "Ahmet ödedi", nothing to tap', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      final now = DateTime.now();
+      final bill = Bill(
+        id: 'bill-group-su',
+        type: BillType.diger,
+        amountKurus: 30000,
+        dueDate: DateTime(now.year, now.month, now.day),
+        owner: ExpenseOwner.shared,
+        groupId: 'group-kuzeykent',
+      );
+      await backend.expenses.addGroupExpense(
+        'user-ahmet',
+        'group-kuzeykent',
+        expenseForPaidBill(bill, now, id: ''),
+      );
+      backend.bills.groupBills.add(
+        bill.copyWith(paidAt: now, paidBy: 'user-ahmet'),
+      );
+      await openBills(tester, backend: backend);
+
+      expect(find.text('Ahmet ödedi'), findsOneWidget);
+      await tapVisible(tester, find.text('Diğer'));
+      expect(find.text('Ödendi olarak işaretle'), findsNothing);
+    });
+
+    testWidgets('a recurring item stays personal for now', (tester) async {
+      await openBills(tester);
+      await tester.tap(find.byTooltip('Fatura ekle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Her ay tekrarlanan'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.text('Ortak tekrarlanan giderler yakında.'),
+      );
+      expect(find.text('Ortak tekrarlanan giderler yakında.'), findsOneWidget);
+    });
   });
 }

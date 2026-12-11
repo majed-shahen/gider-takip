@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/data/category_lookup.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../groups/data/equal_split.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../data/bill.dart';
 import '../data/bills_repository.dart';
 import '../data/bills_summary.dart';
@@ -17,9 +19,9 @@ final billsRepositoryProvider = Provider<BillsRepository>(
   ),
 );
 
-/// The signed-in user's personal bills from public.bills. Every change is
-/// saved first; the list changes only after the database confirms. Methods
-/// throw if saving fails.
+/// The signed-in user's bills from public.bills: personal ones and those of
+/// their groups. Every change is saved first; the list changes only after
+/// the database confirms. Methods throw if saving fails.
 class BillsNotifier extends AsyncNotifier<List<Bill>> {
   BillsRepository get _repo => ref.read(billsRepositoryProvider);
 
@@ -48,22 +50,38 @@ class BillsNotifier extends AsyncNotifier<List<Bill>> {
 
     final expenseId = await _repo.markPaid(bill);
     final now = DateTime.now();
-    _replace(bill.copyWith(paidAt: now));
-    ref
-        .read(expensesProvider.notifier)
-        .insertSaved(expenseForPaidBill(bill, now, id: expenseId));
+    _replace(bill.copyWith(paidAt: now, paidBy: ref.read(authProvider)?.id));
+    if (bill.isGroupBill) {
+      _groupChanged();
+    } else {
+      ref
+          .read(expensesProvider.notifier)
+          .insertSaved(expenseForPaidBill(bill, now, id: expenseId));
+    }
   }
 
   /// Reverts [markPaid]: the bill is unpaid again and its expense is gone.
+  /// For a group bill only the payer can (the database refuses others).
   Future<void> undoMarkPaid(String billId) async {
     final bill = _find(billId);
     if (bill == null) return;
 
     await _repo.undoPaid(billId);
     _replace(bill.copyWith(paidAt: null));
-    ref
-        .read(expensesProvider.notifier)
-        .removeSavedWhere((e) => e.billId == billId);
+    if (bill.isGroupBill) {
+      _groupChanged();
+    } else {
+      ref
+          .read(expensesProvider.notifier)
+          .removeSavedWhere((e) => e.billId == billId);
+    }
+  }
+
+  /// A group bill's expense is a group expense: reload the expenses (with my
+  /// share of it) and the groups (balances, "Kim ne kadar ödedi?").
+  void _groupChanged() {
+    ref.invalidate(expensesProvider);
+    ref.invalidate(myGroupsProvider);
   }
 
   Bill? _find(String id) {
@@ -108,10 +126,23 @@ final recurringExpensesProvider =
       RecurringExpensesNotifier.new,
     );
 
-final billsSummaryProvider = Provider<BillsSummary>(
-  (ref) => summarizeBills(
+final billsSummaryProvider = Provider<BillsSummary>((ref) {
+  final groups = ref.watch(myGroupsProvider).value ?? const [];
+  // A group bill costs me an equal share (the payer also gets the leftover
+  // kuruş, unknown until someone pays).
+  int myPart(Bill bill) {
+    for (final g in groups) {
+      if (g.group.id == bill.groupId) {
+        return equalSplit(bill.amountKurus, g.currentMembers.length).each;
+      }
+    }
+    return bill.amountKurus;
+  }
+
+  return summarizeBills(
     ref.watch(billsProvider).value ?? const [],
     ref.watch(recurringExpensesProvider).value ?? const [],
     DateTime.now(),
-  ),
-);
+    myPart: myPart,
+  );
+});

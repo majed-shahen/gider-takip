@@ -201,6 +201,7 @@ String? groupErrorCode(Object error) {
         'not_a_member',
         'settle_before_leaving',
         'only_owner_can_remove',
+        'only_payer_can_undo',
       }.contains(code)
       ? code
       : null;
@@ -230,5 +231,6 @@ String groupErrorMessage(Object error) => error is SettleBeforeLeaving
         'not_a_member' => 'Bu kişi artık grubun üyesi değil.',
         'settle_before_leaving' => settleBeforeLeavingMessage,
         'only_owner_can_remove' => 'Üyeleri yalnızca grubu kuran çıkarabilir.',
+        'only_payer_can_undo' => 'Bu faturayı yalnızca ödeyen geri alabilir.',
         _ => saveErrorMessageFor(error),
       };

@@ -13,6 +13,7 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../bills/providers/bills_providers.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/group.dart';
 import '../data/groups_repository.dart';
@@ -234,8 +235,10 @@ class _GroupBody extends ConsumerWidget {
       _showMessage(messenger, groupErrorMessage(error));
       return;
     }
-    // The group's expenses (and my shares in them) aren't visible any more.
+    // The group's expenses (and my shares in them) and its bills aren't
+    // visible any more.
     ref.invalidate(expensesProvider);
+    ref.invalidate(billsProvider);
     _showMessage(messenger, '${details.group.name} grubundan ayrıldın.');
     if (context.mounted) context.go(AppRoutes.groups);
   }

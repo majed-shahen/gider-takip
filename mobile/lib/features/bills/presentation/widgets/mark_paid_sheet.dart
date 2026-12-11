@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/errors/error_messages.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -9,22 +8,37 @@ import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/icon_tile.dart';
+import '../../../groups/data/equal_split.dart';
+import '../../../groups/data/group.dart';
+import '../../../groups/data/groups_repository.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
 
 /// Bottom sheet for an unpaid bill with "Ödendi olarak işaretle".
-/// After marking, a SnackBar offers "Geri al".
-Future<void> showMarkPaidSheet(BuildContext context, Bill bill) {
+/// After marking, a SnackBar offers "Geri al" (only the payer sees it, so
+/// only the payer can undo a group bill, as the database requires).
+/// [group]: the group of a group bill, for the split line.
+Future<void> showMarkPaidSheet(
+  BuildContext context,
+  Bill bill, {
+  GroupDetails? group,
+}) {
   return showAppBottomSheet<void>(
     context: context,
-    builder: (_) => _MarkPaidSheet(bill: bill, screenContext: context),
+    builder: (_) =>
+        _MarkPaidSheet(bill: bill, group: group, screenContext: context),
   );
 }
 
 class _MarkPaidSheet extends ConsumerStatefulWidget {
-  const _MarkPaidSheet({required this.bill, required this.screenContext});
+  const _MarkPaidSheet({
+    required this.bill,
+    required this.group,
+    required this.screenContext,
+  });
 
   final Bill bill;
+  final GroupDetails? group;
 
   /// The Bills screen; the SnackBars are shown there, not in the sheet.
   final BuildContext screenContext;
@@ -59,7 +73,7 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = saveErrorMessageFor(error);
+        _error = groupErrorMessage(error);
       });
       return;
     }
@@ -84,8 +98,17 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
       await notifier.undoMarkPaid(_bill.id);
     } catch (error) {
       if (!widget.screenContext.mounted) return;
-      _showOnScreen(SnackBar(content: Text(saveErrorMessageFor(error))));
+      _showOnScreen(SnackBar(content: Text(groupErrorMessage(error))));
     }
+  }
+
+  /// "Kuzeykent Evi · 3 kişiye bölünür · payın ₺213,34": paying a group
+  /// bill makes a group expense paid by me (leftover kuruş to me).
+  String _splitLine(GroupDetails group) {
+    final count = group.currentMembers.length;
+    final mine = equalSplit(_bill.amountKurus, count).payer;
+    return '${group.group.name} · $count kişiye bölünür · '
+        'payın ${formatKurus(mine)}';
   }
 
   @override
@@ -123,6 +146,10 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
               ),
             ],
           ),
+          if (widget.group case final group?) ...[
+            const SizedBox(height: 12),
+            Text(_splitLine(group), style: AppTextStyles.small),
+          ],
           const SizedBox(height: AppSpacing.sectionGap),
           if (_error != null) ...[
             Text(

@@ -12,13 +12,13 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/icon_tile.dart';
-import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/merchant_logo.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../groups/data/equal_split.dart';
 import '../../groups/data/group.dart';
 import '../../groups/data/groups_repository.dart';
+import '../../groups/presentation/widgets/group_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_draft.dart';
 import '../data/receipt_math.dart';
@@ -55,15 +55,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 
   /// Where the "Ortak" items go: the picked group, or the only one. Null
   /// when no item is "Ortak" or no group is picked yet.
-  GroupDetails? _sharedGroup(ReceiptDraft draft) {
-    final groups = _groups;
-    if (!draft.hasShared || groups.isEmpty) return null;
-    if (groups.length == 1) return groups.single;
-    for (final g in groups) {
-      if (g.group.id == _groupId) return g;
-    }
-    return null;
-  }
+  GroupDetails? _sharedGroup(ReceiptDraft draft) =>
+      draft.hasShared ? chosenGroup(_groups, _groupId) : null;
 
   /// Why Kaydet can't save yet, or null.
   String? _blockReason(ReceiptDraft draft) {
@@ -320,23 +313,13 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (groups.length > 1) ...[
-            LabeledSection(
-              label: 'Hangi grup?',
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final g in groups)
-                    CategoryChip(
-                      label: g.group.name,
-                      selected: g == group,
-                      onTap: () => setState(() {
-                        _groupId = g.group.id;
-                        _saveError = null;
-                      }),
-                    ),
-                ],
-              ),
+            GroupPicker(
+              groups: groups,
+              selected: group,
+              onSelected: (id) => setState(() {
+                _groupId = id;
+                _saveError = null;
+              }),
             ),
             const SizedBox(height: 8),
           ],

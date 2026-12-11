@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/labeled_section.dart';
+import '../../../bills/providers/bills_providers.dart';
 import '../../data/group.dart';
 import '../../data/groups_repository.dart';
 import '../../providers/groups_providers.dart';
@@ -51,6 +52,8 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
       final result = await ref
           .read(myGroupsProvider.notifier)
           .join(_codeController.text);
+      // The new group's bills show up on Faturalar.
+      ref.invalidate(billsProvider);
       if (mounted) Navigator.of(context).pop(result);
     } catch (error) {
       if (mounted) {

@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/bills/data/bill.dart';
+import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
+import 'package:mobile/features/groups/providers/groups_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'helpers/fake_backend.dart';
 
@@ -126,5 +129,97 @@ void main() {
       backend.expenses.of(testUserId).where((e) => e.recurringId == 'rent'),
       hasLength(1),
     );
+  });
+
+  group('group bills', () {
+    Bill groupBill() {
+      final now = DateTime.now();
+      return Bill(
+        id: '',
+        type: BillType.su,
+        amountKurus: 30000,
+        dueDate: DateTime(now.year, now.month, now.day),
+        owner: ExpenseOwner.shared,
+        groupId: 'group-kuzeykent',
+      );
+    }
+
+    test('pay: a group expense, only my share counts; undo reverts', () async {
+      final notifier = container.read(billsProvider.notifier);
+      final pendingBefore = container.read(billsSummaryProvider).pendingKurus;
+      await notifier.add(groupBill());
+      final bill = bills().last;
+      expect(bill.groupId, 'group-kuzeykent');
+      // Pending counts my equal share (₺300 / 3).
+      await container.read(myGroupsProvider.future);
+      expect(
+        container.read(billsSummaryProvider).pendingKurus,
+        pendingBefore + 10000,
+      );
+
+      final spentBefore = spent();
+      await notifier.markPaid(bill.id);
+      await container.read(expensesProvider.future);
+      expect(bills().last.paidBy, testUserId);
+      expect(spent(), spentBefore + 10000);
+      final row = expenses().firstWhere((e) => e.billId == bill.id);
+      expect(row.groupId, 'group-kuzeykent');
+      expect(row.myAmountKurus, 10000);
+      // I paid ₺300 for three: the others owe me ₺200 more.
+      expect(backend.groups.groups.first.nets[testUserId], 41500 + 20000);
+
+      await notifier.undoMarkPaid(bill.id);
+      await container.read(expensesProvider.future);
+      expect(bills().last.isPaid, isFalse);
+      expect(spent(), spentBefore);
+      expect(backend.groups.groups.first.nets[testUserId], 41500);
+    });
+
+    test('another member paid it: my undo is refused', () async {
+      final now = DateTime.now();
+      final bill = Bill(
+        id: 'bill-group',
+        type: BillType.su,
+        amountKurus: 30000,
+        dueDate: DateTime(now.year, now.month, now.day),
+        owner: ExpenseOwner.shared,
+        groupId: 'group-kuzeykent',
+      );
+      await backend.expenses.addGroupExpense(
+        'user-ahmet',
+        'group-kuzeykent',
+        expenseForPaidBill(bill, now, id: ''),
+      );
+      backend.bills.groupBills.add(
+        bill.copyWith(paidAt: now, paidBy: 'user-ahmet'),
+      );
+      container.invalidate(billsProvider);
+      await container.read(billsProvider.future);
+
+      await expectLater(
+        container.read(billsProvider.notifier).undoMarkPaid('bill-group'),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'message',
+            'only_payer_can_undo',
+          ),
+        ),
+      );
+      expect(bills().last.isPaid, isTrue);
+      expect(backend.expenses.groupRows, hasLength(1));
+    });
+
+    test("a group I left: its bills aren't loaded", () async {
+      await container.read(billsProvider.notifier).add(groupBill());
+      expect(bills().where((b) => b.groupId != null), hasLength(1));
+
+      backend.groups.groups.first.nets.updateAll((_, _) => 0);
+      await backend.groups.leaveGroup('group-kuzeykent');
+      container.invalidate(billsProvider);
+      await container.read(billsProvider.future);
+
+      expect(bills().where((b) => b.groupId != null), isEmpty);
+    });
   });
 }
