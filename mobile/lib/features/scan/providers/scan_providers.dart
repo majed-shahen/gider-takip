@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/error_messages.dart';
+import '../../../core/utils/uuid.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../expenses/providers/expenses_provider.dart';
+import '../data/receipt_draft.dart';
 import '../data/receipt_repository.dart';
 import '../data/scan_error.dart';
 import '../data/scan_photo.dart';
@@ -49,10 +52,25 @@ class ScanReading extends ScanWithPhoto {
 /// Read: Tarama Sonucu shows [receipt]. The photo stays at [imagePath] in
 /// Storage and is saved with the receipt.
 class ScanFound extends ScanWithPhoto {
-  const ScanFound(this.receipt, this.imagePath, super.photo);
+  const ScanFound(this.receipt, this.imagePath, super.photo, this.receiptId);
 
   final ScannedReceipt receipt;
   final String imagePath;
+
+  /// The receipt's id, made once per scan: saving again after a lost answer
+  /// sends the same id, and save_receipt returns the same expense.
+  final String receiptId;
+}
+
+/// Saved: the expense exists and the photo belongs to the receipt (it must
+/// not be deleted when the screens close).
+class ScanSaved extends ScanWithPhoto {
+  const ScanSaved(super.photo, {required this.itemCount, required this.paidKurus});
+
+  final int itemCount;
+
+  /// The expense amount (items − discount).
+  final int paidKurus;
 }
 
 /// The model answered, but there is nothing to review: the photo was
@@ -139,7 +157,7 @@ class ScanController extends Notifier<ScanState> {
         return;
       }
       if (receipt.status == ScanStatus.ok) {
-        state = ScanFound(receipt, path, bytes);
+        state = ScanFound(receipt, path, bytes, newUuidV4());
       } else {
         await repo.deletePhoto(path);
         state = ScanRejected(receipt.status);
@@ -161,6 +179,26 @@ class ScanController extends Notifier<ScanState> {
     final photo = _lastPhoto;
     if (photo == null) return;
     await scanPhoto(photo.bytes, photo.extension);
+  }
+
+  /// Saves the reviewed receipt (Tarama Sonucu → Kaydet) and reloads the
+  /// expenses so Home shows it. Throws if it couldn't be saved; the state
+  /// then stays [ScanFound] and Kaydet can be tapped again.
+  Future<void> save(ReceiptDraft draft) async {
+    final found = state;
+    if (found is! ScanFound) return;
+    await _repo.save(
+      receiptId: found.receiptId,
+      receipt: draft.toReceipt(),
+      imagePath: found.imagePath,
+    );
+    if (!ref.mounted) return;
+    state = ScanSaved(
+      found.photo,
+      itemCount: draft.items.length,
+      paidKurus: draft.paidKurus,
+    );
+    ref.invalidate(expensesProvider);
   }
 
   /// The user came back from Tarama Sonucu without saving: the photo isn't

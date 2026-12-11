@@ -9,6 +9,7 @@ import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_repository.dart';
 import 'package:mobile/features/expenses/data/expense_repository.dart';
+import 'package:mobile/features/scan/data/receipt_math.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
@@ -224,6 +225,10 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
 
 /// In-memory receipts bucket + scan-receipt function + save_receipt.
 class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
+  FakeReceiptRepository(this._expenses);
+
+  final FakeExpenseRepository _expenses;
+
   /// What the "function" answers for the next scans.
   ScannedReceipt nextAnswer = const ScannedReceipt(status: ScanStatus.unreadable);
 
@@ -271,7 +276,29 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     required String imagePath,
   }) async {
     await before();
+    final id = 'expense-$receiptId';
+    // Like save_receipt: the same id again changes nothing.
+    if (saved.containsKey(receiptId)) return id;
     saved[receiptId] = (receipt: receipt, imagePath: imagePath);
-    return 'expense-$receiptId';
+    final split = splitReceipt(
+      receipt.items,
+      discountKurus: receipt.discountKurus,
+    );
+    _expenses
+        .of(imagePath.split('/').first)
+        .insert(
+          0,
+          Expense(
+            id: id,
+            title: receipt.merchant,
+            amountKurus: split.mineKurus,
+            category: split.mine!.category,
+            date: receipt.purchasedAt ?? DateTime.now(),
+            owner: ExpenseOwner.me,
+            source: ExpenseSource.receipt,
+            badge: receipt.badge,
+          ),
+        );
+    return id;
   }
 }

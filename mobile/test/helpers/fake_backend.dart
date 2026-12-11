@@ -59,7 +59,7 @@ class FakeBackend {
   final expenses = FakeExpenseRepository();
   late final bills = FakeBillsRepository(expenses);
   final budget = FakeBudgetRepository();
-  final receipts = FakeReceiptRepository();
+  late final receipts = FakeReceiptRepository(expenses);
 
   /// The phone's cameras. Default: none, so Fiş tara shows "Kamera
   /// bulunamadı". Tests can replace it (e.g. to count camera starts).

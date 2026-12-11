@@ -5,7 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/features/expenses/providers/expenses_provider.dart';
+import 'package:mobile/features/scan/data/receipt_draft.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
 import 'package:mobile/features/scan/data/scan_error.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
@@ -156,5 +159,62 @@ void main() {
 
     expect(state(), isA<ScanIdle>());
     expect(receipts.photos, isEmpty);
+  });
+
+  group('save', () {
+    Future<ScanFound> found() async {
+      receipts.nextAnswer = parseScanAnswer(okAnswer());
+      await controller().scanPhoto(photo, 'jpg');
+      return state() as ScanFound;
+    }
+
+    test('sends the reviewed draft with the scan\'s receipt id', () async {
+      final scan = await found();
+      final draft = ReceiptDraft.fromScan(scan.receipt)
+          .withMerchant('ŞOK Kastamonu')
+          .updateItem(0, scan.receipt.items[0].copyWith(name: 'Süt'));
+
+      await controller().save(draft);
+
+      final saved = receipts.saved[scan.receiptId]!;
+      expect(saved.receipt.merchant, 'ŞOK Kastamonu');
+      expect(saved.receipt.items[0].name, 'Süt');
+      expect(saved.imagePath, scan.imagePath);
+    });
+
+    test('success → Saved; the photo is kept and expenses reload', () async {
+      await FakeBackend.loaded(container);
+      final scan = await found();
+
+      await controller().save(ReceiptDraft.fromScan(scan.receipt));
+
+      final saved = state() as ScanSaved;
+      expect(saved.itemCount, 2);
+      expect(saved.paidKurus, 5350);
+      // Closing the screens after a save must not delete the photo.
+      await controller().discardFound();
+      expect(receipts.deleted, isEmpty);
+      expect(receipts.photos, contains(scan.imagePath));
+
+      // Reloaded from the (fake) database: the receipt's expense is there.
+      final expenses = await container.read(expensesProvider.future);
+      final receipt = expenses.singleWhere(
+        (e) => e.source == ExpenseSource.receipt && e.amountKurus == 5350,
+      );
+      expect(receipt.title, 'ŞOK Market');
+    });
+
+    test('a failed save keeps Found; the retry uses the same id', () async {
+      final scan = await found();
+      final draft = ReceiptDraft.fromScan(scan.receipt);
+
+      receipts.failNext = const SocketException('offline');
+      await expectLater(controller().save(draft), throwsA(isA<SocketException>()));
+      expect(state(), isA<ScanFound>());
+
+      await controller().save(draft);
+      expect(receipts.saved.keys, [scan.receiptId]);
+      expect(state(), isA<ScanSaved>());
+    });
   });
 }

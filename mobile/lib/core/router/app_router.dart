@@ -12,6 +12,7 @@ import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/scan/presentation/scan_result_screen.dart';
 import '../../features/scan/presentation/scan_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -146,8 +147,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'result',
-            builder: (context, state) =>
-                const PlaceholderScreen(title: 'Tarama Sonucu'),
+            builder: (context, state) => const ScanResultScreen(),
           ),
         ],
       ),
