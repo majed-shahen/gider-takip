@@ -40,10 +40,15 @@ void main() {
 
     test('unknown or missing category key → Diğer', () {
       expect(
-        expenseFromRow(row(key: 'sebzeMeyve')).category,
+        expenseFromRow(row(key: 'evcilHayvan')).category, // e.g. a custom one
         ExpenseCategory.diger,
       );
       expect(expenseFromRow(row(key: null)).category, ExpenseCategory.diger);
+      // Seeded in 0006 and known since receipt scanning.
+      expect(
+        expenseFromRow(row(key: 'sebzeMeyve')).category,
+        ExpenseCategory.sebzeMeyve,
+      );
     });
 
     test('a group expense is shared', () {

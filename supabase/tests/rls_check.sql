@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0009). The last statement shows a table:
+-- run it once (after migrations 0001–0010). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -42,6 +42,9 @@ declare
   v_r      uuid;     -- A's test receipt (one shared item)
   v_item   uuid;     -- its item (RETURNING tests the items read policy too)
   v_bill   uuid;     -- A's test bill (0009 payment functions)
+  v_r2     uuid := gen_random_uuid();  -- A's scanned receipt (0010 save_receipt)
+  v_e2     uuid;     -- its personal expense
+  v_items  jsonb;    -- its items, as the app sends them
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -500,6 +503,102 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'undo_bill_paid: expense gone, bill unpaid (expenses|paid)', '0|false', coalesce(v, 'NULL')));
 
+    -- ---- 13c. Receipt scanning (0010) -----------------------------------
+    -- Deterjan ₺129,90 (temizlik) + Süt ₺38,50 (market), ₺5,00 receipt-wide
+    -- discount: the expense is ₺163,40 under Temizlik (the dearer item).
+    v_items := jsonb_build_array(
+      jsonb_build_object('position', 1, 'name', 'Süt 1L', 'normalized_name', 'sut 1l',
+                         'quantity', 1, 'total_kurus', 3850, 'category_key', 'market', 'is_shared', false),
+      jsonb_build_object('position', 2, 'name', 'Deterjan 3kg', 'normalized_name', 'deterjan 3kg',
+                         'quantity', null, 'total_kurus', 12990, 'category_key', 'temizlik', 'is_shared', false));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_e2 := public.save_receipt(v_r2, 'TEST ŞOK Market', 'ŞOK', now(), 16340, 500,
+                                  v_a::text || '/' || v_r2::text || '.jpg', 'test-model', v_items);
+      select e.amount_kurus::text || '|' || e.source::text || '|' || c.key || '|'
+          || (select count(*) from public.receipt_items i where i.receipt_id = v_r2)::text || '|'
+          || (select r.discount_kurus::text from public.receipts r where r.id = v_r2)
+      into v
+      from public.expenses e
+      join public.categories c on c.id = e.category_id
+      where e.id = v_e2 and e.receipt_id = v_r2;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'save_receipt: one expense = items − discount, top item''s category (amount|source|category|items|discount)',
+      '16340|receipt|temizlik|2|500', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := (public.save_receipt(v_r2, 'TEST ŞOK Market', 'ŞOK', now(), 16340, 500,
+                                v_a::text || '/' || v_r2::text || '.jpg', 'test-model', v_items) = v_e2)::text
+        || '|' || (select count(*) from public.expenses where receipt_id = v_r2)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'save_receipt again (retry): same expense, nothing added (same|expenses)', 'true|1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(gen_random_uuid(), 'TEST', null, now(), 3850, 0, null, null,
+        jsonb_build_array(jsonb_build_object('position', 1, 'name', 'Süt', 'total_kurus', 3850,
+                                             'category_key', 'market', 'is_shared', true)));
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      '"Ortak" items are refused until groups exist', 'error: shared_items_need_group', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(gen_random_uuid(), 'TEST', null, now(), 3850, 0,
+                                  v_b::text || '/x.jpg', null, v_items);
+      v := 'no error';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A receipt cannot point at a photo in B''s folder', 'error: image_not_in_own_folder', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := coalesce((public.save_receipt(v_r2, 'TEST hack', null, now(), 100, 0, null, null, v_items))::text, 'null');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot reuse A''s receipt id', 'error: duplicate key', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.receipt_scans (image_path, model, status, duration_ms)
+      values (v_a::text || '/' || v_r2::text || '.jpg', 'test-model', 'ok', 1200);
+      v := public.receipt_scans_today()::text;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v := v || '|' || public.receipt_scans_today()::text
+        || '|' || (select count(*) from public.receipt_scans where user_id = v_a)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Scan log: A has 1 today, B has 0 and sees none of A''s (A today|B today|B sees A''s)',
+      '1|0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      delete from public.receipt_scans where user_id = v_a;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text || '|' || public.receipt_scans_today()::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A cannot delete own scans to reset the daily limit (deleted|today)', '0|1', coalesce(v, 'NULL')));
+
     -- ---- 14. Admin checks -----------------------------------------------
     begin
       reset role;
@@ -510,7 +609,7 @@ begin
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'RLS is on for every public table (on/total)', '15/15', coalesce(v, 'NULL')));
+      'RLS is on for every public table (on/total)', '16/16', coalesce(v, 'NULL')));
 
     begin
       reset role;

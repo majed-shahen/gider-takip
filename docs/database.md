@@ -110,12 +110,17 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
 | `merchant_name` | `text not null` | e.g. "ŞOK Market" |
 | `purchased_at` | `timestamptz not null` | Date/time printed on the receipt |
-| `total_kurus` | `bigint not null` | `check (> 0)` |
+| `total_kurus` | `bigint not null` | `check (> 0)`. "TOPLAM" as printed |
+| `discount_kurus` | `bigint not null default 0` | `check (>= 0)`. Discount on the whole receipt (0010); a discount under one item is already in that item's total |
 | `image_path` | `text null` | Path in the private `receipts` Storage bucket |
 | `ai_model` | `text null` | Which model read it (for the report / debugging) |
 | `created_at` | `timestamptz` | |
 
 - Index: `(user_id, purchased_at desc)`.
+- `id` is made by the app (UUID v4), because the photo is uploaded to `{user_id}/{id}.jpg`
+  before the row exists. Rows are saved only through `save_receipt` (see Functions).
+- What was paid = sum of the items − `discount_kurus`. If the user accepted items that don't add
+  up to the printed total, `total_kurus` still keeps the printed value.
 - One receipt creates **one or two expenses**, both with this `receipt_id`:
   a personal expense for the "Ben" items and a group expense for the "Ortak" items
   (one of them is skipped if it would be ₺0).
@@ -273,6 +278,24 @@ Cached "AI yorumları" for the monthly Report, generated once per month (regener
 
 - Unique: `(user_id, month, position)`. Regenerating deletes the month's rows and inserts new ones.
 
+### receipt_scans
+One row per scan attempt (migration 0010), written by the `scan-receipt` Edge Function **as the
+user**. Used for the daily scan limit and for the report's numbers (success rate, time, tokens).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `bigint` identity PK | |
+| `user_id` | `uuid not null default auth.uid()` | FK → `profiles` on delete cascade |
+| `created_at` | `timestamptz` | |
+| `image_path` | `text not null` | The photo that was read |
+| `model` | `text not null` | e.g. `gemini-3.5-flash-lite` |
+| `status` | `text not null` | `ok`, `unreadable`, `not_receipt`, `failed` (model error, timeout, invalid answer) |
+| `duration_ms`, `input_tokens`, `output_tokens` | `integer null` | |
+| `error` | `text null` | Short reason when `failed` |
+
+- Index: `(user_id, created_at desc)`.
+- No update or delete policy, so a user can't reset the daily limit by deleting rows.
+
 ### Storage
 - Bucket `receipts`, **private**. Path: `{user_id}/{receipt_id}.jpg`.
   Only the owner can upload, read and delete files in their own `{user_id}/` folder.
@@ -324,6 +347,18 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   (migration 0009): the bill update and its expense in one transaction, so a paid bill never
   lacks its expense. Security **invoker**: RLS and the guard triggers apply as for the app.
   Paying twice returns the same expense. Personal bills only for now (group bills: groups step).
+- **`save_receipt(id, merchant, badge, purchased_at, total, discount, image_path, ai_model, items jsonb)`**
+  → `expense_id` (migration 0010). Saves the reviewed receipt, its items and the personal
+  expense in one transaction. Security **invoker**, so RLS applies.
+  - The expense: title = merchant, amount = sum(items) − discount, category = the most
+    expensive item's category (ties: the earlier item), `source 'receipt'`.
+  - The app computes the same numbers with `splitReceipt` for display.
+  - Saving the same id again returns the same expense, so a retry after a lost answer is safe.
+  - Rejected: "Ortak" items (`shared_items_need_group`, until groups exist; the group expense
+    will come from `add_group_expense`), a photo outside the caller's folder, unknown category
+    keys, no items, a ₺0 total.
+- **`receipt_scans_today()`** → the caller's scan attempts since midnight in Turkey (0010); the Edge
+  Function refuses a scan at its daily limit.
 - **Recurring expenses** need no function: the app inserts this month's missing ones with upsert
   "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
@@ -400,7 +435,14 @@ erDiagram
         text merchant_name
         timestamptz purchased_at
         bigint total_kurus
+        bigint discount_kurus
         text image_path
+    }
+    receipt_scans {
+        bigint id PK
+        uuid user_id FK
+        text model
+        text status
     }
     receipt_items {
         uuid id PK
@@ -510,7 +552,8 @@ fail for the items; the app saves the receipt first, then the items.
 | `expenses` (personal) | Owner | As yourself | Owner | Owner (hard delete) |
 | `expenses` (group) | Any member of the group | Only through `add_group_expense`, as yourself, into a group you belong to | Creator only (title, note, category; not the amount, enforced by a trigger because RLS can't limit columns) | Creator only (hard delete; shares go with it) |
 | `expense_shares` | Whoever can read the parent expense | Only through `add_group_expense` | Never | With the parent expense |
-| `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | Owner | Owner | Owner |
+| `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | Owner (the app uses `save_receipt`) | Owner | Owner |
+| `receipt_scans` | Owner | As yourself (the Edge Function, with the user's token) | Never | Never |
 | `bills`, `recurring_expenses` (personal) | Owner | As yourself | Owner | Owner |
 | `bills`, `recurring_expenses` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
 | `budget_limits` | Owner | As yourself | Owner | Owner |
@@ -590,6 +633,15 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 10. **Budget limits:** one limit per category that applies every month; no history of past limits.
 11. **Bills can be shared** through `group_id` (e.g. internet split 3 ways). Paying a group bill
     creates a group expense split equally.
+12. **Receipt reading model:** Gemini 3.5 Flash-Lite on the **free tier**, called only from the
+    `scan-receipt` Edge Function; the `GEMINI_API_KEY` lives only in the function's secrets.
+    **Known limitation:** on the free tier Google may use the sent receipt photos to improve its
+    products. Receipts can show the store, the time and sometimes the last digits of a card.
+    **Mitigation for production:** switch to the paid tier, where this data use doesn't apply
+    (a billing setting; no code change). The model call is in one file, so another provider
+    can replace it.
+13. **Money from the AI** is never a number the model calculates. It returns amounts as
+    printed ("38,50"), and the Edge Function parses them to kuruş.
 
 ## 6. Requirements coverage
 

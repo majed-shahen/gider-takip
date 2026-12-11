@@ -16,9 +16,11 @@ enum ExpenseCategory {
   kira('Kira', Icons.home_outlined, CategoryColor.kira),
   kisiselBakim('Kişisel bakım', Icons.spa_outlined, CategoryColor.ulasim),
 
-  /// Fallback for categories the app doesn't know yet (e.g. "Sebze-Meyve"
-  /// from receipts, or custom ones), so a row from the database never
-  /// breaks the list.
+  /// Mostly from receipt items (ScanResult.dc.html uses the market colors).
+  sebzeMeyve('Sebze-Meyve', Icons.eco_outlined, CategoryColor.market),
+
+  /// Fallback for categories the app doesn't know yet (e.g. custom ones),
+  /// so a row from the database never breaks the list.
   diger('Diğer', Icons.category_outlined, CategoryColor.neutral);
 
   const ExpenseCategory(this.label, this.icon, this.colors);

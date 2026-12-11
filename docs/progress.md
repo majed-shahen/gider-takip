@@ -2,10 +2,10 @@
 
 Last updated: 10 December 2026
 
-## Done (tasks 1–15)
+## Done (tasks 1–16)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 180 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 198 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -23,9 +23,17 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 12 | Bottom sheets above the navigation bar | `273094b` | Fix: on Android with 3-button navigation the last button of every sheet was behind the nav bar (the app is edge-to-edge and `useSafeArea` only protects the top). New shared `showAppBottomSheet` (`core/widgets/app_bottom_sheet.dart`) lifts the content by the keyboard or the nav bar, whichever is taller; all 5 sheets use it. Widget test with a bottom view padding, plus a control test that shows the old behaviour. |
 | 13 | Expenses, bills, rent on Supabase (step 2) | `561253e` | `ExpenseRepository` and `BillsRepository` (Supabase + in-memory fakes for tests); `expensesProvider`, `billsProvider`, `recurringExpensesProvider` are `AsyncNotifier`s that load the user's personal rows and save before changing the list. Categories mapped by `key` (`CategoryLookup`; unknown key → new `ExpenseCategory.diger`). Migration 0009: `mark_bill_paid` / `undo_bill_paid` (bill + expense in one transaction). Rent: this month's missing expense inserted with upsert-ignore-duplicates on `unique (recurring_id, recurring_month)`. Sample seeds removed from the app (now test data only); new users start empty with "Henüz harcama yok" on Home/History. Shared `AsyncStateView`: loader on first load, Turkish error + "Tekrar dene"; no automatic retries. Saves show errors inline (never a SnackBar over the button). "Ortak ev" disabled with a hint until groups exist (`OwnerToggle`). `logError` prints the original error in debug builds only (repositories, auth, profile). |
 | 14 | Amount field like bank transfers | `cd3cf1b` | `AmountInputCard` (Gider Ekle, income, bill/rent sheet, budget limit) has a lira zone and a kuruş zone: digits build the lira part (5 → ₺5,00, 5000 → ₺5.000,00); tapping ",00" or the comma/dot key moves to kuruş (",2" + grey "0" = 20 kuruş, then ",25"); tapping the lira part goes back; Backspace deletes in the active zone and, with no kuruş left, returns to lira. No leading zeros, max ₺10.000.000. Rules in the pure `AmountEntry` (`core/utils/amount_entry.dart`, unit-tested); keystrokes come from a hidden field with a sentinel character (so Backspace works on "empty"). Active zone in primary with a blinking caret, untouched parts grey, primary 2px border while focused, no selection or handles, decimal numeric keyboard. A pre-filled value (e.g. income ₺22.000) is edited by deleting first, like bank apps. `KurusInputFormatter` removed. |
-| 15 | Budget limits and switches on Supabase (step 3) | — (not committed) | `BudgetRepository` (Supabase + fake): `budgetLimitsProvider` is an `AsyncNotifier` on `public.budget_limits` (oldest first; edit = upsert on the primary key, so the card keeps its place). New users have no limits: Bütçe shows "Henüz limit yok", Profil "Henüz yok". Bütçe has the loader / error + "Tekrar dene" (`AsyncStateView` over limits and expenses). The limit sheet closes only after saving and shows errors above "Kaydet". Gider Ekle waits for the limits before checking 80 % / over, so a category that was already over isn't reported again. "Banka mesajlarını oku" and "Son ödeme günü hatırlat" are saved in `profiles` (derived from `profileProvider`); shared `SavedSwitch` flips only after saving, SnackBar on failure. Shared `EmptyState` (Home, History, Budget). Sample limits are test data only. No migration needed. |
+| 15 | Budget limits and switches on Supabase (step 3) | `27baf04` | `BudgetRepository` (Supabase + fake): `budgetLimitsProvider` is an `AsyncNotifier` on `public.budget_limits` (oldest first; edit = upsert on the primary key, so the card keeps its place). New users have no limits: Bütçe shows "Henüz limit yok", Profil "Henüz yok". Bütçe has the loader / error + "Tekrar dene" (`AsyncStateView` over limits and expenses). The limit sheet closes only after saving and shows errors above "Kaydet". Gider Ekle waits for the limits before checking 80 % / over, so a category that was already over isn't reported again. "Banka mesajlarını oku" and "Son ödeme günü hatırlat" are saved in `profiles` (derived from `profileProvider`); shared `SavedSwitch` flips only after saving, SnackBar on failure. Shared `EmptyState` (Home, History, Budget). Sample limits are test data only. No migration needed. |
+| 16 | Receipt scanning, parts 1–2 of 7: logic + database | — (not committed) | **Logic** (`features/scan/data/`, pure, unit-tested): `ScannedReceipt` / `ScannedItem` parse the `scan-receipt` Edge Function's answer (status ok / unreadable / not_receipt, merchant, badge, date, items with raw + readable name, kuruş, category key, warnings) and reject anything outside the contract (`FormatException`; money must already be kuruş integers). `checkReceipt` + `receiptMismatchMessage`: sum(items) − discount vs. printed total. `allocateDiscount` (largest remainder, exact to the kuruş) and `splitReceipt` (Ben / Ortak parts, ₺0 part skipped, category = most expensive item). `receiptItemRows` (the `save_receipt` payload) and `normalizeItemName` ("ŞAMPUAN" → "sampuan"). `newUuidV4()` (`core/utils/uuid.dart`, `Random.secure`). `ExpenseCategory.sebzeMeyve` added (seeded since 0006). **Database** `0010_receipt_scanning.sql`: `receipts.discount_kurus`; `receipt_scans` log (owner reads/inserts, never updates or deletes); `receipt_scans_today()`; `save_receipt` (receipt + items + personal expense in one transaction, retry-safe, "Ortak" refused until groups exist). `rls_check.sql`: 7 new checks (45 in total). |
 
 ## Not done yet
+
+### Receipt scanning (next parts)
+- 3: Edge Function `scan-receipt` (Gemini 3.5 Flash-Lite, prompt for Turkish receipts, amounts parsed to kuruş, daily limit 30) and an accuracy test on ~10 real receipts.
+- 4: app data layer (`ReceiptRepository`, scan state). 5: Fiş tara screen (`camera`, `image_picker`). 6: Tarama Sonucu screen. 7: wiring + docs.
+- **Known limitation, AI free tier:** Gemini's free tier may use the receipt photos to improve Google's products (database.md decision 12). Mitigation for production: switch to the paid tier (no code change).
+- "Ortak" items wait for groups (phase 3); until then every receipt becomes one personal expense.
+- Budget on Home/Bütçe counts a receipt expense under its top item's category; item-level totals (`monthly_category_totals`) are a later task.
 
 ### From the Bills task
 - "Ortak (3 kişi)": the number of people in the house needs the groups feature, so it shows only "Ortak" for now.
@@ -57,10 +65,10 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 
 ## Database (run and verified)
 
-[`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 15 tables
+[`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 16 tables
 (money as `bigint` kuruş), views for group balances and monthly category totals, DB functions
 (`add_group_expense`, `join_group`…), a Mermaid ER diagram, Row Level Security rules in plain words,
-the provider → table mapping and 11 accepted decisions (e.g. shared expenses need a group, equal split
+the provider → table mapping and 13 accepted decisions (e.g. shared expenses need a group, equal split
 with leftover kuruş to the payer, receipts with "Ben" and "Ortak" items become two expenses,
 raw bank SMS never leaves the device).
 
@@ -81,11 +89,8 @@ rent is added once, and paying a bill then undoing it reverts both `paid_at` and
 
 ## Next step
 
-First, on the phone (task 15): new account → Bütçe shows "Henüz limit yok", Profil "Henüz yok";
-add a limit → row in `budget_limits`; edit it → same row, new amount; restart → still there;
-delete → row gone. Toggle both switches → `profiles` columns change; restart → they keep their
-state. Airplane mode → a limit save shows the error in the sheet; a switch shows a SnackBar and
-stays.
-
-Then receipt scanning (Fiş Tarama, `Scan.dc.html` / `ScanResult.dc.html`); deciding where the AI
-reading runs is easier once Supabase edge functions are available. Propose the plan first.
+1. Run `supabase/migrations/0010_receipt_scanning.sql` in the SQL Editor, then
+   `supabase/tests/rls_check.sql` (expected **45 / 45**).
+2. Create the Gemini API key in Google AI Studio and set it as the Edge Function secret
+   `GEMINI_API_KEY` (Dashboard → Edge Functions → Secrets). It never goes into the app or the repo.
+3. Receipt scanning part 3: the `scan-receipt` Edge Function.
