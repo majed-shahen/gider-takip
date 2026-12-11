@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -12,6 +13,7 @@ import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
+import 'package:mobile/features/scan/providers/scan_providers.dart';
 
 import 'fake_data_repositories.dart';
 import 'sample_bills.dart';
@@ -57,6 +59,11 @@ class FakeBackend {
   final expenses = FakeExpenseRepository();
   late final bills = FakeBillsRepository(expenses);
   final budget = FakeBudgetRepository();
+  final receipts = FakeReceiptRepository();
+
+  /// The phone's cameras. Default: none, so Fiş tara shows "Kamera
+  /// bulunamadı". Tests can replace it (e.g. to count camera starts).
+  Future<List<CameraDescription>> Function() cameraList = () async => const [];
 
   List<Override> get overrides => [
     authRepositoryProvider.overrideWithValue(auth),
@@ -64,6 +71,8 @@ class FakeBackend {
     expenseRepositoryProvider.overrideWithValue(expenses),
     billsRepositoryProvider.overrideWithValue(bills),
     budgetRepositoryProvider.overrideWithValue(budget),
+    receiptRepositoryProvider.overrideWithValue(receipts),
+    cameraListProvider.overrideWithValue(() => cameraList()),
   ];
 
   /// Like the app: no automatic retries, so a failure stays visible (and no

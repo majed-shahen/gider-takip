@@ -33,6 +33,24 @@ abstract final class AppColors {
 
   /// Soft shadow under the selected segment (black at 8 %).
   static const Color segmentShadow = Color(0x14000000);
+
+  // Fiş tara (camera) screen: a dark page (Scan.dc.html).
+  static const Color scanBackground = Color(0xFF0F1714);
+
+  /// The camera preview area behind the photo.
+  static const Color scanSurface = Color(0xFF1B2621);
+
+  /// Corner brackets and the scan line.
+  static const Color scanAccent = Color(0xFF3DDC97);
+
+  /// The hint under the preview.
+  static const Color scanHint = Color(0xFFC9D3CF);
+
+  /// Buttons on the dark page (white at 12 %).
+  static const Color scanButton = Color(0x1FFFFFFF);
+
+  /// Over the photo being read (black at 40 %).
+  static const Color scanDim = Color(0x66000000);
 }
 
 /// Background / text color pair for an expense category.

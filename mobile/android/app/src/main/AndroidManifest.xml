@@ -1,7 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Supabase (auth + database). Debug/profile builds already had it;
          release builds need it here. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Fiş tara: the camera plugin adds CAMERA itself. It also asks for the
+         microphone (for video), which the app never uses: removed. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
     <application
         android:label="Payım"
         android:name="${applicationName}"

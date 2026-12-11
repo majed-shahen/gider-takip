@@ -1,0 +1,160 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/features/scan/data/receipt_repository.dart';
+import 'package:mobile/features/scan/data/scan_error.dart';
+import 'package:mobile/features/scan/data/scan_photo.dart';
+import 'package:mobile/features/scan/data/scanned_receipt.dart';
+import 'package:mobile/features/scan/providers/scan_providers.dart';
+
+import 'helpers/fake_backend.dart';
+import 'scan_repository_test.dart' show okAnswer;
+
+void main() {
+  late FakeBackend backend;
+  late ProviderContainer container;
+  late FakeReceiptRepository receipts;
+
+  final photo = Uint8List(100);
+
+  setUp(() {
+    backend = FakeBackend();
+    receipts = backend.receipts;
+    container = backend.container();
+    // autoDispose: keep it alive like the open screen does.
+    container.listen(scanControllerProvider, (_, _) {});
+  });
+  tearDown(() => container.dispose());
+
+  ScanState state() => container.read(scanControllerProvider);
+  ScanController controller() => container.read(scanControllerProvider.notifier);
+
+  test('starts idle', () {
+    expect(state(), isA<ScanIdle>());
+  });
+
+  test('a readable receipt → Found, photo kept for saving', () async {
+    receipts.nextAnswer = parseScanAnswer(okAnswer());
+
+    await controller().scanPhoto(photo, 'jpg');
+
+    final found = state() as ScanFound;
+    expect(found.receipt.items, hasLength(2));
+    expect(found.imagePath, startsWith('$testUserId/'));
+    expect(found.imagePath, endsWith('.jpg'));
+    expect(receipts.photos, contains(found.imagePath));
+    expect(receipts.scanned, [found.imagePath]);
+  });
+
+  test('Reading while the photo is uploaded and read', () async {
+    receipts.gate = Completer<void>();
+    final scan = controller().scanPhoto(photo, 'jpg');
+    expect(state(), isA<ScanReading>());
+
+    receipts.gate!.complete();
+    receipts.gate = null;
+    await scan;
+    expect(state(), isA<ScanRejected>());
+  });
+
+  for (final status in [ScanStatus.unreadable, ScanStatus.notReceipt]) {
+    test('$status → Rejected and the photo is deleted', () async {
+      receipts.nextAnswer = ScannedReceipt(status: status);
+
+      await controller().scanPhoto(photo, 'png');
+
+      expect((state() as ScanRejected).status, status);
+      expect(receipts.photos, isEmpty);
+      expect(receipts.deleted, hasLength(1));
+    });
+  }
+
+  test('daily limit → Failed, no retry, photo deleted', () async {
+    receipts.scanError = const ScanException(ScanError.dailyLimit);
+
+    await controller().scanPhoto(photo, 'jpg');
+
+    final failed = state() as ScanFailed;
+    expect(failed.error, ScanError.dailyLimit);
+    expect(failed.canRetry, isFalse);
+    expect(receipts.photos, isEmpty);
+  });
+
+  test('timeout → Failed with retry; retry sends the same photo again', () async {
+    receipts.scanError = const ScanException(ScanError.timeout);
+    await controller().scanPhoto(photo, 'jpg');
+    expect((state() as ScanFailed).canRetry, isTrue);
+
+    receipts.scanError = null;
+    receipts.nextAnswer = parseScanAnswer(okAnswer());
+    await controller().retry();
+
+    expect(state(), isA<ScanFound>());
+    expect(receipts.scanned, hasLength(2));
+  });
+
+  test('no connection while uploading → network error, nothing left', () async {
+    receipts.failNext = const SocketException('offline');
+
+    await controller().scanPhoto(photo, 'jpg');
+
+    expect((state() as ScanFailed).error, ScanError.network);
+    expect(receipts.photos, isEmpty);
+    expect(receipts.scanned, isEmpty);
+  });
+
+  test('a format the bucket refuses fails before uploading', () async {
+    await controller().scanPhoto(photo, photoExtension('IMG_1.heic'));
+
+    expect((state() as ScanFailed).error, ScanError.unsupportedImage);
+    expect(receipts.photos, isEmpty);
+  });
+
+  test('over 5 MB fails before uploading', () async {
+    await controller().scanPhoto(Uint8List(maxPhotoBytes + 1), 'jpg');
+
+    expect((state() as ScanFailed).error, ScanError.imageTooLarge);
+    expect(receipts.photos, isEmpty);
+  });
+
+  test('a second photo while reading is ignored', () async {
+    receipts.gate = Completer<void>();
+    final first = controller().scanPhoto(photo, 'jpg');
+    await controller().scanPhoto(photo, 'jpg');
+
+    receipts.gate!.complete();
+    receipts.gate = null;
+    await first;
+    expect(receipts.scanned, hasLength(1));
+  });
+
+  test('back from Tarama Sonucu without saving deletes the photo', () async {
+    receipts.nextAnswer = parseScanAnswer(okAnswer());
+    await controller().scanPhoto(photo, 'jpg');
+    final path = (state() as ScanFound).imagePath;
+
+    await controller().discardFound();
+
+    expect(state(), isA<ScanIdle>());
+    expect(receipts.deleted, [path]);
+  });
+
+  test('signing out during a scan: answer dropped, photo deleted', () async {
+    receipts.nextAnswer = parseScanAnswer(okAnswer());
+    receipts.gate = Completer<void>();
+    final scan = controller().scanPhoto(photo, 'jpg');
+
+    await container.read(authProvider.notifier).signOut();
+    receipts.gate!.complete();
+    receipts.gate = null;
+    await scan;
+
+    expect(state(), isA<ScanIdle>());
+    expect(receipts.photos, isEmpty);
+  });
+}

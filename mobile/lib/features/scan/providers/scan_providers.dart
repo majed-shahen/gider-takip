@@ -1,0 +1,192 @@
+import 'dart:typed_data';
+
+import 'package:camera/camera.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/errors/error_messages.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../data/receipt_repository.dart';
+import '../data/scan_error.dart';
+import '../data/scan_photo.dart';
+import '../data/scanned_receipt.dart';
+
+/// Where receipts go. Tests override this with a fake.
+final receiptRepositoryProvider = Provider<ReceiptRepository>(
+  (ref) => SupabaseReceiptRepository(Supabase.instance.client),
+);
+
+/// Lists the phone's cameras; called each time Fiş tara opens the camera.
+/// Tests override it (there is no camera in tests).
+final cameraListProvider = Provider<Future<List<CameraDescription>> Function()>(
+  (ref) => availableCameras,
+);
+
+/// Where a receipt scan is.
+sealed class ScanState {
+  const ScanState();
+}
+
+/// Nothing sent yet: the camera is ready.
+class ScanIdle extends ScanState {
+  const ScanIdle();
+}
+
+/// While a photo is being read or reviewed, the camera is off and Fiş tara
+/// shows [photo] as a still image.
+sealed class ScanWithPhoto extends ScanState {
+  const ScanWithPhoto(this.photo);
+
+  /// The photo as taken / picked (JPG, PNG or WebP bytes).
+  final Uint8List photo;
+}
+
+/// Uploading the photo and waiting for the model ("Fiş okunuyor…").
+class ScanReading extends ScanWithPhoto {
+  const ScanReading(super.photo);
+}
+
+/// Read: Tarama Sonucu shows [receipt]. The photo stays at [imagePath] in
+/// Storage and is saved with the receipt.
+class ScanFound extends ScanWithPhoto {
+  const ScanFound(this.receipt, this.imagePath, super.photo);
+
+  final ScannedReceipt receipt;
+  final String imagePath;
+}
+
+/// The model answered, but there is nothing to review: the photo was
+/// unreadable or isn't a receipt ([status] is never ok). Photo deleted.
+class ScanRejected extends ScanState {
+  const ScanRejected(this.status);
+
+  final ScanStatus status;
+}
+
+/// The scan didn't work. Photo deleted. [canRetry]: the same photo can be
+/// sent again (not for a full daily limit or a photo the app refuses).
+class ScanFailed extends ScanState {
+  const ScanFailed(this.error, {this.canRetry = false});
+
+  final ScanError error;
+  final bool canRetry;
+}
+
+/// Turkish message for a rejected photo.
+String scanRejectedMessage(ScanStatus status) => switch (status) {
+  ScanStatus.notReceipt => 'Bu bir fiş gibi görünmüyor.',
+  _ => 'Fiş okunamadı. Fişi düz tut, ışığı artır ve tekrar çek.',
+};
+
+/// Sends a photo through scan-receipt: checks it on the phone, uploads it,
+/// waits for the answer. Reset on every sign-in / sign-out.
+class ScanController extends Notifier<ScanState> {
+  ReceiptRepository get _repo => ref.read(receiptRepositoryProvider);
+
+  /// The last photo sent, for "Tekrar dene".
+  ({Uint8List bytes, String? extension})? _lastPhoto;
+
+  /// Bumped on every reset, so the answer of a scan started before a reset
+  /// (sign-out, screen closed) is ignored.
+  int _generation = 0;
+
+  @override
+  ScanState build() {
+    ref.watch(userSessionProvider);
+    _generation++;
+    _lastPhoto = null;
+    return const ScanIdle();
+  }
+
+  /// Sends the photo. [extension] comes from [photoExtension] (null = a
+  /// format the app can't send). Ignored while a scan is running.
+  Future<void> scanPhoto(Uint8List bytes, String? extension) async {
+    if (state is ScanReading) return;
+    _lastPhoto = (bytes: bytes, extension: extension);
+
+    if (extension == null) {
+      state = const ScanFailed(ScanError.unsupportedImage);
+      return;
+    }
+    if (bytes.length > maxPhotoBytes) {
+      state = const ScanFailed(ScanError.imageTooLarge);
+      return;
+    }
+    final userId = ref.read(authProvider)?.id;
+    if (userId == null) {
+      state = const ScanFailed(ScanError.notSignedIn);
+      return;
+    }
+
+    // The answer is dropped when the screen closed (provider disposed), the
+    // user signed out or changed (the rebuild that follows a sign-out is
+    // scheduled, so the user id is checked too), or reset() was called.
+    final repo = _repo;
+    final scanRef = ref;
+    final generation = _generation;
+    bool stale() =>
+        !scanRef.mounted ||
+        generation != _generation ||
+        scanRef.read(authProvider)?.id != userId;
+
+    state = ScanReading(bytes);
+    String? path;
+    try {
+      path = await repo.uploadPhoto(userId, bytes, extension);
+      final receipt = await repo.scan(path);
+      if (stale()) {
+        await repo.deletePhoto(path);
+        return;
+      }
+      if (receipt.status == ScanStatus.ok) {
+        state = ScanFound(receipt, path, bytes);
+      } else {
+        await repo.deletePhoto(path);
+        state = ScanRejected(receipt.status);
+      }
+    } catch (error) {
+      if (path != null) await repo.deletePhoto(path);
+      if (stale()) return;
+      final scanError = switch (error) {
+        final ScanException e => e.error,
+        _ when isNetworkError(error) => ScanError.network,
+        _ => ScanError.failed,
+      };
+      state = ScanFailed(scanError, canRetry: _retryable(scanError));
+    }
+  }
+
+  /// Sends the last photo again (after a failed scan).
+  Future<void> retry() async {
+    final photo = _lastPhoto;
+    if (photo == null) return;
+    await scanPhoto(photo.bytes, photo.extension);
+  }
+
+  /// The user came back from Tarama Sonucu without saving: the photo isn't
+  /// needed any more.
+  Future<void> discardFound() async {
+    final found = state;
+    if (found is! ScanFound) return;
+    reset();
+    await _repo.deletePhoto(found.imagePath);
+  }
+
+  /// Back to the camera; any scan still running is ignored.
+  void reset() {
+    _generation++;
+    _lastPhoto = null;
+    state = const ScanIdle();
+  }
+
+  static bool _retryable(ScanError error) => switch (error) {
+    ScanError.network || ScanError.timeout || ScanError.failed => true,
+    _ => false,
+  };
+}
+
+/// Lives while Fiş tara (and Tarama Sonucu on top of it) is open.
+final scanControllerProvider =
+    NotifierProvider.autoDispose<ScanController, ScanState>(
+      ScanController.new,
+    );

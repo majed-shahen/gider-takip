@@ -1,0 +1,150 @@
+import 'dart:typed_data';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/errors/error_messages.dart';
+import '../../../core/utils/debug_log.dart';
+import '../../../core/utils/uuid.dart';
+import 'receipt_math.dart';
+import 'scan_error.dart';
+import 'scan_photo.dart';
+import 'scanned_receipt.dart';
+
+/// Receipt photos, the scan-receipt Edge Function and saving a reviewed
+/// receipt. The app uses [SupabaseReceiptRepository]; tests use a fake.
+abstract class ReceiptRepository {
+  /// Uploads the photo to the receipts bucket and returns its path
+  /// ("{user id}/{uuid}.jpg").
+  Future<String> uploadPhoto(String userId, Uint8List bytes, String extension);
+
+  /// Asks scan-receipt to read the uploaded photo. Throws [ScanException].
+  Future<ScannedReceipt> scan(String imagePath);
+
+  /// Deletes a photo that won't be kept. Never throws: a leftover file is
+  /// harmless (it's in the user's own private folder).
+  Future<void> deletePhoto(String imagePath);
+
+  /// Saves the reviewed receipt, its items and its personal expense in one
+  /// transaction (save_receipt, 0010) and returns the expense id. Saving the
+  /// same [receiptId] again returns the same expense (safe to retry).
+  Future<String> save({
+    required String receiptId,
+    required ScannedReceipt receipt,
+    required String imagePath,
+  });
+}
+
+class SupabaseReceiptRepository implements ReceiptRepository {
+  SupabaseReceiptRepository(this._db);
+
+  final SupabaseClient _db;
+
+  static const _bucket = 'receipts';
+  static const _function = 'scan-receipt';
+
+  @override
+  Future<String> uploadPhoto(
+    String userId,
+    Uint8List bytes,
+    String extension,
+  ) => logErrors('ReceiptRepository.uploadPhoto', () async {
+    final path = receiptPhotoPath(userId, newUuidV4(), extension);
+    try {
+      await _db.storage
+          .from(_bucket)
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: photoContentType(extension)),
+          );
+    } catch (error) {
+      throw ScanException(
+        isNetworkError(error) ? ScanError.network : ScanError.failed,
+      );
+    }
+    return path;
+  });
+
+  @override
+  Future<ScannedReceipt> scan(String imagePath) =>
+      logErrors('ReceiptRepository.scan', () async {
+        final Object? data;
+        try {
+          final response = await _db.functions.invoke(
+            _function,
+            body: {'image_path': imagePath},
+          );
+          data = response.data;
+        } on FunctionException catch (error) {
+          throw ScanException(scanErrorFromCode(functionErrorCode(error)));
+        } catch (error) {
+          throw ScanException(
+            isNetworkError(error) ? ScanError.network : ScanError.failed,
+          );
+        }
+        return parseScanAnswer(data);
+      });
+
+  @override
+  Future<void> deletePhoto(String imagePath) async {
+    try {
+      await _db.storage.from(_bucket).remove([imagePath]);
+    } catch (error, stack) {
+      logError('ReceiptRepository.deletePhoto', error, stack);
+    }
+  }
+
+  @override
+  Future<String> save({
+    required String receiptId,
+    required ScannedReceipt receipt,
+    required String imagePath,
+  }) => logErrors('ReceiptRepository.save', () async {
+    final id = await _db.rpc(
+      'save_receipt',
+      params: saveReceiptParams(
+        receiptId: receiptId,
+        receipt: receipt,
+        imagePath: imagePath,
+      ),
+    );
+    return id as String;
+  });
+}
+
+/// The `{"error": "<code>"}` of a failed function call, if there is one.
+String? functionErrorCode(FunctionException error) {
+  final details = error.details;
+  if (details is Map && details['error'] is String) {
+    return details['error'] as String;
+  }
+  return null;
+}
+
+/// The function's 200 answer → [ScannedReceipt]. An answer outside the
+/// contract counts as a failed scan.
+ScannedReceipt parseScanAnswer(Object? data) {
+  try {
+    return ScannedReceipt.fromJson((data as Map).cast<String, dynamic>());
+  } on Object {
+    throw const ScanException(ScanError.failed);
+  }
+}
+
+/// The save_receipt arguments (0010_receipt_scanning.sql).
+Map<String, Object?> saveReceiptParams({
+  required String receiptId,
+  required ScannedReceipt receipt,
+  required String imagePath,
+}) => {
+  'p_id': receiptId,
+  'p_merchant': receipt.merchant,
+  'p_badge': receipt.badge,
+  // Null → the database uses the save time (ScanWarning.dateMissing).
+  'p_purchased_at': receipt.purchasedAt?.toUtc().toIso8601String(),
+  'p_total_kurus': receipt.totalKurus,
+  'p_discount_kurus': receipt.discountKurus,
+  'p_image_path': imagePath,
+  'p_ai_model': receipt.model,
+  'p_items': receiptItemRows(receipt.items),
+};

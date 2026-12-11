@@ -22,7 +22,10 @@ void main() {
     await tester.tap(find.text('Fiş tara'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fiş Tarama'), findsOneWidget);
+    expect(
+      find.text('Fişi çerçevenin içine al. Tüm satırlar görünsün.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('"Tümü" switches to the history tab', (tester) async {

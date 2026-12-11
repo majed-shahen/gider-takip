@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
@@ -8,6 +9,9 @@ import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_repository.dart';
 import 'package:mobile/features/expenses/data/expense_repository.dart';
+import 'package:mobile/features/scan/data/receipt_repository.dart';
+import 'package:mobile/features/scan/data/scan_photo.dart';
+import 'package:mobile/features/scan/data/scanned_receipt.dart';
 
 /// Shared test controls for the in-memory repositories below.
 mixin FakeCalls {
@@ -215,5 +219,59 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
     );
     recurringOf(userId).add(saved);
     return saved;
+  }
+}
+
+/// In-memory receipts bucket + scan-receipt function + save_receipt.
+class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
+  /// What the "function" answers for the next scans.
+  ScannedReceipt nextAnswer = const ScannedReceipt(status: ScanStatus.unreadable);
+
+  /// When set, scan() throws this instead of answering.
+  Object? scanError;
+
+  /// Photos currently "in Storage".
+  final photos = <String>{};
+  final deleted = <String>[];
+  final scanned = <String>[];
+  final saved = <String, ({ScannedReceipt receipt, String imagePath})>{};
+  int _nextId = 1;
+
+  @override
+  Future<String> uploadPhoto(
+    String userId,
+    Uint8List bytes,
+    String extension,
+  ) async {
+    await before();
+    final path = receiptPhotoPath(userId, 'photo-${_nextId++}', extension);
+    photos.add(path);
+    return path;
+  }
+
+  @override
+  Future<ScannedReceipt> scan(String imagePath) async {
+    await before();
+    scanned.add(imagePath);
+    final error = scanError;
+    if (error != null) throw error;
+    return nextAnswer;
+  }
+
+  @override
+  Future<void> deletePhoto(String imagePath) async {
+    photos.remove(imagePath);
+    deleted.add(imagePath);
+  }
+
+  @override
+  Future<String> save({
+    required String receiptId,
+    required ScannedReceipt receipt,
+    required String imagePath,
+  }) async {
+    await before();
+    saved[receiptId] = (receipt: receipt, imagePath: imagePath);
+    return 'expense-$receiptId';
   }
 }

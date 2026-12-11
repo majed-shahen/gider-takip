@@ -2,7 +2,7 @@
 
 Last updated: 11 December 2026
 
-## Done (tasks 1–17)
+## Done (tasks 1–18)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 `flutter analyze` reports no issues and all 198 tests pass (offline, with fake backends).
@@ -25,13 +25,14 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 14 | Amount field like bank transfers | `cd3cf1b` | `AmountInputCard` (Gider Ekle, income, bill/rent sheet, budget limit) has a lira zone and a kuruş zone: digits build the lira part (5 → ₺5,00, 5000 → ₺5.000,00); tapping ",00" or the comma/dot key moves to kuruş (",2" + grey "0" = 20 kuruş, then ",25"); tapping the lira part goes back; Backspace deletes in the active zone and, with no kuruş left, returns to lira. No leading zeros, max ₺10.000.000. Rules in the pure `AmountEntry` (`core/utils/amount_entry.dart`, unit-tested); keystrokes come from a hidden field with a sentinel character (so Backspace works on "empty"). Active zone in primary with a blinking caret, untouched parts grey, primary 2px border while focused, no selection or handles, decimal numeric keyboard. A pre-filled value (e.g. income ₺22.000) is edited by deleting first, like bank apps. `KurusInputFormatter` removed. |
 | 15 | Budget limits and switches on Supabase (step 3) | `27baf04` | `BudgetRepository` (Supabase + fake): `budgetLimitsProvider` is an `AsyncNotifier` on `public.budget_limits` (oldest first; edit = upsert on the primary key, so the card keeps its place). New users have no limits: Bütçe shows "Henüz limit yok", Profil "Henüz yok". Bütçe has the loader / error + "Tekrar dene" (`AsyncStateView` over limits and expenses). The limit sheet closes only after saving and shows errors above "Kaydet". Gider Ekle waits for the limits before checking 80 % / over, so a category that was already over isn't reported again. "Banka mesajlarını oku" and "Son ödeme günü hatırlat" are saved in `profiles` (derived from `profileProvider`); shared `SavedSwitch` flips only after saving, SnackBar on failure. Shared `EmptyState` (Home, History, Budget). Sample limits are test data only. No migration needed. |
 | 16 | Receipt scanning, parts 1–2 of 7: logic + database | — (not committed) | **Logic** (`features/scan/data/`, pure, unit-tested): `ScannedReceipt` / `ScannedItem` parse the `scan-receipt` Edge Function's answer (status ok / unreadable / not_receipt, merchant, badge, date, items with raw + readable name, kuruş, category key, warnings) and reject anything outside the contract (`FormatException`; money must already be kuruş integers). `checkReceipt` + `receiptMismatchMessage`: sum(items) − discount vs. printed total. `allocateDiscount` (largest remainder, exact to the kuruş) and `splitReceipt` (Ben / Ortak parts, ₺0 part skipped, category = most expensive item). `receiptItemRows` (the `save_receipt` payload) and `normalizeItemName` ("ŞAMPUAN" → "sampuan"). `newUuidV4()` (`core/utils/uuid.dart`, `Random.secure`). `ExpenseCategory.sebzeMeyve` added (seeded since 0006). **Database** `0010_receipt_scanning.sql`: `receipts.discount_kurus`; `receipt_scans` log (owner reads/inserts, never updates or deletes); `receipt_scans_today()`; `save_receipt` (receipt + items + personal expense in one transaction, retry-safe, "Ortak" refused until groups exist). `rls_check.sql`: 7 new checks (45 in total). |
-| 17 | Receipt scanning, part 3 of 7: `scan-receipt` Edge Function | — (not committed) | `supabase/functions/scan-receipt/`: checks the caller's token in code (no service-role key, RLS applies), the image path (own folder), the daily limit (`receipt_scans_today`, default 30); downloads the photo as the user; asks Gemini 3.5 Flash-Lite with a JSON schema and a prompt for Turkish receipts (abbreviations → readable names, raw text kept, tax/total/payment lines skipped, weight lines, item vs. receipt discounts); logs one `receipt_scans` row per attempt. The model returns amounts as printed; `parseTurkishAmount` turns them into kuruş, and `receipt.ts` builds the app contract (price_missing, quantity_mismatch, date_missing, total_missing; dates in Turkey time; badge fallback). Deno tests: 33 passing. `supabase/tests/scan_accuracy.mjs`: real-function accuracy run over the gitignored `receipt-photos/` folder. Root `.gitignore`, minimal `supabase/config.toml`. Deployed 11 Dec 2026; first accuracy run below, fixes from it not yet redeployed. |
+| 17 | Receipt scanning, part 3 of 7: `scan-receipt` Edge Function | `844b06f` | `supabase/functions/scan-receipt/`: checks the caller's token in code (no service-role key, RLS applies), the image path (own folder), the daily limit (`receipt_scans_today`, default 30); downloads the photo as the user; asks Gemini 3.5 Flash-Lite with a JSON schema and a prompt for Turkish receipts (abbreviations → readable names, raw text kept, tax/total/payment lines skipped, weight lines, item vs. receipt discounts); logs one `receipt_scans` row per attempt. The model returns amounts as printed; `parseTurkishAmount` turns them into kuruş, and `receipt.ts` builds the app contract (price_missing, quantity_mismatch, date_missing, total_missing; dates in Turkey time; badge fallback). Deno tests: 33 passing. `supabase/tests/scan_accuracy.mjs`: real-function accuracy run over the gitignored `receipt-photos/` folder. Root `.gitignore`, minimal `supabase/config.toml`. Deployed 11 Dec 2026, redeployed with the fixes from accuracy run 1 (runs below). |
+| 18 | Receipt scanning, part 4: data layer + Fiş tara screen | — (not committed) | **Data** (`features/scan/data/`): `ReceiptRepository` (Supabase + fake): `uploadPhoto` to `receipts/{uid}/{uuid}.ext`, `scan` (calls `scan-receipt`; the function's `{error}` codes → `ScanError`), `deletePhoto` (never throws), `save` (`save_receipt` RPC with `receiptItemRows`; used from part 6). `scan_photo.dart`: jpg/png/webp only, 5 MB. Turkish messages in `scan_error.dart`. **State** (`scan_providers.dart`, autoDispose): `ScanController` → Idle / Reading / Found / Rejected (unreadable, not a receipt) / Failed (with or without "Tekrar dene"). Checks format and size before uploading; a second photo while reading is ignored; a scan that ends after sign-out or after the screen closed is dropped and its photo deleted; back from Tarama Sonucu without saving deletes the photo. **Screen** (`scan_screen.dart`, Scan.dc.html): live back camera (`camera` 0.12.2, ~1080p JPEG, no audio), torch button, "Galeriden seç" (`image_picker` 1.2.4, scaled to max 2000×3000), green frame with a scan line that moves while reading; permission denied / no camera / camera error states with the gallery still usable; error banner with "Tekrar dene", "Tamam" or "Elle gir" (daily limit → Gider ekle). Camera released in the background and reopened on return. While a photo is read (or reviewed) it stays in the frame as a dimmed still image with a spinner and "Fiş okunuyor…", and the camera stays off; it restarts only when the scan is back to idle / rejected / failed (phone bug fix: returning from the system gallery reopened the live camera during the scan). Scan colors added to `AppColors` and design-system.md. `RECORD_AUDIO` removed from the merged manifest. Tests: 27 new (225 in total). |
 
 ## Not done yet
 
 ### Receipt scanning (next parts)
-- 3: redeploy `scan-receipt` with the fixes from run 1 and run the accuracy test again (see "Receipt scanning accuracy").
-- 4: app data layer (`ReceiptRepository`, scan state). 5: Fiş tara screen (`camera`, `image_picker`). 6: Tarama Sonucu screen. 7: wiring + docs.
+- 6: Tarama Sonucu screen (review items, mismatch banner, save with `ReceiptRepository.save`, then refresh expenses). 7: wiring + docs.
+- Camera permission turned off for good: the screen explains where to turn it on; a button that opens Settings directly would need another package.
 - **Known limitation, AI free tier:** Gemini's free tier may use the receipt photos to improve Google's products (database.md decision 12). Mitigation for production: switch to the paid tier (no code change).
 - "Ortak" items wait for groups (phase 3); until then every receipt becomes one personal expense.
 - Budget on Home/Bütçe counts a receipt expense under its top item's category; item-level totals (`monthly_category_totals`) are a later task.
@@ -103,7 +104,7 @@ free tier).
 | Date found | 0 / 9 |
 | Average time | 3.5 s |
 
-| Problem | Cause | Fix (not redeployed yet) |
+| Problem | Cause | Fix (deployed before run 2) |
 |---|---|---|
 | No date on all 9 | Not the model: `parseReceiptDate` threw away dates older than 2 years, and all 9 receipts are from 2024 (e.g. 25/09/2024, 11.04.2024) | The 2-year rule is removed; only years before 2000 and dates more than a day ahead are refused. The parser also accepts the time in the same field, a "TARİH:" label and ISO dates. 3 new tests |
 | bim_2, sok_2: `model_failed` | `receipt_scans.error` = `api_503`: Gemini's free tier was overloaded, not a photo problem | The SDK's retry is switched on: up to 3 attempts for 408/429/5xx (~1 s, ~2 s apart), within the 40 s timeout |
@@ -111,8 +112,24 @@ free tier).
 | A101_2: ₺0,40 off | "ŞEKER TOZ TORKU" read as ₺39,50 instead of ₺39,90 (crumpled paper). The line pairing was right, even though the prices look shifted one line up | Prompt: look-alike digits, pair products and prices in order. Left to the mismatch message if it happens again |
 | sok_1: weight line as the item's printed name | The model paired "0.683 KG x 195,00 TL/KG" with the right product (Lezita bonfile, ₺134,16) but put the weight line in `raw_name`. On A101, ŞOK, BİM and Migros the weight line is printed directly ABOVE its product. Its `quantity_mismatch` warning was correct: 0.683 × 195,00 = ₺133,19, so the weight is really 0.688 | Prompt: weight / count lines are never names; they belong to the product on the next line (example from this receipt) |
 
+### Run 2, after the fixes (11 December 2026)
+
+| Measure | Run 1 | Run 2 |
+|---|---|---|
+| Read as ok | 7 / 9 (78%) | 9 / 9 (100%) |
+| Date found | 0 / 9 | 8 / 9 |
+| Items add up to the total | 5 / 7 (71%) | 6 / 9 (67%) |
+| Average time | 3.5 s | 4.0 s |
+
+Remaining mismatches, all photo quality:
+- A101_3: ₺59,70 off, no date. The photo is only 350×350 px.
+- A101_2: ₺0,40 off. Crumpled paper (Şeker toz ₺39,90 read as ₺39,50).
+- sok_2: ₺2,25 off. A faded receipt from 2015.
+
+The mismatch banner on Tarama Sonucu shows the difference so the user can correct the wrong line;
+the app's camera takes full-size photos. No more prompt changes for now.
+
 ## Next step
 
-1. Redeploy `scan-receipt`: `npx supabase@3.4.0 functions deploy scan-receipt --use-api`.
-2. Accuracy run 2 on the same 9 receipts; record it next to the baseline.
-3. Receipt scanning part 4: app data layer (`ReceiptRepository`, scan state).
+1. Phone test of Fiş tara (camera permission, shot, gallery, not-a-receipt, airplane mode, permission denied).
+2. Receipt scanning part 6: Tarama Sonucu screen.

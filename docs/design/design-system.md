@@ -22,6 +22,12 @@ rebuild each one as Flutter widgets.
 | divider | #EEF1EF | list dividers |
 | textPrimary | #12201B | headings, numbers |
 | textSecondary | #5B6B65 | labels, secondary text |
+| scanBackground | #0F1714 | Fiş tara (camera) page |
+| scanSurface | #1B2621 | Fiş tara preview area |
+| scanAccent | #3DDC97 | Fiş tara corner brackets, scan line |
+| scanHint | #C9D3CF | Fiş tara hint text |
+| scanButton | #FFFFFF at 12 % | Fiş tara buttons |
+| scanDim | #000000 at 40 % | over the photo being read |
 
 ### Category colors (background / text)
 | Category | Background | Text |
