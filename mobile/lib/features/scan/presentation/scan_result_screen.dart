@@ -12,6 +12,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/icon_tile.dart';
+import '../../../core/widgets/merchant_logo.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
 import '../data/receipt_draft.dart';
@@ -354,18 +355,22 @@ class _ReceiptCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              if (badge != null && badge.isNotEmpty)
-                IconTile.text(
-                  badge,
-                  colors: CategoryColor.market,
-                  size: _badgeSize,
-                )
-              else
-                const IconTile.icon(
-                  Icons.receipt_long_outlined,
-                  colors: CategoryColor.market,
-                  size: _badgeSize,
-                ),
+              MerchantLogo(
+                merchant: draft.merchant,
+                badge: badge,
+                size: _badgeSize,
+                fallback: badge != null && badge.isNotEmpty
+                    ? IconTile.text(
+                        badge,
+                        colors: CategoryColor.market,
+                        size: _badgeSize,
+                      )
+                    : const IconTile.icon(
+                        Icons.receipt_long_outlined,
+                        colors: CategoryColor.market,
+                        size: _badgeSize,
+                      ),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

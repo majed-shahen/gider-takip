@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/money_format.dart';
 import 'icon_tile.dart';
+import 'merchant_logo.dart';
 
 /// One expense row: icon tile, title + subtitle, amount on the right.
 /// Meant to be stacked inside a [Card]; set [showDivider] to false on the
@@ -23,7 +24,8 @@ class ExpenseListTile extends StatelessWidget {
     this.verticalPadding = 12,
   });
 
-  /// Row for an [Expense]: its badge (or category icon) on the left and the
+  /// Row for an [Expense]: the chain's logo for known shops, otherwise its
+  /// badge (or category icon), on the left; and the
   /// amount shown as spending, e.g. "-₺183,40".
   ExpenseListTile.fromExpense(
     Expense expense, {
@@ -33,12 +35,16 @@ class ExpenseListTile extends StatelessWidget {
     VoidCallback? onTap,
   }) : this(
          key: key,
-         leading: expense.badge != null
-             ? IconTile.text(expense.badge!, colors: expense.category.colors)
-             : IconTile.icon(
-                 expense.category.icon,
-                 colors: expense.category.colors,
-               ),
+         leading: MerchantLogo(
+           merchant: expense.title,
+           badge: expense.badge,
+           fallback: expense.badge != null
+               ? IconTile.text(expense.badge!, colors: expense.category.colors)
+               : IconTile.icon(
+                   expense.category.icon,
+                   colors: expense.category.colors,
+                 ),
+         ),
          title: expense.title,
          subtitle: subtitle,
          amount: formatKurus(-expense.amountKurus),

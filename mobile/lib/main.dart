@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/config/brandfetch_config.dart';
 import 'core/config/supabase_config.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -36,7 +37,13 @@ Future<void> main() async {
       // No automatic retries of failed loads (Riverpod's default): the
       // screens show the error with "Tekrar dene" and the user decides.
       retry: (_, _) => null,
-      overrides: [splashImageProvider.overrideWithValue(splashImage)],
+      overrides: [
+        splashImageProvider.overrideWithValue(splashImage),
+        // Merchant logos; null (no logos, text badges only) if not in .env.
+        brandfetchClientIdProvider.overrideWithValue(
+          brandfetchClientIdFromEnv(dotenv.env),
+        ),
+      ],
       child: const App(),
     ),
   );

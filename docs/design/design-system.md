@@ -50,6 +50,7 @@ rebuild each one as Flutter widgets.
 - Card radius 18–20, button radius 16, chip radius 999 (pill), icon tile radius 12
 - Primary button height 54; inputs 48–52; minimum touch target 44
 - Cards: white, 1px border #E3E8E5, no heavy shadows
+- Merchant logo tile (known chains): same size and radius 12 as the icon tile, white with the 1px card border; the text badge replaces it while loading or offline
 
 ## Navigation
 Bottom bar with 5 items: Ana Sayfa · Geçmiş · (+ center button: Gider ekle) · Ortak Ev · Rapor
