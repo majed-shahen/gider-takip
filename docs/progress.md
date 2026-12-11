@@ -2,10 +2,10 @@
 
 Last updated: 11 December 2026
 
-## Done (tasks 1–22)
+## Done (tasks 1–23)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 291 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 307 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -31,6 +31,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 20 | Merchant logos (Brandfetch Logo API) | — (not committed) | Known Turkish chains show their official logo instead of the text badge, on Home, Geçmiş and Tarama Sonucu. **Matching** `merchantDomain` (pure, unit-tested): whole words of the merchant/title, then the whole badge; Turkish-aware, case-insensitive, also dotless receipt spellings ("SOK", "BIM"). Domains checked on the real sites and on Brandfetch: BİM, ŞOK (sokmarket.com.tr), A101, Migros, Macrocenter, CarrefourSA, File, Metro, Getir, Bizim Toptan, Tarım Kredi, Mopaş, Happy Center, Gratis, Rossmann (Hakmar Express and Watsons have no Brandfetch icon, so they keep the badge). **Widget** `MerchantLogo`: `Image.network` of `cdn.brandfetch.io/domain/<d>/w/../h/../fallback/404/icon?c=<Client ID>`; the text badge shows while loading, on error/offline, for unknown shops and when `BRANDFETCH_CLIENT_ID` is missing. **Memory cache only:** Brandfetch's terms forbid storing logo images, so they live in Flutter's in-memory image cache (once per app run), never on disk; no new package. Only the public Client ID is used, never an API key. Tests: 13 new. |
 | 21 | One rule for the expense row's leading tile | — (not committed) | Paid-bill expenses showed a text badge ("El", "Dğ") while manual ones showed a category icon. Now `ExpenseLeadingTile` (Home, Geçmiş) decides in one place: known chain's **logo** → **bill type icon** (same icon and colors as Faturalar) → **text badge, receipts only** → **category icon** (manual and bank: bank SMS merchant names are messy). **Bill type:** read from the linked bill itself: the expenses query embeds `bills(type)` through `bill_id`, like `categories(key)`. One source of truth, no migration, and bills paid before this change get their icon too. `BillType` moved to `core/models` (expenses use it; `bill.dart` re-exports it) and lost its badge text; `mark_bill_paid` now gets `p_badge: null`, and an old stored badge on a bill expense is ignored. Tests: 10 new. |
 | 22 | Ortak Ev, part 1: groups list, create, join, invite code | — (not committed) | Phase 3 starts (plan: tasks 22–28). **Data** `features/groups/`: `Group`, `GroupMember`, `MemberBalance`, `GroupDetails`; `GroupsRepository` reads `groups`, `group_member_profiles()`, `group_balances` and this month's group expenses (four reads in parallel, RLS: current members only) and calls `create_group` / `join_group`; function errors (`invalid_invite_code`, `group_name_required`…) get Turkish messages. `myGroupsProvider` reloads after create / join. **Screen** (Groups.dc.html): "Sana borçlu / Senin borcun" over all groups, a card per group ("3 kişi · Kasım: ₺10.940", my balance pill +/−/Denk, member avatars and names), empty state, pull to refresh. **Grup oluştur** sheet: name → the invite code with **Kopyala** (Flutter's Clipboard) and **Paylaş** (`share_plus` 13.3.1, Android share sheet). **Kodla katıl** sheet: the field keeps only code characters (upper case, no 0/O/1/I, 6 max); wrong code → message; already a member → "Zaten … grubundasın." Group detail is still a placeholder (task 23). New theme color `dangerSoft`. Tests: 17 new (fake groups repository + the mockup's groups as sample data). |
+| 23 | Ortak Ev, part 2: group detail | — (not committed) | GroupDetail.dc.html. **Logic** `simplifyDebts` (pure, unit-tested): net balances → the fewest payments (largest debtor pays largest creditor; integer kuruş; ties by user id; at most n − 1 payments; members who left included). **Screen:** header with "Üye davet et" (invite code: copy / share); green hero "Toplamda sana borçlular" / "Toplamda borcun" / "Hesaplar denk" with "Kasım ortak harcama: … · kişi başı …"; **Hesaplaşma** rows ("Ahmet → sana ₺275", "Sen → Elif ₺120") with **Ödendi** only for the receiver (confirm → a `settlements` row → balances reload); **Kim ne kadar ödedi?** bars (this month); **Üyeler** (Kurucu label; the owner removes others after a confirm, their balance stays as "Yusuf (ayrıldı)"); **Gruptan ayrıl** (refused with "Önce hesaplaş" while the balance isn't ₺0; otherwise a confirm that says who becomes owner or that the group closes). Joining with a code now opens the group. The shopping list card is left out (optional, later); "Ortak gider ekle" comes with task 25. Tests: 16 new. |
 
 ## Not done yet
 
@@ -136,6 +137,6 @@ the app's camera takes full-size photos. No more prompt changes for now.
 
 ## Next step
 
-1. Phone test of Ortak Ev (task 22): create a group, copy/share the code, join it from a second account.
-2. Ortak Ev tasks 23–28: group detail (balances, settle up, leave, remove), migration 0011, my share on Home, "Ortak ev" on Gider Ekle, receipt Ortak items, shared bills.
+1. Phone test of the group detail (task 23) with two accounts.
+2. Ortak Ev tasks 24–28: migration 0011 (also: let a payment with a member who left be recorded; the settlements policy wants both to be current members), my share on Home, "Ortak ev" on Gider Ekle, receipt Ortak items, shared bills.
 3. Item-level budget: count receipt items under their own categories (`monthly_category_totals`).

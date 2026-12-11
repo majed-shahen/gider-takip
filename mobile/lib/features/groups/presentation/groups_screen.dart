@@ -140,6 +140,8 @@ class GroupsScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+    // Open the group, like tapping its card.
+    context.push(AppRoutes.groupDetailPath(group.id));
   }
 }
 

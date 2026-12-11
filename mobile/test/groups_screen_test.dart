@@ -182,8 +182,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Katıl'));
     await tester.pumpAndSettle();
 
+    // The group opens, with a SnackBar.
     expect(find.text('Merkez Yurdu grubuna katıldın.'), findsOneWidget);
     expect(find.text('Merkez Yurdu'), findsOneWidget);
+    expect(find.text('Üyeler'), findsOneWidget);
     expect(
       fake.groups.groups.last.members.map((m) => m.userId),
       contains(testUserId),
@@ -210,6 +212,7 @@ void main() {
     await tester.tap(find.text('Kuzeykent Evi'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Grup detayı'), findsOneWidget);
+    // The group page: its name in the header and the balance.
+    expect(find.text('Toplamda sana borçlular'), findsOneWidget);
   });
 }

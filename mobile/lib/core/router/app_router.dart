@@ -10,6 +10,7 @@ import '../../features/bills/presentation/bills_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
+import '../../features/groups/presentation/group_detail_screen.dart';
 import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -116,9 +117,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: ':groupId',
-                    // Group detail comes in the next task.
-                    builder: (context, state) =>
-                        const PlaceholderScreen(title: 'Grup detayı'),
+                    builder: (context, state) => GroupDetailScreen(
+                      groupId: state.pathParameters['groupId']!,
+                    ),
                   ),
                 ],
               ),

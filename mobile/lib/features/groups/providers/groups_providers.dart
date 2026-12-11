@@ -60,6 +60,51 @@ class MyGroupsNotifier extends AsyncNotifier<List<GroupDetails>> {
     return (group, already ? JoinResult.alreadyMember : JoinResult.joined);
   }
 
+  /// "Ödendi": [fromUserId] paid me [amountKurus] in [groupId]. Only the
+  /// receiver records it (the screen offers it only on "… → sana" rows).
+  Future<void> settle({
+    required String groupId,
+    required String fromUserId,
+    required int amountKurus,
+  }) async {
+    final me = ref.read(authProvider)?.id;
+    if (me == null) return;
+    await _repo.addSettlement(
+      groupId: groupId,
+      fromUserId: fromUserId,
+      toUserId: me,
+      amountKurus: amountKurus,
+      createdBy: me,
+    );
+    await _reload();
+  }
+
+  /// Leaves [groupId]. Refused here already while my balance isn't 0 (the
+  /// database refuses it too, from migration 0011 on).
+  Future<void> leave(String groupId) async {
+    final me = ref.read(authProvider)?.id;
+    final details = _find(groupId);
+    if (me == null || details == null) return;
+    if (details.netOf(me) != 0) {
+      throw const SettleBeforeLeaving();
+    }
+    await _repo.leaveGroup(groupId);
+    await _reload();
+  }
+
+  /// The owner removes [userId] from [groupId].
+  Future<void> removeMember(String groupId, String userId) async {
+    await _repo.removeMember(groupId, userId);
+    await _reload();
+  }
+
+  GroupDetails? _find(String groupId) {
+    for (final g in state.value ?? const <GroupDetails>[]) {
+      if (g.group.id == groupId) return g;
+    }
+    return null;
+  }
+
   Future<List<GroupDetails>> _reload() async {
     ref.invalidateSelf();
     return future;

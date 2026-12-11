@@ -20,6 +20,23 @@ abstract class GroupsRepository {
   /// Joins with an invite code (join_group). Returns the group id; joining a
   /// group you are already in changes nothing and returns its id too.
   Future<String> joinGroup(String inviteCode);
+
+  /// Records that [fromUserId] paid [toUserId] [amountKurus] ("Ödendi"), as
+  /// [createdBy] (who must be one of the two; RLS, 0004).
+  Future<void> addSettlement({
+    required String groupId,
+    required String fromUserId,
+    required String toUserId,
+    required int amountKurus,
+    required String createdBy,
+  });
+
+  /// The caller leaves the group (leave_group). From migration 0011 on the
+  /// database refuses while their balance isn't 0 (settle_before_leaving).
+  Future<void> leaveGroup(String groupId);
+
+  /// The owner removes another current member (remove_member).
+  Future<void> removeMember(String groupId, String userId);
 }
 
 class SupabaseGroupsRepository implements GroupsRepository {
@@ -68,6 +85,39 @@ class SupabaseGroupsRepository implements GroupsRepository {
     'GroupsRepository.createGroup',
     () async =>
         await _db.rpc('create_group', params: {'p_name': name}) as String,
+  );
+
+  @override
+  Future<void> addSettlement({
+    required String groupId,
+    required String fromUserId,
+    required String toUserId,
+    required int amountKurus,
+    required String createdBy,
+  }) => logErrors(
+    'GroupsRepository.addSettlement',
+    () => _db.from('settlements').insert({
+      'group_id': groupId,
+      'from_user_id': fromUserId,
+      'to_user_id': toUserId,
+      'amount_kurus': amountKurus,
+      'created_by': createdBy,
+    }),
+  );
+
+  @override
+  Future<void> leaveGroup(String groupId) => logErrors(
+    'GroupsRepository.leaveGroup',
+    () => _db.rpc('leave_group', params: {'p_group_id': groupId}),
+  );
+
+  @override
+  Future<void> removeMember(String groupId, String userId) => logErrors(
+    'GroupsRepository.removeMember',
+    () => _db.rpc(
+      'remove_member',
+      params: {'p_group_id': groupId, 'p_user_id': userId},
+    ),
   );
 
   @override
@@ -149,17 +199,36 @@ String? groupErrorCode(Object error) {
         'group_name_required',
         'not_signed_in',
         'not_a_member',
+        'settle_before_leaving',
+        'only_owner_can_remove',
       }.contains(code)
       ? code
       : null;
 }
 
+/// Leaving is refused while your balance in the group isn't ₺0.
+const settleBeforeLeavingMessage =
+    'Önce hesaplaş: ayrılmak için bakiyen ₺0 olmalı.';
+
+/// Thrown by the app itself when leaving while the balance isn't ₺0 (so it
+/// doesn't depend on the database check, which comes with migration 0011).
+class SettleBeforeLeaving implements Exception {
+  const SettleBeforeLeaving();
+
+  @override
+  String toString() => settleBeforeLeavingMessage;
+}
+
 /// Turkish message for a failed group action.
-String groupErrorMessage(Object error) => switch (groupErrorCode(error)) {
-  'invalid_invite_code' =>
-    'Bu kodla açık bir grup bulunamadı. Kodu kontrol et.',
-  'group_name_required' => 'Grup adını yaz.',
-  'not_signed_in' => 'Oturumun kapanmış. Tekrar giriş yap.',
-  'not_a_member' => 'Artık bu grubun üyesi değilsin.',
-  _ => saveErrorMessageFor(error),
-};
+String groupErrorMessage(Object error) => error is SettleBeforeLeaving
+    ? settleBeforeLeavingMessage
+    : switch (groupErrorCode(error)) {
+        'invalid_invite_code' =>
+          'Bu kodla açık bir grup bulunamadı. Kodu kontrol et.',
+        'group_name_required' => 'Grup adını yaz.',
+        'not_signed_in' => 'Oturumun kapanmış. Tekrar giriş yap.',
+        'not_a_member' => 'Bu kişi artık grubun üyesi değil.',
+        'settle_before_leaving' => settleBeforeLeavingMessage,
+        'only_owner_can_remove' => 'Üyeleri yalnızca grubu kuran çıkarabilir.',
+        _ => saveErrorMessageFor(error),
+      };

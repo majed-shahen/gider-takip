@@ -126,6 +126,82 @@ class FakeGroupsRepository with FakeCalls implements GroupsRepository {
     return group.id;
   }
 
+  /// Settlements recorded by [addSettlement], in order.
+  final settlements =
+      <({String groupId, String from, String to, int amount})>[];
+
+  @override
+  Future<void> addSettlement({
+    required String groupId,
+    required String fromUserId,
+    required String toUserId,
+    required int amountKurus,
+    required String createdBy,
+  }) async {
+    await before();
+    final group = _group(groupId);
+    settlements.add((
+      groupId: groupId,
+      from: fromUserId,
+      to: toUserId,
+      amount: amountKurus,
+    ));
+    // Like group_balances: sent counts +, received counts −.
+    group.nets[fromUserId] = (group.nets[fromUserId] ?? 0) + amountKurus;
+    group.nets[toUserId] = (group.nets[toUserId] ?? 0) - amountKurus;
+  }
+
+  @override
+  Future<void> leaveGroup(String groupId) async {
+    await before();
+    final userId = _caller();
+    final group = _group(groupId);
+    // Like leave_group (0003 + 0011).
+    if ((group.nets[userId] ?? 0) != 0) {
+      throw const PostgrestException(message: 'settle_before_leaving');
+    }
+    final wasOwner = group.members.any((m) => m.userId == userId && m.isOwner);
+    _setLeft(group, userId);
+    if (wasOwner) {
+      final i = group.members.indexWhere((m) => m.isCurrent);
+      if (i >= 0) {
+        final m = group.members[i];
+        group.members[i] = GroupMember(
+          userId: m.userId,
+          displayName: m.displayName,
+          isOwner: true,
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> removeMember(String groupId, String userId) async {
+    await before();
+    final group = _group(groupId);
+    final caller = _caller();
+    if (!group.members.any((m) => m.userId == caller && m.isOwner)) {
+      throw const PostgrestException(message: 'only_owner_can_remove');
+    }
+    _setLeft(group, userId);
+  }
+
+  FakeGroup _group(String id) => groups.firstWhere((g) => g.id == id);
+
+  void _setLeft(FakeGroup group, String userId) {
+    final i = group.members.indexWhere(
+      (m) => m.userId == userId && m.isCurrent,
+    );
+    if (i < 0) throw const PostgrestException(message: 'not_a_member');
+    final m = group.members[i];
+    group.members[i] = GroupMember(
+      userId: m.userId,
+      displayName: m.displayName,
+      isOwner: false,
+      leftAt: DateTime.now(),
+    );
+  }
+
   String _caller() =>
       currentUserId() ??
       (throw const PostgrestException(message: 'not_signed_in'));
