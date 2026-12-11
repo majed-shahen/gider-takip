@@ -10,17 +10,21 @@ import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
+import 'package:mobile/features/groups/providers/groups_providers.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
 
 import 'fake_data_repositories.dart';
+import 'fake_groups_repository.dart';
 import 'sample_bills.dart';
 import 'sample_budget_limits.dart';
 import 'sample_expenses.dart';
+import 'sample_groups.dart';
 
 export 'fake_data_repositories.dart';
+export 'fake_groups_repository.dart';
 
 /// The test account, already registered in every [FakeBackend].
 const testEmail = 'majed@example.com';
@@ -47,6 +51,7 @@ class FakeBackend {
     bills.billsOf(testUserId).addAll(buildSampleBills(now));
     bills.recurringOf(testUserId).addAll(sampleRecurringExpenses);
     budget.of(testUserId).addAll(sampleBudgetLimits);
+    groups.groups.addAll(buildSampleGroups(testUserId));
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
     if (signedIn) {
@@ -60,6 +65,13 @@ class FakeBackend {
   late final bills = FakeBillsRepository(expenses);
   final budget = FakeBudgetRepository();
   late final receipts = FakeReceiptRepository(expenses);
+  late final groups = FakeGroupsRepository(
+    currentUserId: () => auth.currentUser?.id,
+    displayName: (id) => profiles.rows[id]?.displayName ?? id,
+  );
+
+  /// Texts sent to the share sheet (share_plus is replaced in tests).
+  final sharedTexts = <String>[];
 
   /// The phone's cameras. Default: none, so Fiş tara shows "Kamera
   /// bulunamadı". Tests can replace it (e.g. to count camera starts).
@@ -72,6 +84,8 @@ class FakeBackend {
     billsRepositoryProvider.overrideWithValue(bills),
     budgetRepositoryProvider.overrideWithValue(budget),
     receiptRepositoryProvider.overrideWithValue(receipts),
+    groupsRepositoryProvider.overrideWithValue(groups),
+    shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
   ];
 

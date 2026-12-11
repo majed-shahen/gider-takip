@@ -15,6 +15,7 @@ rebuild each one as Flutter widgets.
 | warningText | #B85410 | warning text on white |
 | warningSoft | #FCEBDD | warning banner background |
 | danger | #C2362B | limit exceeded, debts |
+| dangerSoft | #FBE4E2 | background of a "you owe" pill (Ortak Ev: "-₺120"; text #A12A20) |
 | background | #F6F7F5 | screen background |
 | surface | #FFFFFF | cards |
 | border | #E3E8E5 | card borders |
