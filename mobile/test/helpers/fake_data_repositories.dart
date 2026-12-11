@@ -44,6 +44,7 @@ Expense _withId(Expense e, String id) => Expense(
   note: e.note,
   badge: e.badge,
   billId: e.billId,
+  billType: e.billType,
   recurringId: e.recurringId,
 );
 
@@ -230,7 +231,9 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   final FakeExpenseRepository _expenses;
 
   /// What the "function" answers for the next scans.
-  ScannedReceipt nextAnswer = const ScannedReceipt(status: ScanStatus.unreadable);
+  ScannedReceipt nextAnswer = const ScannedReceipt(
+    status: ScanStatus.unreadable,
+  );
 
   /// When set, scan() throws this instead of answering.
   Object? scanError;

@@ -1,3 +1,4 @@
+import 'package:mobile/core/models/bill_type.dart';
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/utils/date_utils.dart';
@@ -26,6 +27,7 @@ List<Expense> buildSampleExpenses(DateTime now) {
     String? badge,
     ExpenseOwner owner = ExpenseOwner.me,
     String? billId,
+    BillType? billType,
     String? recurringId,
   }) {
     return Expense(
@@ -38,6 +40,7 @@ List<Expense> buildSampleExpenses(DateTime now) {
       source: source,
       badge: badge,
       billId: billId,
+      billType: billType,
       recurringId: recurringId,
     );
   }
@@ -68,9 +71,9 @@ List<Expense> buildSampleExpenses(DateTime now) {
       ExpenseCategory.fatura,
       1,
       ExpenseSource.manual,
-      badge: 'El',
       owner: ExpenseOwner.shared,
       billId: sampleElektrikBillId,
+      billType: BillType.elektrik,
     ),
     sample(
       '4',
@@ -124,9 +127,9 @@ List<Expense> buildSampleExpenses(DateTime now) {
       ExpenseCategory.fatura,
       8,
       ExpenseSource.manual,
-      badge: 'Dğ',
       owner: ExpenseOwner.shared,
       billId: sampleDogalgazBillId,
+      billType: BillType.dogalgaz,
     ),
     sample(
       '8',

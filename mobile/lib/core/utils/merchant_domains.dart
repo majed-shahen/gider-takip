@@ -13,7 +13,10 @@ const List<({List<String> aliases, String domain})> _chains = [
   (aliases: ['bim'], domain: 'bim.com.tr'),
   (aliases: ['sok'], domain: 'sokmarket.com.tr'),
   (aliases: ['a101'], domain: 'a101.com.tr'),
-  (aliases: ['carrefoursa', 'carrefour sa', 'carrefour'], domain: 'carrefoursa.com'),
+  (
+    aliases: ['carrefoursa', 'carrefour sa', 'carrefour'],
+    domain: 'carrefoursa.com',
+  ),
   (aliases: ['file'], domain: 'file.com.tr'),
   (aliases: ['metro'], domain: 'metro-tr.com'),
   (aliases: ['getir'], domain: 'getir.com'),

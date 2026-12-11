@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/core/errors/error_messages.dart';
+import 'package:mobile/core/models/bill_type.dart';
+import 'package:mobile/core/widgets/expense_list_tile.dart';
 
 import 'helpers/amount_input.dart';
 import 'helpers/fake_backend.dart';
@@ -64,6 +66,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('İnternet faturası'), findsOneWidget);
+    // With the İnternet icon (wifi), like on Faturalar.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ExpenseListTile, 'İnternet faturası'),
+        matching: find.byIcon(BillType.internet.icon),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('-₺265,00'), findsOneWidget);
     // ₺22.000 − ₺13.680 − ₺265 = ₺8.055,00
     expect(find.text('₺8.055,00'), findsOneWidget);

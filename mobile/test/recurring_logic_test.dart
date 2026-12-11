@@ -144,4 +144,19 @@ void main() {
       ["10'u", "11'i", "16'sı", "20'si", "23'ü", "29'u", "30'u", "31'i"],
     );
   });
+
+  test('a paid bill\'s expense carries the bill type, no text badge', () {
+    final bill = Bill(
+      id: 'b1',
+      type: BillType.su,
+      amountKurus: 21000,
+      dueDate: DateTime(2026, 12, 5),
+      owner: ExpenseOwner.me,
+    );
+    final e = expenseForPaidBill(bill, DateTime(2026, 12, 3, 14), id: 'e1');
+    expect(e.billId, 'b1');
+    expect(e.billType, BillType.su);
+    expect(e.badge, isNull);
+    expect(e.category, ExpenseCategory.fatura);
+  });
 }

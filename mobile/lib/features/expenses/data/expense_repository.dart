@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/data/category_lookup.dart';
+import '../../../core/models/bill_type.dart';
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/debug_log.dart';
@@ -32,10 +33,11 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   static const _table = 'expenses';
 
-  /// The columns [expenseFromRow] needs; the category key comes along.
+  /// The columns [expenseFromRow] needs; the category key and, for a paid
+  /// bill, the bill's type come along (embedded through the foreign keys).
   static const _columns =
       'id, title, amount_kurus, spent_at, note, badge, source, group_id, '
-      'bill_id, recurring_id, categories(key)';
+      'bill_id, recurring_id, categories(key), bills(type)';
 
   @override
   Future<List<Expense>> fetchPersonal(String userId) =>
@@ -93,6 +95,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 /// A public.expenses row (with embedded `categories(key)`) → [Expense].
 Expense expenseFromRow(Map<String, dynamic> row) {
   final category = row['categories'] as Map<String, dynamic>?;
+  final bill = row['bills'] as Map<String, dynamic>?;
   return Expense(
     id: row['id'] as String,
     title: row['title'] as String,
@@ -106,6 +109,7 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     note: row['note'] as String?,
     badge: row['badge'] as String?,
     billId: row['bill_id'] as String?,
+    billType: BillType.fromName(bill?['type'] as String?),
     recurringId: row['recurring_id'] as String?,
   );
 }

@@ -12,7 +12,11 @@ import 'package:mobile/features/expenses/data/expense_repository.dart';
 
 void main() {
   group('expenseFromRow (public.expenses → Expense)', () {
-    Map<String, dynamic> row({String? key = 'market', String? groupId}) => {
+    Map<String, dynamic> row({
+      String? key = 'market',
+      String? groupId,
+      String? billType,
+    }) => {
       'id': '1b2c',
       'title': 'ŞOK Market',
       'amount_kurus': 18340,
@@ -21,9 +25,11 @@ void main() {
       'badge': 'ŞOK',
       'source': 'receipt',
       'group_id': groupId,
-      'bill_id': null,
+      'bill_id': billType == null ? null : 'b1',
       'recurring_id': null,
       'categories': key == null ? null : {'key': key},
+      // Embedded bills(type): null when the expense has no bill.
+      'bills': billType == null ? null : {'type': billType},
     };
 
     test('maps every column', () {
@@ -49,6 +55,15 @@ void main() {
         expenseFromRow(row(key: 'sebzeMeyve')).category,
         ExpenseCategory.sebzeMeyve,
       );
+    });
+
+    test('a paid bill brings its type; other expenses have none', () {
+      final paid = expenseFromRow(row(key: 'fatura', billType: 'dogalgaz'));
+      expect(paid.billId, 'b1');
+      expect(paid.billType, BillType.dogalgaz);
+      expect(expenseFromRow(row()).billType, isNull);
+      // A type this app version doesn't know: no bill icon, not a crash.
+      expect(expenseFromRow(row(billType: 'yeniTur')).billType, isNull);
     });
 
     test('a group expense is shared', () {

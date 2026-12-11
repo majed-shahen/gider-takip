@@ -69,8 +69,8 @@ Expense expenseForPaidBill(Bill bill, DateTime today, {required String id}) =>
       date: dateOnly(today),
       owner: bill.owner,
       source: ExpenseSource.manual,
-      badge: bill.type.badge,
       billId: bill.id,
+      billType: bill.type,
     );
 
 /// "Her ayın 1'i", "Her ayın 6'sı", "Her ayın 20'si" …

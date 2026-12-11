@@ -1,3 +1,4 @@
+import 'bill_type.dart';
 import 'expense_category.dart';
 
 /// Where an expense came from.
@@ -29,6 +30,7 @@ class Expense {
     this.note,
     this.badge,
     this.billId,
+    this.billType,
     this.recurringId,
   });
 
@@ -43,12 +45,16 @@ class Expense {
   final ExpenseSource source;
   final String? note;
 
-  /// Short text for the icon tile, e.g. "ŞOK". When null the category icon
-  /// is shown instead.
+  /// Short text for the icon tile, e.g. "ŞOK". Shown only for receipt
+  /// expenses from shops without a logo (see ExpenseLeadingTile).
   final String? badge;
 
   /// Set when this expense was created by paying a bill.
   final String? billId;
+
+  /// That bill's type (read from the linked bill), for its icon. Null for
+  /// expenses not linked to a bill.
+  final BillType? billType;
 
   /// Set when this expense was generated from a recurring expense (rent...).
   final String? recurringId;

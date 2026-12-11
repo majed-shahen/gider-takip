@@ -81,7 +81,9 @@ class SupabaseBillsRepository implements BillsRepository {
       params: {
         'p_bill_id': bill.id,
         'p_title': paidBillTitle(bill),
-        'p_badge': bill.type.badge,
+        // No text badge: the expense shows the bill type's icon, read
+        // from the linked bill (expenseFromRow).
+        'p_badge': null,
       },
     ) as String,
   );
