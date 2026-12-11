@@ -44,7 +44,12 @@ void main() {
       expect(scanErrorFromCode('image_too_large'), ScanError.imageTooLarge);
       expect(scanErrorFromCode('model_timeout'), ScanError.timeout);
       expect(scanErrorFromCode('not_signed_in'), ScanError.notSignedIn);
-      for (final code in ['model_failed', 'server_error', 'bad_image_path', null]) {
+      for (final code in [
+        'model_failed',
+        'server_error',
+        'bad_image_path',
+        null,
+      ]) {
         expect(scanErrorFromCode(code), ScanError.failed, reason: '$code');
       }
     });
@@ -52,22 +57,30 @@ void main() {
     test('the code is read from the FunctionException body', () {
       expect(
         functionErrorCode(
-          const FunctionException(status: 429, details: {'error': 'daily_limit'}),
+          const FunctionException(
+            status: 429,
+            details: {'error': 'daily_limit'},
+          ),
         ),
         'daily_limit',
       );
       expect(
-        functionErrorCode(const FunctionException(status: 500, details: 'oops')),
+        functionErrorCode(
+          const FunctionException(status: 500, details: 'oops'),
+        ),
         isNull,
       );
     });
 
-    test('every error has a Turkish message; network reuses the shared one', () {
-      for (final error in ScanError.values) {
-        expect(scanErrorMessage(error), isNotEmpty);
-      }
-      expect(scanErrorMessage(ScanError.network), networkErrorMessage);
-    });
+    test(
+      'every error has a Turkish message; network reuses the shared one',
+      () {
+        for (final error in ScanError.values) {
+          expect(scanErrorMessage(error), isNotEmpty);
+        }
+        expect(scanErrorMessage(ScanError.network), networkErrorMessage);
+      },
+    );
   });
 
   group('photo rules', () {
@@ -102,7 +115,11 @@ void main() {
         expect(
           () => parseScanAnswer(data),
           throwsA(
-            isA<ScanException>().having((e) => e.error, 'error', ScanError.failed),
+            isA<ScanException>().having(
+              (e) => e.error,
+              'error',
+              ScanError.failed,
+            ),
           ),
         );
       }
@@ -127,6 +144,18 @@ void main() {
       expect(items.first['position'], 1);
       expect(items.first['normalized_name'], 'sut 1l');
       expect(items.last['quantity'], 2.0);
+      // All "Ben": no group.
+      expect(params['p_group_id'], isNull);
+    });
+
+    test('with "Ortak" items the group goes along (p_group_id, 0011)', () {
+      final params = saveReceiptParams(
+        receiptId: 'r1',
+        receipt: parseScanAnswer(okAnswer()),
+        imagePath: 'u1/r1.jpg',
+        groupId: 'g1',
+      );
+      expect(params['p_group_id'], 'g1');
     });
 
     test('no date on the receipt → null (the database uses the save time)', () {

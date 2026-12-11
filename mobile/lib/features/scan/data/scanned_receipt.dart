@@ -61,7 +61,7 @@ class ScannedItem {
 
   final ExpenseCategory category;
 
-  /// "Ortak" on Tarama Sonucu (needs a group; always false until phase 3).
+  /// "Ortak" on Tarama Sonucu: bought for the group (needs a group).
   final bool shared;
 
   final ScanWarning? warning;
@@ -80,6 +80,18 @@ class ScannedItem {
     shared: shared ?? this.shared,
     // An edit by the user answers the warning.
     warning: null,
+  );
+
+  /// Ben ↔ Ortak. Unlike [copyWith] it keeps the warning: who the item is
+  /// for says nothing about whether it was read right.
+  ScannedItem withShared(bool shared) => ScannedItem(
+    name: name,
+    rawName: rawName,
+    quantity: quantity,
+    totalKurus: totalKurus,
+    category: category,
+    shared: shared,
+    warning: warning,
   );
 
   factory ScannedItem.fromJson(Map<String, dynamic> json) {

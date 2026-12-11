@@ -8,6 +8,7 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/uuid.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_draft.dart';
 import '../data/receipt_repository.dart';
 import '../data/scan_error.dart';
@@ -65,7 +66,11 @@ class ScanFound extends ScanWithPhoto {
 /// Saved: the expense exists and the photo belongs to the receipt (it must
 /// not be deleted when the screens close).
 class ScanSaved extends ScanWithPhoto {
-  const ScanSaved(super.photo, {required this.itemCount, required this.paidKurus});
+  const ScanSaved(
+    super.photo, {
+    required this.itemCount,
+    required this.paidKurus,
+  });
 
   final int itemCount;
 
@@ -182,15 +187,18 @@ class ScanController extends Notifier<ScanState> {
   }
 
   /// Saves the reviewed receipt (Tarama Sonucu → Kaydet) and reloads the
-  /// expenses so Home shows it. Throws if it couldn't be saved; the state
-  /// then stays [ScanFound] and Kaydet can be tapped again.
-  Future<void> save(ReceiptDraft draft) async {
+  /// expenses so Home shows it. The "Ortak" items go to [groupId] (needed
+  /// when there are any). Throws if it couldn't be saved; the state then
+  /// stays [ScanFound] and Kaydet can be tapped again.
+  Future<void> save(ReceiptDraft draft, {String? groupId}) async {
     final found = state;
     if (found is! ScanFound) return;
+    final shared = draft.hasShared;
     await _repo.save(
       receiptId: found.receiptId,
       receipt: draft.toReceipt(),
       imagePath: found.imagePath,
+      groupId: shared ? groupId : null,
     );
     if (!ref.mounted) return;
     state = ScanSaved(
@@ -199,6 +207,8 @@ class ScanController extends Notifier<ScanState> {
       paidKurus: draft.paidKurus,
     );
     ref.invalidate(expensesProvider);
+    // The group's balances changed.
+    if (shared) ref.invalidate(myGroupsProvider);
   }
 
   /// The user came back from Tarama Sonucu without saving: the photo isn't
@@ -225,6 +235,4 @@ class ScanController extends Notifier<ScanState> {
 
 /// Lives while Fiş tara (and Tarama Sonucu on top of it) is open.
 final scanControllerProvider =
-    NotifierProvider.autoDispose<ScanController, ScanState>(
-      ScanController.new,
-    );
+    NotifierProvider.autoDispose<ScanController, ScanState>(ScanController.new);

@@ -332,7 +332,8 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   final photos = <String>{};
   final deleted = <String>[];
   final scanned = <String>[];
-  final saved = <String, ({ScannedReceipt receipt, String imagePath})>{};
+  final saved =
+      <String, ({ScannedReceipt receipt, String imagePath, String? groupId})>{};
   int _nextId = 1;
 
   @override
@@ -367,31 +368,66 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     required String receiptId,
     required ScannedReceipt receipt,
     required String imagePath,
+    String? groupId,
   }) async {
     await before();
+    final userId = imagePath.split('/').first;
     final id = 'expense-$receiptId';
     // Like save_receipt: the same id again changes nothing.
-    if (saved.containsKey(receiptId)) return id;
-    saved[receiptId] = (receipt: receipt, imagePath: imagePath);
+    if (saved.containsKey(receiptId)) return savedIds[receiptId]!;
     final split = splitReceipt(
       receipt.items,
       discountKurus: receipt.discountKurus,
     );
-    _expenses
-        .of(imagePath.split('/').first)
-        .insert(
-          0,
-          Expense(
-            id: id,
-            title: receipt.merchant,
-            amountKurus: split.mineKurus,
-            category: split.mine!.category,
-            date: receipt.purchasedAt ?? DateTime.now(),
-            owner: ExpenseOwner.me,
-            source: ExpenseSource.receipt,
-            badge: receipt.badge,
-          ),
-        );
-    return id;
+    final shared = split.shared;
+    if (receipt.items.any((i) => i.shared) && groupId == null) {
+      throw const PostgrestException(message: 'shared_items_need_group');
+    }
+    String? groupExpenseId;
+    if (shared != null) {
+      // Through add_group_expense, like 0011 (refuses a non-member).
+      final groupExpense = await _expenses.addGroupExpense(
+        userId,
+        groupId!,
+        Expense(
+          id: '',
+          title: receipt.merchant,
+          amountKurus: shared.amountKurus,
+          category: shared.category,
+          date: receipt.purchasedAt ?? DateTime.now(),
+          owner: ExpenseOwner.shared,
+          source: ExpenseSource.receipt,
+          badge: receipt.badge,
+        ),
+      );
+      groupExpenseId = groupExpense.id;
+    }
+    saved[receiptId] = (
+      receipt: receipt,
+      imagePath: imagePath,
+      groupId: groupId,
+    );
+    final mine = split.mine;
+    if (mine != null) {
+      _expenses
+          .of(userId)
+          .insert(
+            0,
+            Expense(
+              id: id,
+              title: receipt.merchant,
+              amountKurus: mine.amountKurus,
+              category: mine.category,
+              date: receipt.purchasedAt ?? DateTime.now(),
+              owner: ExpenseOwner.me,
+              source: ExpenseSource.receipt,
+              badge: receipt.badge,
+            ),
+          );
+    }
+    return savedIds[receiptId] = mine != null ? id : groupExpenseId!;
   }
+
+  /// receipt id → the expense id save returned.
+  final savedIds = <String, String>{};
 }

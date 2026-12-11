@@ -24,13 +24,16 @@ abstract class ReceiptRepository {
   /// harmless (it's in the user's own private folder).
   Future<void> deletePhoto(String imagePath);
 
-  /// Saves the reviewed receipt, its items and its personal expense in one
-  /// transaction (save_receipt, 0010) and returns the expense id. Saving the
-  /// same [receiptId] again returns the same expense (safe to retry).
+  /// Saves the reviewed receipt, its items, the personal expense (Ben
+  /// items) and the group expense of [groupId] (Ortak items, split equally)
+  /// in one transaction (save_receipt, 0011). Returns the personal expense
+  /// id, or the group one when every item is Ortak. Saving the same
+  /// [receiptId] again returns the same expense (safe to retry).
   Future<String> save({
     required String receiptId,
     required ScannedReceipt receipt,
     required String imagePath,
+    String? groupId,
   });
 }
 
@@ -99,6 +102,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
     required String receiptId,
     required ScannedReceipt receipt,
     required String imagePath,
+    String? groupId,
   }) => logErrors('ReceiptRepository.save', () async {
     final id = await _db.rpc(
       'save_receipt',
@@ -106,6 +110,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
         receiptId: receiptId,
         receipt: receipt,
         imagePath: imagePath,
+        groupId: groupId,
       ),
     );
     return id as String;
@@ -131,11 +136,12 @@ ScannedReceipt parseScanAnswer(Object? data) {
   }
 }
 
-/// The save_receipt arguments (0010_receipt_scanning.sql).
+/// The save_receipt arguments (0010, and p_group_id from 0011).
 Map<String, Object?> saveReceiptParams({
   required String receiptId,
   required ScannedReceipt receipt,
   required String imagePath,
+  String? groupId,
 }) => {
   'p_id': receiptId,
   'p_merchant': receipt.merchant,
@@ -147,4 +153,6 @@ Map<String, Object?> saveReceiptParams({
   'p_image_path': imagePath,
   'p_ai_model': receipt.model,
   'p_items': receiptItemRows(receipt.items),
+  // The group the "Ortak" items go to; null when every item is "Ben".
+  'p_group_id': groupId,
 };

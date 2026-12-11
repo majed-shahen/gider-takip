@@ -11,12 +11,16 @@ class SaveButton extends StatelessWidget {
     required this.onPressed,
     required this.saving,
     this.errorText,
+    this.label = 'Kaydet',
   });
 
   /// Null disables the button (e.g. invalid amount).
   final VoidCallback? onPressed;
   final bool saving;
   final String? errorText;
+
+  /// The button text, e.g. "Kaydet ve böl".
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,7 @@ class SaveButton extends StatelessWidget {
         ],
         FilledButton(
           onPressed: saving ? null : onPressed,
-          child: Text(saving ? 'Kaydediliyor…' : 'Kaydet'),
+          child: Text(saving ? 'Kaydediliyor…' : label),
         ),
       ],
     );

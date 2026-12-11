@@ -187,31 +187,30 @@ void main() {
     });
   });
 
-  group('allocateDiscount', () {
-    test('parts add up to the discount exactly', () {
-      final shares = allocateDiscount([
-        1500,
-        3850,
-        4275,
-        12990,
-        8990,
-        6400,
-      ], 1001);
-      expect(shares.fold(0, (s, x) => s + x), 1001);
-      // Roughly proportional: the biggest item gets the biggest share.
-      expect(shares[3], greaterThan(shares[0]));
+  group('splitDiscount (like save_receipt, 0011)', () {
+    test('the rls_check receipt: Ben 107, Ortak 392 + the leftover kuruş', () {
+      // Ben 3850, Ortak 12990 + 1000, ₺5,00 off. 500*3850/17840 = 107,
+      // 500*13990/17840 = 392; 1 kuruş left → the larger side (Ortak).
+      expect(splitDiscount(3850, 13990, 500), (mine: 107, shared: 393));
     });
 
-    test('leftover kuruş go to the largest remainders, ties to the first', () {
-      expect(allocateDiscount([100, 100, 100], 100), [34, 33, 33]);
-      expect(allocateDiscount([100, 200], 1), [0, 1]);
+    test('a tie: the leftover kuruş go to Ben', () {
+      expect(splitDiscount(100, 100, 1), (mine: 1, shared: 0));
+      expect(splitDiscount(100, 100, 3), (mine: 2, shared: 1));
     });
 
-    test('no discount, empty receipt, discount above total', () {
-      expect(allocateDiscount([500, 700], 0), [0, 0]);
-      expect(allocateDiscount([], 300), isEmpty);
-      expect(allocateDiscount([0, 0], 300), [0, 0]);
-      expect(allocateDiscount([500, 700], 5000), [500, 700]);
+    test('the two parts always add up to the discount', () {
+      for (final (m, sh, d) in [(1, 2, 1), (999, 1, 7), (0, 500, 30)]) {
+        final r = splitDiscount(m, sh, d);
+        expect(r.mine + r.shared, d);
+      }
+    });
+
+    test('no discount, nothing bought, discount above the total', () {
+      expect(splitDiscount(500, 700, 0), (mine: 0, shared: 0));
+      expect(splitDiscount(0, 0, 300), (mine: 0, shared: 0));
+      expect(splitDiscount(500, 700, 5000), (mine: 500, shared: 700));
+      expect(splitDiscount(500, 0, 100), (mine: 100, shared: 0));
     });
   });
 
@@ -243,6 +242,32 @@ void main() {
       ];
       final split = splitReceipt(items, discountKurus: 1001);
       expect(split.mineKurus + split.sharedKurus, 38005 - 1001);
+    });
+
+    test('the same numbers as save_receipt in rls_check (0011)', () {
+      final split = splitReceipt([
+        const ScannedItem(
+          name: 'Süt 1L',
+          totalKurus: 3850,
+          category: ExpenseCategory.market,
+        ),
+        const ScannedItem(
+          name: 'Deterjan 3kg',
+          totalKurus: 12990,
+          category: ExpenseCategory.temizlik,
+          shared: true,
+        ),
+        const ScannedItem(
+          name: 'Ekmek',
+          totalKurus: 1000,
+          category: ExpenseCategory.market,
+          shared: true,
+        ),
+      ], discountKurus: 500);
+      expect(split.mineKurus, 3743);
+      expect(split.sharedKurus, 13597);
+      expect(split.shared!.category, ExpenseCategory.temizlik);
+      expect(split.shared!.itemCount, 2);
     });
 
     test('a ₺0 part is skipped; ties go to the earlier item', () {

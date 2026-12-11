@@ -76,7 +76,12 @@ class ReceiptDraft {
   ReceiptDraft updateItem(int index, ScannedItem item) =>
       _copy(items: [...items]..[index] = item);
 
-  ReceiptDraft removeItem(int index) => _copy(items: [...items]..removeAt(index));
+  /// Item [index] becomes "Ortak" ([shared]) or "Ben".
+  ReceiptDraft setShared(int index, bool shared) =>
+      _copy(items: [...items]..[index] = items[index].withShared(shared));
+
+  ReceiptDraft removeItem(int index) =>
+      _copy(items: [...items]..removeAt(index));
 
   ReceiptDraft addItem(ScannedItem item) => _copy(items: [...items, item]);
 
@@ -99,6 +104,9 @@ class ReceiptDraft {
   /// no printed total to compare with).
   String? get mismatchMessage =>
       totalMissing ? null : receiptMismatchMessage(check);
+
+  /// Some items are "Ortak": saving needs a group.
+  bool get hasShared => items.any((i) => i.shared);
 
   /// "Benim payım" / "Ortak".
   ReceiptSplit get split => splitReceipt(items, discountKurus: discountKurus);

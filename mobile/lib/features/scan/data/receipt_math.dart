@@ -46,32 +46,6 @@ String? receiptMismatchMessage(ReceiptCheck check) {
       'yanlış okunan ürünü düzelt.';
 }
 
-/// Splits [discountKurus] over [amounts] in proportion to each amount, in
-/// whole kuruş, so the parts add up to the discount exactly.
-///
-/// Largest remainder method: everyone gets the rounded-down share, then the
-/// leftover kuruş go one by one to the largest remainders (ties: earlier
-/// item first). A discount larger than the total is capped at the total.
-List<int> allocateDiscount(List<int> amounts, int discountKurus) {
-  assert(discountKurus >= 0);
-  final total = amounts.fold(0, (sum, a) => sum + a);
-  if (total == 0 || discountKurus == 0) return [for (final _ in amounts) 0];
-  final discount = discountKurus > total ? total : discountKurus;
-
-  final shares = [for (final a in amounts) a * discount ~/ total];
-  final remainders = [
-    for (final (i, a) in amounts.indexed) (i, a * discount % total),
-  ]..sort((x, y) => y.$2 != x.$2 ? y.$2.compareTo(x.$2) : x.$1.compareTo(y.$1));
-
-  var leftover = discount - shares.fold(0, (sum, s) => sum + s);
-  for (final (i, _) in remainders) {
-    if (leftover == 0) break;
-    shares[i]++;
-    leftover--;
-  }
-  return shares;
-}
-
 /// The "Ben" or "Ortak" part of a receipt: what becomes one expense.
 class ReceiptPart {
   const ReceiptPart({
@@ -102,18 +76,45 @@ class ReceiptSplit {
   int get sharedKurus => shared?.amountKurus ?? 0;
 }
 
+/// How save_receipt (0011) splits [discountKurus] between the Ben side
+/// ([mineTotal]) and the Ortak side ([sharedTotal]): in proportion to the two
+/// totals, each rounded down, and the leftover kuruş to the larger side (Ben
+/// on a tie). A discount larger than the items is capped at their total.
+({int mine, int shared}) splitDiscount(
+  int mineTotal,
+  int sharedTotal,
+  int discountKurus,
+) {
+  assert(discountKurus >= 0);
+  final total = mineTotal + sharedTotal;
+  if (total == 0 || discountKurus == 0) return (mine: 0, shared: 0);
+  final discount = discountKurus > total ? total : discountKurus;
+  final mine = discount * mineTotal ~/ total;
+  final shared = discount * sharedTotal ~/ total;
+  return mineTotal >= sharedTotal
+      ? (mine: discount - shared, shared: shared)
+      : (mine: mine, shared: discount - mine);
+}
+
+/// Decision 2: the Ben items become a personal expense and the Ortak items
+/// a group expense, each after its side's part of the receipt discount
+/// ([splitDiscount]). The same numbers save_receipt (0011) saves.
 ReceiptSplit splitReceipt(List<ScannedItem> items, {int discountKurus = 0}) {
-  final discounts = allocateDiscount([
-    for (final i in items) i.totalKurus,
-  ], discountKurus);
+  int totalOf(bool shared) => items
+      .where((i) => i.shared == shared)
+      .fold(0, (sum, i) => sum + i.totalKurus);
+  final mineTotal = totalOf(false);
+  final sharedTotal = totalOf(true);
+  final discount = splitDiscount(mineTotal, sharedTotal, discountKurus);
 
   ReceiptPart? part(bool shared) {
-    var amount = 0;
+    final amount = shared
+        ? sharedTotal - discount.shared
+        : mineTotal - discount.mine;
     var count = 0;
     ScannedItem? top;
-    for (final (index, item) in items.indexed) {
+    for (final item in items) {
       if (item.shared != shared) continue;
-      amount += item.totalKurus - discounts[index];
       count++;
       // Strictly greater: on a tie the earlier item wins.
       if (top == null || item.totalKurus > top.totalKurus) top = item;

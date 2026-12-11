@@ -35,7 +35,8 @@ void main() {
   tearDown(() => container.dispose());
 
   ScanState state() => container.read(scanControllerProvider);
-  ScanController controller() => container.read(scanControllerProvider.notifier);
+  ScanController controller() =>
+      container.read(scanControllerProvider.notifier);
 
   test('starts idle', () {
     expect(state(), isA<ScanIdle>());
@@ -88,18 +89,21 @@ void main() {
     expect(receipts.photos, isEmpty);
   });
 
-  test('timeout → Failed with retry; retry sends the same photo again', () async {
-    receipts.scanError = const ScanException(ScanError.timeout);
-    await controller().scanPhoto(photo, 'jpg');
-    expect((state() as ScanFailed).canRetry, isTrue);
+  test(
+    'timeout → Failed with retry; retry sends the same photo again',
+    () async {
+      receipts.scanError = const ScanException(ScanError.timeout);
+      await controller().scanPhoto(photo, 'jpg');
+      expect((state() as ScanFailed).canRetry, isTrue);
 
-    receipts.scanError = null;
-    receipts.nextAnswer = parseScanAnswer(okAnswer());
-    await controller().retry();
+      receipts.scanError = null;
+      receipts.nextAnswer = parseScanAnswer(okAnswer());
+      await controller().retry();
 
-    expect(state(), isA<ScanFound>());
-    expect(receipts.scanned, hasLength(2));
-  });
+      expect(state(), isA<ScanFound>());
+      expect(receipts.scanned, hasLength(2));
+    },
+  );
 
   test('no connection while uploading → network error, nothing left', () async {
     receipts.failNext = const SocketException('offline');
@@ -204,12 +208,50 @@ void main() {
       expect(receipt.title, 'ŞOK Market');
     });
 
+    test('"Ortak" items go to the group: two expenses, my share', () async {
+      await FakeBackend.loaded(container);
+      final scan = await found();
+      final items = scan.receipt.items;
+      final draft = ReceiptDraft.fromScan(scan.receipt).setShared(1, true);
+
+      await controller().save(draft, groupId: 'group-kuzeykent');
+
+      expect(receipts.saved[scan.receiptId]!.groupId, 'group-kuzeykent');
+      final group = backend.expenses.groupRows.single;
+      expect(group.expense.amountKurus, items[1].totalKurus);
+      expect(group.expense.source, ExpenseSource.receipt);
+
+      // Reloaded: the Ben part, and my share of the Ortak part.
+      final expenses = await container.read(expensesProvider.future);
+      expect(
+        expenses.any(
+          (e) => e.groupId == null && e.amountKurus == items[0].totalKurus,
+        ),
+        isTrue,
+      );
+      final mine = expenses.singleWhere((e) => e.groupId == 'group-kuzeykent');
+      expect(mine.myAmountKurus, group.shares[testUserId]);
+    });
+
+    test('no "Ortak" items: no group is sent', () async {
+      final scan = await found();
+      await controller().save(
+        ReceiptDraft.fromScan(scan.receipt),
+        groupId: 'group-kuzeykent',
+      );
+      expect(receipts.saved[scan.receiptId]!.groupId, isNull);
+      expect(backend.expenses.groupRows, isEmpty);
+    });
+
     test('a failed save keeps Found; the retry uses the same id', () async {
       final scan = await found();
       final draft = ReceiptDraft.fromScan(scan.receipt);
 
       receipts.failNext = const SocketException('offline');
-      await expectLater(controller().save(draft), throwsA(isA<SocketException>()));
+      await expectLater(
+        controller().save(draft),
+        throwsA(isA<SocketException>()),
+      );
       expect(state(), isA<ScanFound>());
 
       await controller().save(draft);

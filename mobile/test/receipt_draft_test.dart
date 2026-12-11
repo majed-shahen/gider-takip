@@ -77,6 +77,32 @@ void main() {
     expect(edited.items.first.warning, isNull);
   });
 
+  test('Ben ↔ Ortak: the split follows, and a warning stays', () {
+    final draft = designDraft(
+      items: _withItem(
+        0,
+        const ScannedItem(
+          name: 'Ekmek',
+          totalKurus: 1500,
+          category: ExpenseCategory.market,
+          warning: ScanWarning.quantityMismatch,
+        ),
+      ),
+    );
+    expect(draft.hasShared, isFalse);
+
+    final shared = draft.setShared(0, true);
+    expect(shared.edited, isTrue);
+    expect(shared.hasShared, isTrue);
+    expect(shared.items.first.shared, isTrue);
+    // Who it's for doesn't say it was read right.
+    expect(shared.items.first.warning, ScanWarning.quantityMismatch);
+    expect(shared.split.sharedKurus, 1500);
+    expect(shared.split.mineKurus, 38005 - 1500);
+
+    expect(shared.setShared(0, false).hasShared, isFalse);
+  });
+
   test('remove and add items', () {
     var draft = designDraft().removeItem(0);
     expect(draft.items, hasLength(5));
@@ -108,7 +134,8 @@ void main() {
     expect(draft.blockReason, 'Fiyatı okunamayan ürünü düzelt ya da sil.');
 
     expect(
-      draft.updateItem(0, draft.items.first.copyWith(totalKurus: 1500))
+      draft
+          .updateItem(0, draft.items.first.copyWith(totalKurus: 1500))
           .blockReason,
       isNull,
     );

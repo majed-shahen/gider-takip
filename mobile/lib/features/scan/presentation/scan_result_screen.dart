@@ -12,10 +12,16 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/icon_tile.dart';
+import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/merchant_logo.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
+import '../../groups/data/equal_split.dart';
+import '../../groups/data/group.dart';
+import '../../groups/data/groups_repository.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_draft.dart';
+import '../data/receipt_math.dart';
 import '../data/scanned_receipt.dart';
 import '../providers/scan_providers.dart';
 import 'widgets/category_tag.dart';
@@ -38,6 +44,37 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   ReceiptDraft? _draft;
   bool _saving = false;
   String? _saveError;
+
+  /// The group picked for the "Ortak" items (see [_sharedGroup]).
+  String? _groupId;
+
+  /// My groups, or none while they load / after an error. (Read here; the
+  /// build watches myGroupsProvider.)
+  List<GroupDetails> get _groups =>
+      ref.read(myGroupsProvider).value ?? const [];
+
+  /// Where the "Ortak" items go: the picked group, or the only one. Null
+  /// when no item is "Ortak" or no group is picked yet.
+  GroupDetails? _sharedGroup(ReceiptDraft draft) {
+    final groups = _groups;
+    if (!draft.hasShared || groups.isEmpty) return null;
+    if (groups.length == 1) return groups.single;
+    for (final g in groups) {
+      if (g.group.id == _groupId) return g;
+    }
+    return null;
+  }
+
+  /// Why Kaydet can't save yet, or null.
+  String? _blockReason(ReceiptDraft draft) {
+    final reason = draft.blockReason;
+    if (reason != null || _sharedGroup(draft) != null || !draft.hasShared) {
+      return reason;
+    }
+    return _groups.isEmpty
+        ? 'Ortak ürünler için bir grup gerekli.'
+        : 'Ortak ürünler için bir grup seç.';
+  }
 
   @override
   void initState() {
@@ -91,12 +128,17 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (!identical(next, _draft)) _update(next);
   }
 
+  /// "Ortak" tapped while it can't be chosen (no group).
   void _explainShared() {
+    final groups = ref.read(myGroupsProvider);
+    final text = groups.isLoading
+        ? 'Gruplar yükleniyor…'
+        : groups.hasError
+        ? 'Gruplar yüklenemedi.'
+        : OwnerToggle.noGroupHint;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text(OwnerToggle.comingSoonHint)),
-      );
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// Leaving with edits asks first. The photo is deleted by Fiş tara once
@@ -125,18 +167,23 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 
   Future<void> _save(ReceiptDraft draft) async {
     if (_saving) return;
+    final group = _sharedGroup(draft);
     setState(() {
       _saving = true;
       _saveError = null;
     });
     try {
-      await ref.read(scanControllerProvider.notifier).save(draft);
+      await ref
+          .read(scanControllerProvider.notifier)
+          .save(draft, groupId: group?.group.id);
     } catch (error) {
       // Logged by the repository; the review stays so nothing is lost.
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _saveError = saveErrorMessageFor(error);
+        _saveError = groupErrorCode(error) == 'not_a_member'
+            ? 'Artık bu grubun üyesi değilsin.'
+            : saveErrorMessageFor(error);
       });
       return;
     }
@@ -150,7 +197,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         SnackBar(
           content: Text(
             'Fiş kaydedildi · ${draft.items.length} ürün · '
-            '${formatKurus(draft.paidKurus)}',
+            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft.split, group))}'}',
           ),
         ),
       );
@@ -160,6 +207,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   Widget build(BuildContext context) {
     final draft = _draft;
     final scan = ref.watch(scanControllerProvider);
+    // Rebuild when the groups load ("Ortak" is enabled with a group).
+    ref.watch(myGroupsProvider);
     if (draft == null || scan is! ScanWithPhoto) {
       return const Scaffold(body: SizedBox.shrink());
     }
@@ -205,6 +254,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       _itemList(draft),
                       const SizedBox(height: _gap),
                       _SplitSummary(draft: draft),
+                      if (draft.hasShared) _groupSection(draft),
                     ],
                   ),
                 ),
@@ -217,11 +267,12 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                   AppSpacing.screenPaddingBottom,
                 ),
                 child: SaveButton(
-                  onPressed: draft.blockReason == null
+                  onPressed: _blockReason(draft) == null
                       ? () => _save(draft)
                       : null,
                   saving: _saving,
-                  errorText: _saveError ?? draft.blockReason,
+                  errorText: _saveError ?? _blockReason(draft),
+                  label: draft.hasShared ? 'Kaydet ve böl' : 'Kaydet',
                 ),
               ),
             ],
@@ -258,6 +309,48 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     );
   }
 
+  /// With "Ortak" items: "Hangi grup?" (two or more groups) and the line
+  /// "Kuzeykent Evi · 3 kişi · toplam payın ₺…".
+  Widget _groupSection(ReceiptDraft draft) {
+    final groups = _groups;
+    final group = _sharedGroup(draft);
+    return Padding(
+      padding: const EdgeInsets.only(top: _gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (groups.length > 1) ...[
+            LabeledSection(
+              label: 'Hangi grup?',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final g in groups)
+                    CategoryChip(
+                      label: g.group.name,
+                      selected: g == group,
+                      onTap: () => setState(() {
+                        _groupId = g.group.id;
+                        _saveError = null;
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (group != null)
+            Text(
+              '${group.group.name} · ${group.currentMembers.length} kişi · '
+              'toplam payın ${formatKurus(myReceiptShare(draft.split, group))}',
+              style: AppTextStyles.small,
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _itemList(ReceiptDraft draft) {
     return Container(
       decoration: BoxDecoration(
@@ -272,7 +365,12 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
             _ItemRow(
               item: item,
               onTap: () => _editItem(draft, i),
-              onSharedTap: _explainShared,
+              // Without a group "Ortak" can't be chosen; an item that is
+              // already "Ortak" (I left the group meanwhile) can go back.
+              onSharedChanged: _groups.isEmpty && !item.shared
+                  ? null
+                  : (shared) => _update(_draft!.setShared(i, shared)),
+              onSharedDisabledTap: _explainShared,
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.divider),
           ],
@@ -287,6 +385,15 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     );
   }
 }
+
+/// What this receipt costs me: the "Ben" part plus my share of the "Ortak"
+/// part (split equally in [group], leftover kuruş to me as the payer, like
+/// add_group_expense).
+int myReceiptShare(ReceiptSplit split, GroupDetails group) =>
+    split.mineKurus +
+    (split.sharedKurus == 0
+        ? 0
+        : equalSplit(split.sharedKurus, group.currentMembers.length).payer);
 
 /// The receipt photo, 44×44 in the header's right slot; tap to zoom.
 class _PhotoThumbnail extends StatelessWidget {
@@ -408,7 +515,9 @@ class _ReceiptCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 formatKurus(
-                  draft.totalMissing ? draft.paidKurus : draft.printedTotalKurus,
+                  draft.totalMissing
+                      ? draft.paidKurus
+                      : draft.printedTotalKurus,
                 ),
                 style: AppTextStyles.headline,
               ),
@@ -484,12 +593,16 @@ class _ItemRow extends StatelessWidget {
   const _ItemRow({
     required this.item,
     required this.onTap,
-    required this.onSharedTap,
+    required this.onSharedChanged,
+    required this.onSharedDisabledTap,
   });
 
   final ScannedItem item;
   final VoidCallback onTap;
-  final VoidCallback onSharedTap;
+
+  /// Null: "Ortak" can't be chosen (no group).
+  final ValueChanged<bool>? onSharedChanged;
+  final VoidCallback onSharedDisabledTap;
 
   static String? _warningText(ScanWarning? warning) => switch (warning) {
     ScanWarning.priceMissing => 'Fiyat okunamadı',
@@ -532,7 +645,11 @@ class _ItemRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              MiniOwnerToggle(onSharedTap: onSharedTap),
+              MiniOwnerToggle(
+                shared: item.shared,
+                onChanged: onSharedChanged,
+                onDisabledTap: onSharedDisabledTap,
+              ),
             ],
           ),
         ),

@@ -38,8 +38,9 @@ ScannedReceipt _designReceipt({List<ScannedItem>? items}) => ScannedReceipt(
 Future<FakeBackend> _openResult(
   WidgetTester tester, {
   ScannedReceipt? receipt,
+  FakeBackend? backend,
 }) async {
-  final backend = await pumpApp(tester);
+  backend = await pumpApp(tester, backend: backend);
   await tester.tap(find.text('Fiş tara'));
   await tester.pumpAndSettle();
 
@@ -77,7 +78,8 @@ Future<void> _afterClose(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-const _aiNote = 'AI ürünleri okudu ve kategorilere ayırdı. Kontrol edip düzelt.';
+const _aiNote =
+    'AI ürünleri okudu ve kategorilere ayırdı. Kontrol edip düzelt.';
 
 void main() {
   testWidgets('shows the receipt like the mockup', (tester) async {
@@ -154,10 +156,12 @@ void main() {
     await _tapText(tester, 'Ürün ekle');
     expect(find.text('Ürün ekle'), findsWidgets);
     await tester.enterText(
-      find.descendant(
-        of: find.byType(ReceiptItemSheet),
-        matching: find.byType(TextField),
-      ).first,
+      find
+          .descendant(
+            of: find.byType(ReceiptItemSheet),
+            matching: find.byType(TextField),
+          )
+          .first,
       'Poşet',
     );
     await enterAmount(tester, '0,25');
@@ -307,13 +311,99 @@ void main() {
     expect(find.byType(ScanResultScreen), findsOneWidget);
   });
 
-  testWidgets('"Ortak" explains that groups come later', (tester) async {
-    await _openResult(tester);
+  testWidgets('no group: "Ortak" explains how to get one', (tester) async {
+    final backend = FakeBackend();
+    backend.groups.groups.clear();
+    await _openResult(tester, backend: backend);
 
     await tester.tap(find.text('Ortak').first);
     await tester.pump();
 
-    expect(find.text(OwnerToggle.comingSoonHint), findsOneWidget);
-    expect(find.text('Ben'), findsNWidgets(6));
+    expect(find.text(OwnerToggle.noGroupHint), findsOneWidget);
+    expect(find.text('Hangi grup?'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Kaydet'), findsOneWidget);
+  });
+
+  group('"Ortak" items', () {
+    /// Marks every design item except Şampuan (index 4) "Ortak", like the
+    /// mockup: Benim payım ₺89,90, Ortak ₺290,15.
+    Future<void> shareAllButShampoo(WidgetTester tester) async {
+      for (final i in [0, 1, 2, 3, 5]) {
+        final toggle = find.text('Ortak').at(i);
+        await tester.ensureVisible(toggle);
+        await tester.pumpAndSettle();
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    bool enabled(WidgetTester tester, String label) => tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, label))
+        .enabled;
+
+    testWidgets('two groups: pick one, then "Kaydet ve böl" saves both', (
+      tester,
+    ) async {
+      final backend = await _openResult(tester);
+      await shareAllButShampoo(tester);
+
+      expect(
+        find.text('Benim payım: ₺89,90', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Ortak: ₺290,15', findRichText: true), findsOneWidget);
+      expect(find.text('Hangi grup?'), findsOneWidget);
+      expect(find.text('Ortak ürünler için bir grup seç.'), findsOneWidget);
+      expect(enabled(tester, 'Kaydet ve böl'), isFalse);
+
+      await _tapText(tester, 'Kuzeykent Evi');
+      // ₺89,90 + my share of ₺290,15 between 3 (₺96,71 + the 2 leftover
+      // kuruş, as the payer) = ₺186,63.
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · toplam payın ₺186,63'),
+        findsOneWidget,
+      );
+      expect(enabled(tester, 'Kaydet ve böl'), isTrue);
+
+      await tester.tap(find.text('Kaydet ve böl'));
+      await tester.pumpAndSettle();
+      await _afterClose(tester);
+
+      expect(
+        find.text('Fiş kaydedildi · 6 ürün · payın ₺186,63'),
+        findsOneWidget,
+      );
+      expect(backend.receipts.saved.values.single.groupId, 'group-kuzeykent');
+      final group = backend.expenses.groupRows.single;
+      expect(group.expense.amountKurus, 29015);
+      expect(group.shares[testUserId], 9673);
+      expect(
+        backend.expenses.of(testUserId).first.amountKurus,
+        8990, // the Ben part (Şampuan)
+      );
+    });
+
+    testWidgets('one group: chosen by itself; back to Ben undoes it', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.groups.groups.removeAt(1); // only Kuzeykent Evi is left
+      await _openResult(tester, backend: backend);
+
+      await tester.tap(find.text('Ortak').first); // Ekmek
+      await tester.pumpAndSettle();
+      expect(find.text('Hangi grup?'), findsNothing);
+      // ₺365,05 + ₺5,00 (₺15,00 / 3) = ₺370,05.
+      expect(
+        find.text('Kuzeykent Evi · 3 kişi · toplam payın ₺370,05'),
+        findsOneWidget,
+      );
+      expect(enabled(tester, 'Kaydet ve böl'), isTrue);
+
+      await tester.tap(find.text('Ben').first);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Kaydet'), findsOneWidget);
+      expect(find.textContaining('toplam payın'), findsNothing);
+    });
   });
 }
