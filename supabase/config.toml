@@ -1,0 +1,10 @@
+# Minimal Supabase CLI config: only what deploying the Edge Functions needs.
+# The database itself is managed with the SQL files in migrations/ (run in the
+# SQL Editor), not with the CLI.
+project_id = "gider-takip"
+
+[functions.scan-receipt]
+# The function checks the caller's token itself (auth.getUser), because the
+# platform's JWT check doesn't work with the new publishable / JWT signing
+# keys. Requests without a valid user token get 401.
+verify_jwt = false

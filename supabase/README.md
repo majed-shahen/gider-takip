@@ -27,6 +27,60 @@ paste the whole file and press **Run**:
   with "already exists"). 0005 and 0006 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
+## Edge Functions
+
+### `scan-receipt`
+Reads a receipt photo the app uploaded to `receipts/{user id}/{uuid}.jpg`, asks Gemini 3.5
+Flash-Lite, and returns merchant, date, items and totals in kuruş (the JSON
+`ScannedReceipt.fromJson` reads). It saves nothing except one `receipt_scans` log row; the app
+saves the reviewed receipt with `save_receipt`.
+
+| File | What it does |
+|---|---|
+| `index.ts` | HTTP handler: checks the caller's token, the image path, the daily limit; downloads the photo; logs the attempt |
+| `model.ts` | The only Gemini-specific file: JSON schema + the call (40 s timeout) |
+| `prompt.ts` | Instructions for Turkish receipts (abbreviations, lines to skip, weight lines, discounts) |
+| `amounts.ts` | `parseTurkishAmount("1.234,50")` → `123450`. The model returns amounts as printed; only this code turns them into kuruş |
+| `receipt.ts` | Model answer → app contract: item totals, warnings, date (Turkey time), badge, limits |
+| `*_test.ts` | Unit tests: `npx deno@2.9.6 test supabase/functions/scan-receipt` |
+
+- **No service-role key.** The function acts as the signed-in user, so RLS applies to every
+  database and Storage call. `verify_jwt = false` in `config.toml` because the platform's JWT
+  check doesn't work with the new publishable / JWT signing keys; the function checks the token
+  itself (`auth.getUser`) and answers 401 otherwise.
+- **Secrets / settings** (Dashboard → Edge Functions → Secrets):
+  - `GEMINI_API_KEY` (required). Never in the app or the repo.
+  - `SCAN_DAILY_LIMIT` (optional, default 30 scans per user per day, counted from midnight in
+    Turkey).
+- **Error answers** are `{"error": "<code>"}`: `not_signed_in` 401, `bad_request` /
+  `bad_image_path` 400, `not_your_image` 403, `image_not_found` 404, `image_too_large` 413
+  (over 5 MB), `daily_limit` 429, `model_failed` 502, `model_timeout` 504, `server_error` 500.
+
+### Deploy (from the repo root, one command at a time)
+1. `npx supabase@3.4.0 login`: opens the browser and stores a CLI access token on this machine.
+2. `npx supabase@3.4.0 link --project-ref ujguklncpgjpfrpdrlit`: if it asks for the database
+   password, press Enter; deploying doesn't need it.
+3. `npx supabase@3.4.0 functions deploy scan-receipt --use-api`: bundles on Supabase's
+   servers, so Docker isn't needed.
+
+### Accuracy test
+1. Put receipt photos (`.jpg`, `.png`, `.webp`, at most 5 MB each) in
+   `supabase/tests/receipt-photos/`. The folder is gitignored: receipts are personal data.
+2. Optional: `receipt-photos/expected.json`, typed from the paper receipts, so the script also
+   checks against the truth: `{ "sok-1.jpg": { "total": "380,05", "items": 6 } }`.
+3. Set the test user's password for this PowerShell window only (it isn't shown or saved in the
+   history):
+   ```powershell
+   $s = Read-Host 'Test password' -AsSecureString; $env:PAYIM_TEST_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+   ```
+   The email is `a@test.com`; set `PAYIM_TEST_EMAIL` to use another user.
+4. `node supabase/tests/scan_accuracy.mjs` (add `--verbose` to see printed → readable item names).
+
+The script reads the URL and publishable key from `mobile/.env` (it refuses a secret key),
+uploads each photo, calls the function, deletes the photo again, and prints one row per
+photo plus a summary. Full answers go to `receipt-photos/results/`. Each photo counts toward
+the user's daily limit.
+
 ## Check that RLS works
 
 ### Automatic check (recommended)

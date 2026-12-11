@@ -1,0 +1,6 @@
+# Receipt photos for the scan accuracy test: personal data, never committed.
+supabase/tests/receipt-photos/
+
+# Local Supabase CLI state (created by `supabase link`).
+supabase/.temp/
+supabase/.branches/

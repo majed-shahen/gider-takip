@@ -359,6 +359,10 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
     keys, no items, a ₺0 total.
 - **`receipt_scans_today()`** → the caller's scan attempts since midnight in Turkey (0010); the Edge
   Function refuses a scan at its daily limit.
+- **Edge Function `scan-receipt`** (`supabase/functions/scan-receipt/`): reads a photo from the
+  `receipts` bucket as the caller, asks the vision model, returns the receipt as kuruş and logs one
+  `receipt_scans` row. It saves nothing else; the app calls `save_receipt` after the user's review.
+  Details and error codes: `supabase/README.md`.
 - **Recurring expenses** need no function: the app inserts this month's missing ones with upsert
   "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
