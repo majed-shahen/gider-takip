@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0012). The last statement shows a table:
+-- run it once (after migrations 0001–0013). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -60,6 +60,13 @@ declare
   v_e4     uuid;     -- expense returned for A's "only Ortak" receipt
   v_scans_a bigint;  -- A's / B's scans today before the test (real scans
   v_scans_b bigint;  -- may exist, so the checks count the difference)
+  v_temizlik uuid;   -- built-in categories for the 0013 checks
+  v_ulasim  uuid;
+  v_r5     uuid := gen_random_uuid();  -- 0013 receipts
+  v_r6     uuid := gen_random_uuid();
+  v_r7     uuid := gen_random_uuid();
+  v_m0     bigint;   -- category totals before a 0013 check (real data may
+  v_t0     bigint;   -- exist, so the checks count the difference)
   v_base   bigint;   -- A's market total this month before the test
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
@@ -1019,6 +1026,111 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'Owner A can stop it although its payer left (active)', 'false', coalesce(v, 'NULL')));
+
+    -- ---- 13f. Item-level category totals (0013) -------------------------
+    -- monthly_category_totals splits a receipt by its items' categories;
+    -- the discount comes off the largest category. Each check reads the
+    -- totals before and after, in separate statements.
+    begin
+      reset role;
+      select id into v_temizlik from public.categories where key = 'temizlik';
+      select id into v_ulasim from public.categories where key = 'ulasim';
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0),
+             coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0)
+      into v_m0, v_t0
+      from public.monthly_category_totals t where t.month = v_month;
+      -- Market 100 + 50, Temizlik 80, discount 30 → expense 200.
+      perform public.save_receipt(v_r5, 'TEST Market', null, now(), 20000, 3000, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Peynir', 'total_kurus', 10000,
+                             'category_key', 'market', 'is_shared', false),
+          jsonb_build_object('position', 2, 'name', 'Süt', 'total_kurus', 5000,
+                             'category_key', 'market', 'is_shared', false),
+          jsonb_build_object('position', 3, 'name', 'Deterjan', 'total_kurus', 8000,
+                             'category_key', 'temizlik', 'is_shared', false)),
+        null);
+      select (coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0) - v_m0)::text
+          || '|' || (coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0) - v_t0)::text
+      into v
+      from public.monthly_category_totals t where t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Receipt by item categories, discount on the largest (market +|temizlik +)',
+      '12000|8000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0),
+             coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0)
+      into v_m0, v_t0
+      from public.monthly_category_totals t where t.month = v_month;
+      -- Market 30, Temizlik 20, discount 40 → expense 10: Market 0, Temizlik 10.
+      perform public.save_receipt(v_r6, 'TEST Market 2', null, now(), 1000, 4000, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Ekmek', 'total_kurus', 3000,
+                             'category_key', 'market', 'is_shared', false),
+          jsonb_build_object('position', 2, 'name', 'Sünger', 'total_kurus', 2000,
+                             'category_key', 'temizlik', 'is_shared', false)),
+        null);
+      select (coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0) - v_m0)::text
+          || '|' || (coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0) - v_t0)::text
+      into v
+      from public.monthly_category_totals t where t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A discount larger than the largest category moves on to the next (market +|temizlik +)',
+      '0|1000', coalesce(v, 'NULL')));
+
+    -- "TEST Ev 3" is now A (owner) and B. A scans Ortak items: Market 60,00
+    -- and Temizlik 40,01, discount 0,01 → a ₺100 group expense, ₺50 each.
+    -- After the discount Market 59,99 / Temizlik 40,01; B's ₺50: 29,99 and
+    -- 20,00 rounded down, the leftover 0,01 to Market → 30,00 / 20,00.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0),
+             coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0)
+      into v_m0, v_t0
+      from public.monthly_category_totals t where t.month = v_month;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform public.save_receipt(v_r7, 'TEST Ortak', null, now(), 10000, 1, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Pirinç', 'total_kurus', 6000,
+                             'category_key', 'market', 'is_shared', true),
+          jsonb_build_object('position', 2, 'name', 'Çamaşır suyu', 'total_kurus', 4001,
+                             'category_key', 'temizlik', 'is_shared', true)),
+        v_g3);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select (coalesce(sum(t.total_kurus) filter (where t.category_id = v_market), 0) - v_m0)::text
+          || '|' || (coalesce(sum(t.total_kurus) filter (where t.category_id = v_temizlik), 0) - v_t0)::text
+      into v
+      from public.monthly_category_totals t where t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B''s share of Ortak items by category (market +|temizlik +)',
+      '3000|2000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(t.total_kurus) filter (where t.category_id = v_ulasim), 0)
+      into v_m0
+      from public.monthly_category_totals t where t.month = v_month;
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_a, 'TEST otobüs', 700, v_ulasim);
+      select (coalesce(sum(t.total_kurus) filter (where t.category_id = v_ulasim), 0) - v_m0)::text
+      into v
+      from public.monthly_category_totals t where t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'An expense without a receipt keeps its own category (ulasim +)', '700', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

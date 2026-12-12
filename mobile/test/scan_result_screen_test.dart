@@ -136,6 +136,36 @@ void main() {
     expect(find.text('Ben'), findsNWidgets(5));
   });
 
+  testWidgets('a changed item category is saved and counted there', (
+    tester,
+  ) async {
+    final backend = await _openResult(tester);
+
+    // AI said Kişisel bakım; the user moves Şampuan to Temizlik.
+    await _tapText(tester, 'Şampuan · ₺89,90');
+    await tester.ensureVisible(find.text('Temizlik').last);
+    await tester.tap(find.text('Temizlik').last);
+    await tester.pump();
+    await tester.tap(find.text('Kaydet').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    await _afterClose(tester);
+
+    final saved = backend.receipts.saved.values.single.receipt;
+    final shampoo = saved.items.singleWhere((i) => i.name == 'Şampuan');
+    expect(shampoo.category, ExpenseCategory.temizlik);
+
+    // The budget counts it under Temizlik (Deterjan 129,90 + Şampuan 89,90).
+    final expense = backend.expenses
+        .of(testUserId)
+        .singleWhere((e) => e.receiptId != null);
+    expect(expense.categoryParts[ExpenseCategory.temizlik], 21980);
+    expect(expense.categoryParts[ExpenseCategory.kisiselBakim], isNull);
+    expect(expense.categoryParts.values.fold(0, (a, b) => a + b), 38005);
+  });
+
   testWidgets('the sheet shows the printed name', (tester) async {
     final items = [...designItems()];
     items[1] = const ScannedItem(

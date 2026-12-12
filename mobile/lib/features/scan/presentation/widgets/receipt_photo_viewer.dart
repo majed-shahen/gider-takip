@@ -7,7 +7,9 @@ import '../../../../core/theme/app_text_styles.dart';
 import 'scan_icon_button.dart';
 
 /// Opens the receipt photo full screen, to compare the items with the paper.
-Future<void> showReceiptPhoto(BuildContext context, Uint8List photo) {
+/// [photo]: the bytes just taken (Tarama Sonucu) or a signed link to the
+/// saved photo (receipt detail).
+Future<void> showReceiptPhoto(BuildContext context, ImageProvider photo) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -21,7 +23,7 @@ Future<void> showReceiptPhoto(BuildContext context, Uint8List photo) {
 class ReceiptPhotoViewer extends StatefulWidget {
   const ReceiptPhotoViewer({super.key, required this.photo});
 
-  final Uint8List photo;
+  final ImageProvider photo;
 
   @override
   State<ReceiptPhotoViewer> createState() => _ReceiptPhotoViewerState();
@@ -74,8 +76,8 @@ class _ReceiptPhotoViewerState extends State<ReceiptPhotoViewer> {
                     transformationController: _transform,
                     maxScale: _maxScale,
                     child: Center(
-                      child: Image.memory(
-                        widget.photo,
+                      child: Image(
+                        image: widget.photo,
                         fit: BoxFit.contain,
                         gaplessPlayback: true,
                         errorBuilder: (context, error, stack) =>

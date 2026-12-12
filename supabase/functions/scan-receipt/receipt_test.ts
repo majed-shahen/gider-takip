@@ -146,9 +146,29 @@ Deno.test("missing date → null + date_missing", () => {
   assert.deepEqual(result.warnings, ["date_missing"]);
 });
 
-Deno.test("unknown category → diger", () => {
+Deno.test("unknown category, and no known one on the receipt → diger", () => {
   const result = ok(toContract(receipt({ items: [item({ category: "evcilHayvan" })] }), MODEL, NOW));
   assert.equal(result.items[0].category, "diger");
+});
+
+Deno.test("unknown category → the receipt's category (its dearest known item's)", () => {
+  const items = [
+    item({ name: "Süt", line_total: "38,50", category: "market" }),
+    item({ name: "Deterjan", line_total: "129,90", category: "temizlik" }),
+    item({ name: "Mama", line_total: "50,00", category: "evcilHayvan" }),
+  ];
+  const result = ok(toContract(receipt({ items, total: "218,40" }), MODEL, NOW));
+  assert.deepEqual(result.items.map((i) => i.category), ["market", "temizlik", "temizlik"]);
+});
+
+Deno.test("a mixed receipt keeps each item's own category", () => {
+  const items = [
+    item({ name: "Süt", category: "market" }),
+    item({ name: "Elma", category: "sebzeMeyve" }),
+    item({ name: "Şampuan", category: "kisiselBakim" }),
+  ];
+  const result = ok(toContract(receipt({ items }), MODEL, NOW));
+  assert.deepEqual(result.items.map((i) => i.category), ["market", "sebzeMeyve", "kisiselBakim"]);
 });
 
 Deno.test("names: trimmed, single spaces, at most 80 characters", () => {

@@ -318,8 +318,13 @@ user**. Used for the daily scan limit and for the report's numbers (success rate
   - Personal expenses count in full.
   - Group expenses count only the user's `share_kurus` (this fixes the current "shared expenses
     count in full toward the budget" limitation).
-  - Expenses from a receipt are split across their items' categories, in proportion to the
-    item totals. Rounding leftover kuruş go to the largest category, so totals always match.
+  - Expenses from a receipt are split across their items' categories (0013, task 30). Only the
+    items of the expense's side count (Ben items for the personal expense, Ortak items for the
+    group one). The receipt discount comes off the **largest** category (ties by key,
+    `collate "C"`); if it is bigger, the rest comes off the next one, never below 0. For a group
+    expense the parts are scaled to the user's share (rounded down) and the leftover kuruş go to
+    the largest category, so totals always match. Expenses without items count under their own
+    category. The app computes the same numbers (`receiptCategoryParts`).
 
 ### Functions
 All security definer functions set `search_path = ''` and check `auth.uid()` first.

@@ -15,12 +15,16 @@ abstract final class AppRoutes {
   static const addExpense = '/add-expense';
   static const scan = '/scan';
   static const scanResult = '/scan/result';
+  static const receiptDetail = '/receipt/:receiptId';
   static const bills = '/bills';
   static const budget = '/budget';
   static const bankAlert = '/bank-alert';
   static const profile = '/profile';
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
+
+  /// The detail of a saved receipt (Geçmiş / Home → tap a receipt).
+  static String receiptDetailPath(String receiptId) => '/receipt/$receiptId';
 
   /// Gider Ekle on "Ortak ev" with [groupId] chosen.
   static String addSharedExpensePath(String groupId) =>

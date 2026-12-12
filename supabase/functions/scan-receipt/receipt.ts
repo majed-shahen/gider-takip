@@ -95,6 +95,10 @@ export function toContract(
   // "ok" without a single product line is not something the user can fix.
   if (items.length === 0) return { status: "unreadable", model };
 
+  // An item with an unknown category takes the receipt's category.
+  const fallback = receiptCategory(items);
+  for (const item of items) if (!item.category) item.category = fallback;
+
   const warnings = new Set<Warning>();
   for (const item of items) if (item.warning) warnings.add(item.warning);
 
@@ -158,11 +162,26 @@ function toItem(raw: ModelItem): ContractItem | null {
     name,
     quantity,
     total_kurus: total,
+    // "" = unknown; toContract replaces it with the receipt's category.
     category: (CATEGORY_KEYS as readonly string[]).includes(raw.category)
       ? raw.category
-      : "diger",
+      : "",
     warning,
   };
+}
+
+/**
+ * The receipt's category: that of its most expensive item with a known
+ * category (the same item whose category the saved expense gets), or
+ * "diger" when no item has one.
+ */
+export function receiptCategory(items: { category: string; total_kurus: number }[]): string {
+  let best: { category: string; total_kurus: number } | null = null;
+  for (const item of items) {
+    if (!item.category) continue;
+    if (best === null || item.total_kurus > best.total_kurus) best = item;
+  }
+  return best?.category ?? "diger";
 }
 
 /** Trimmed, single spaces, at most [MAX_NAME_LENGTH] characters. */

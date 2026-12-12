@@ -57,15 +57,11 @@ List<CategoryBudget> computeBudgetProgress(
   List<Expense> expenses,
   DateTime today,
 ) {
+  // My part of each expense per category: a receipt by its items'
+  // categories, my share of a group expense (Expense.categoryParts).
   int spentIn(ExpenseCategory category) => expenses
-      .where(
-        (e) =>
-            e.category == category &&
-            e.date.year == today.year &&
-            e.date.month == today.month,
-      )
-      // My share of a group expense, not the whole amount.
-      .fold(0, (sum, e) => sum + e.myAmountKurus);
+      .where((e) => e.date.year == today.year && e.date.month == today.month)
+      .fold(0, (sum, e) => sum + (e.categoryParts[category] ?? 0));
 
   return [
     for (final limit in limits)

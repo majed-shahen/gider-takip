@@ -12,6 +12,7 @@ import 'package:mobile/features/expenses/data/expense_repository.dart';
 import 'package:mobile/features/groups/data/equal_split.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
+import 'package:mobile/features/scan/data/saved_receipt.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -52,6 +53,8 @@ Expense _withId(Expense e, String id, {int? shareKurus}) => Expense(
   recurringId: e.recurringId,
   groupId: e.groupId,
   shareKurus: shareKurus ?? e.shareKurus,
+  receiptId: e.receiptId,
+  receiptItems: e.receiptItems,
 );
 
 /// A group expense in [FakeExpenseRepository]: the row and its
@@ -160,6 +163,8 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
         billType: expense.billType,
         recurringId: expense.recurringId,
         groupId: groupId,
+        receiptId: expense.receiptId,
+        receiptItems: expense.receiptItems,
       ),
       'expense-${_nextId++}',
     );
@@ -591,6 +596,8 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
           owner: ExpenseOwner.shared,
           source: ExpenseSource.receipt,
           badge: receipt.badge,
+          receiptId: receiptId,
+          receiptItems: _categoryItems(receipt, shared: true),
         ),
       );
       groupExpenseId = groupExpense.id;
@@ -615,6 +622,8 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
               owner: ExpenseOwner.me,
               source: ExpenseSource.receipt,
               badge: receipt.badge,
+              receiptId: receiptId,
+              receiptItems: _categoryItems(receipt, shared: false),
             ),
           );
     }
@@ -623,4 +632,33 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
 
   /// receipt id → the expense id save returned.
   final savedIds = <String, String>{};
+
+  /// Like the expenses query's embedded receipt_items: one side's items.
+  static List<CategoryItem> _categoryItems(
+    ScannedReceipt receipt, {
+    required bool shared,
+  }) => [
+    for (final i in receipt.items)
+      if (i.shared == shared) (category: i.category, totalKurus: i.totalKurus),
+  ];
+
+  /// What [photoUrl] answers (null: no link, the detail shows no photo).
+  String? photoUrlAnswer;
+  final photoUrlRequests = <String>[];
+
+  @override
+  Future<SavedReceipt> fetchReceipt(String receiptId) async {
+    await before();
+    final s = saved[receiptId];
+    if (s == null) {
+      throw const PostgrestException(message: 'not found', code: 'PGRST116');
+    }
+    return SavedReceipt(receipt: s.receipt, imagePath: s.imagePath);
+  }
+
+  @override
+  Future<String?> photoUrl(String imagePath) async {
+    photoUrlRequests.add(imagePath);
+    return photoUrlAnswer;
+  }
 }

@@ -22,11 +22,12 @@ paste the whole file and press **Run**:
 | 10 | `migrations/0010_receipt_scanning.sql` | Receipt scanning: `receipts.discount_kurus`, the `receipt_scans` log (daily limit), `receipt_scans_today()`, `save_receipt` (receipt + items + expense in one transaction) |
 | 11 | `migrations/0011_groups_app_flow.sql` | Shared house app flows: `save_receipt(…, p_group_id)` makes the "Ortak" items a group expense in the same transaction; `mark_bill_paid` / `undo_bill_paid` for group bills (undo only by the payer); `leave_group` needs a 0 balance; `group_member_profiles` also returns members who left (`left_at`); a payment with a member who left can be recorded |
 | 12 | `migrations/0012_group_recurring.sql` | Shared recurring expenses (group rent): `recurring_expenses.payer_id`; only the group owner creates, edits or stops a group item; `guard_recurring_update`; `record_group_recurring()` records the month as a group expense paid by the payer (once, whoever opens the app first; skipped while the payer isn't a member) |
+| 13 | `migrations/0013_item_category_budget.sql` | `monthly_category_totals`: receipt expenses count per item category; the receipt discount comes off the largest category; a group expense counts the user's share per category. Only replaces the view (safe to run again) |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005 and 0006 are safe to run again.
+  with "already exists"). 0005, 0006 and 0013 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions

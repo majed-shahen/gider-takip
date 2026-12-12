@@ -54,9 +54,12 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   /// The columns [expenseFromRow] needs; the category key and, for a paid
   /// bill, the bill's type come along (embedded through the foreign keys).
+  /// A receipt expense also brings its receipt's items with their
+  /// categories (for the per-item category totals, task 30).
   static const _columns =
       'id, title, amount_kurus, spent_at, note, badge, source, group_id, '
-      'bill_id, recurring_id, categories(key), bills(type)';
+      'bill_id, recurring_id, receipt_id, categories(key), bills(type), '
+      'receipts(receipt_items(total_kurus, is_shared, categories(key)))';
 
   @override
   Future<List<Expense>> fetchPersonal(String userId) =>
@@ -170,6 +173,20 @@ Expense expenseFromRow(Map<String, dynamic> row) {
   final myShare = shares == null || shares.isEmpty
       ? null
       : (shares.first as Map<String, dynamic>)['share_kurus'] as int;
+  final groupId = row['group_id'] as String?;
+  // The items of this expense's side of the receipt: "Ortak" items for the
+  // group expense, "Ben" items for the personal one.
+  final receipt = row['receipts'] as Map<String, dynamic>?;
+  final items = [
+    for (final item in (receipt?['receipt_items'] as List<dynamic>?) ?? [])
+      if ((item as Map<String, dynamic>)['is_shared'] == (groupId != null))
+        (
+          category: ExpenseCategory.fromKey(
+            (item['categories'] as Map<String, dynamic>?)?['key'] as String?,
+          ),
+          totalKurus: item['total_kurus'] as int,
+        ),
+  ];
   return Expense(
     id: row['id'] as String,
     title: row['title'] as String,
@@ -185,8 +202,10 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     billId: row['bill_id'] as String?,
     billType: BillType.fromName(bill?['type'] as String?),
     recurringId: row['recurring_id'] as String?,
-    groupId: row['group_id'] as String?,
+    groupId: groupId,
     shareKurus: myShare,
+    receiptId: row['receipt_id'] as String?,
+    receiptItems: items,
   );
 }
 

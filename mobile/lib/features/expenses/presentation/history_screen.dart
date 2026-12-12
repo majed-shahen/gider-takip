@@ -11,6 +11,7 @@ import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/expense_list_tile.dart';
+import '../../scan/presentation/receipt_detail_screen.dart';
 import '../data/expense_history.dart';
 import '../providers/expenses_provider.dart';
 import '../providers/history_providers.dart';
@@ -157,6 +158,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   e,
                   subtitle: _subtitle(e),
                   showDivider: i < group.expenses.length - 1,
+                  onTap: openReceiptAction(context, e),
                 ),
             ],
           ),

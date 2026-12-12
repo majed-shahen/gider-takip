@@ -11,6 +11,7 @@ import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_draft.dart';
 import '../data/receipt_repository.dart';
+import '../data/saved_receipt.dart';
 import '../data/scan_error.dart';
 import '../data/scan_photo.dart';
 import '../data/scanned_receipt.dart';
@@ -236,3 +237,20 @@ class ScanController extends Notifier<ScanState> {
 /// Lives while Fiş tara (and Tarama Sonucu on top of it) is open.
 final scanControllerProvider =
     NotifierProvider.autoDispose<ScanController, ScanState>(ScanController.new);
+
+/// A saved receipt with its items, for the receipt detail (Geçmiş → tap a
+/// receipt). Loaded when the screen opens, dropped when it closes.
+final savedReceiptProvider = FutureProvider.autoDispose
+    .family<SavedReceipt, String>((ref, receiptId) {
+      // A different user (sign-out / sign-in) never sees a cached receipt.
+      ref.watch(userSessionProvider);
+      return ref.read(receiptRepositoryProvider).fetchReceipt(receiptId);
+    });
+
+/// A short-lived link to a saved receipt photo, or null (no photo, not
+/// allowed, offline): then the detail simply shows no photo.
+final receiptPhotoUrlProvider = FutureProvider.autoDispose
+    .family<String?, String>(
+      (ref, imagePath) =>
+          ref.read(receiptRepositoryProvider).photoUrl(imagePath),
+    );

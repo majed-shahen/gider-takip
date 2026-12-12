@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/models/expense_category.dart';
+import 'package:mobile/features/scan/data/scanned_receipt.dart';
+import 'package:mobile/features/scan/presentation/receipt_detail_screen.dart';
+import 'package:mobile/features/scan/presentation/widgets/category_tag.dart';
+
 import 'helpers/amount_input.dart';
+import 'helpers/fake_backend.dart';
 import 'helpers/pump_app.dart';
 
 void main() {
@@ -76,4 +82,129 @@ void main() {
     expect(find.text('Eğlence · Elle'), findsOneWidget);
     expect(find.text('-₺45,00'), findsOneWidget);
   });
+
+  group('receipt detail (task 30)', () {
+    const photoPath = '$testUserId/receipt-test.jpg';
+
+    /// A saved receipt from today: Ekmek (Ben) and Deterjan (Ortak).
+    Future<FakeBackend> saveReceipt() async {
+      final backend = FakeBackend();
+      await backend.receipts.save(
+        receiptId: 'receipt-test',
+        imagePath: photoPath,
+        groupId: 'group-kuzeykent',
+        receipt: ScannedReceipt(
+          status: ScanStatus.ok,
+          merchant: 'Test Bakkal',
+          purchasedAt: DateTime.now(),
+          totalKurus: 8400,
+          discountKurus: 600,
+          items: const [
+            ScannedItem(
+              name: 'Ekmek',
+              totalKurus: 3000,
+              category: ExpenseCategory.market,
+            ),
+            ScannedItem(
+              name: 'Deterjan',
+              totalKurus: 6000,
+              category: ExpenseCategory.temizlik,
+              shared: true,
+            ),
+          ],
+        ),
+      );
+      return backend;
+    }
+
+    testWidgets('tapping a receipt row opens everything on it', (tester) async {
+      final backend = await saveReceipt();
+      await pumpApp(tester, backend: backend);
+      await tester.tap(find.text('Geçmiş'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Test Bakkal').first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReceiptDetailScreen), findsOneWidget);
+      expect(find.text('Ekmek · ₺30,00'), findsOneWidget);
+      expect(find.text('Deterjan · ₺60,00'), findsOneWidget);
+      // Two item rows + two "Bütçene etkisi" rows (Market, Temizlik).
+      expect(find.byType(CategoryTag), findsNWidgets(4));
+      expect(find.text('Ben'), findsWidgets);
+      expect(find.text('Fiş indirimi'), findsOneWidget);
+      expect(find.text('−₺6,00'), findsOneWidget);
+      expect(find.text('Toplam'), findsOneWidget);
+      // The discount (₺6) splits 2 : 4 between Ben and Ortak.
+      expect(_amountLine('Sadece bana', '₺28,00'), findsOneWidget);
+      expect(_amountLine('Ortak', '₺56,00'), findsOneWidget);
+      // ₺28,00 + my third of ₺56,00 (₺18,66, +2 kuruş leftover as payer).
+      expect(_amountLine('Toplam payın', '₺46,68'), findsOneWidget);
+      expect(find.text('Benim payım'), findsNothing);
+      await tester.ensureVisible(find.text('Bütçene etkisi'));
+      expect(find.text('Bütçene etkisi'), findsOneWidget);
+      // Bütçene etkisi adds up to Toplam payın: Market ₺28,00, Temizlik ₺18,68.
+      expect(find.text('₺28,00'), findsNWidgets(2));
+      expect(find.text('₺18,68'), findsOneWidget);
+
+      // No signed link (the fake answers null): the photo just hides.
+      expect(backend.receipts.photoUrlRequests, [photoPath]);
+      expect(find.bySemanticsLabel('Fişin fotoğrafı'), findsNothing);
+    });
+
+    testWidgets('a receipt without Ortak items keeps the summary simple', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      await backend.receipts.save(
+        receiptId: 'receipt-solo',
+        imagePath: photoPath,
+        receipt: ScannedReceipt(
+          status: ScanStatus.ok,
+          merchant: 'Test Bakkal',
+          purchasedAt: DateTime.now(),
+          totalKurus: 3000,
+          items: const [
+            ScannedItem(
+              name: 'Ekmek',
+              totalKurus: 3000,
+              category: ExpenseCategory.market,
+            ),
+          ],
+        ),
+      );
+      await pumpApp(tester, backend: backend);
+      await tester.tap(find.text('Geçmiş'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test Bakkal'));
+      await tester.pumpAndSettle();
+
+      expect(_amountLine('Toplam', '₺30,00'), findsOneWidget);
+      expect(find.text('Sadece bana'), findsNothing);
+      expect(find.text('Ortak'), findsNothing);
+      expect(find.text('Toplam payın'), findsNothing);
+    });
+
+    testWidgets('a row without a saved receipt opens nothing', (tester) async {
+      await openHistory(tester);
+
+      // The sample ŞOK row has no receipt id (like a manual expense).
+      await tester.tap(find.text('ŞOK Market'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReceiptDetailScreen), findsNothing);
+    });
+  });
 }
+
+/// A summary line on the Fiş detail: [label] and [amount] in one row.
+Finder _amountLine(String label, String amount) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w is Row &&
+        w.children.length == 2 &&
+        w.children.last is Text &&
+        (w.children.last as Text).data == amount,
+  ),
+);

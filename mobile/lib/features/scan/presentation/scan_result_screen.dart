@@ -296,7 +296,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         ),
         _PhotoThumbnail(
           scan: scan,
-          onTap: () => showReceiptPhoto(context, scan.photo),
+          onTap: () => showReceiptPhoto(context, MemoryImage(scan.photo)),
         ),
       ],
     );

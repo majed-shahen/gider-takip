@@ -1,5 +1,8 @@
 import 'bill_type.dart';
 import 'expense_category.dart';
+import 'receipt_category_parts.dart';
+
+export 'receipt_category_parts.dart' show CategoryItem;
 
 /// Where an expense came from.
 enum ExpenseSource {
@@ -34,6 +37,8 @@ class Expense {
     this.recurringId,
     this.groupId,
     this.shareKurus,
+    this.receiptId,
+    this.receiptItems = const [],
   });
 
   final String id;
@@ -72,4 +77,23 @@ class Expense {
   /// whole amount. Totals, budgets and row amounts use this, so a ₺640 bill
   /// split three ways counts ₺213,33 (₺213,34 for the payer), not ₺640.
   int get myAmountKurus => shareKurus ?? amountKurus;
+
+  /// The scanned receipt this expense came from (source receipt).
+  final String? receiptId;
+
+  /// The receipt's items of this expense's side ("Ben" items for a personal
+  /// expense, "Ortak" items for a group one), with their categories. Empty
+  /// for expenses without a receipt.
+  final List<CategoryItem> receiptItems;
+
+  /// What this expense adds to each category for me (Bütçe, budget alerts):
+  /// a receipt by its items' categories, with its discount on the largest
+  /// one (receiptCategoryParts); anything else all under [category]. Adds up
+  /// to [myAmountKurus].
+  Map<ExpenseCategory, int> get categoryParts => receiptCategoryParts(
+    receiptItems,
+    expenseKurus: amountKurus,
+    myKurus: myAmountKurus,
+    fallback: category,
+  );
 }

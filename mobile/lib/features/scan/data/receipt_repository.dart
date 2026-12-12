@@ -6,6 +6,7 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/uuid.dart';
 import 'receipt_math.dart';
+import 'saved_receipt.dart';
 import 'scan_error.dart';
 import 'scan_photo.dart';
 import 'scanned_receipt.dart';
@@ -35,7 +36,18 @@ abstract class ReceiptRepository {
     required String imagePath,
     String? groupId,
   });
+
+  /// A saved receipt with its items, for the receipt detail. Also works for
+  /// the "Ortak" part of another member's receipt (RLS, 0007).
+  Future<SavedReceipt> fetchReceipt(String receiptId);
+
+  /// A short-lived link to the photo in the private bucket, or null when it
+  /// can't be made (e.g. another member's photo, or offline). Never throws.
+  Future<String?> photoUrl(String imagePath);
 }
+
+/// How long a photo link works: just long enough to show it.
+const receiptPhotoUrlLifetime = Duration(minutes: 5);
 
 class SupabaseReceiptRepository implements ReceiptRepository {
   SupabaseReceiptRepository(this._db);
@@ -115,6 +127,34 @@ class SupabaseReceiptRepository implements ReceiptRepository {
     );
     return id as String;
   });
+
+  @override
+  Future<SavedReceipt> fetchReceipt(String receiptId) =>
+      logErrors('ReceiptRepository.fetchReceipt', () async {
+        final row = await _db
+            .from('receipts')
+            .select(
+              'merchant_name, purchased_at, total_kurus, discount_kurus, '
+              'image_path, expenses(badge), '
+              'receipt_items(position, name, quantity, total_kurus, '
+              'is_shared, categories(key))',
+            )
+            .eq('id', receiptId)
+            .single();
+        return savedReceiptFromRow(row);
+      });
+
+  @override
+  Future<String?> photoUrl(String imagePath) async {
+    try {
+      return await _db.storage
+          .from(_bucket)
+          .createSignedUrl(imagePath, receiptPhotoUrlLifetime.inSeconds);
+    } catch (error, stack) {
+      logError('ReceiptRepository.photoUrl', error, stack);
+      return null;
+    }
+  }
 }
 
 /// The `{"error": "<code>"}` of a failed function call, if there is one.

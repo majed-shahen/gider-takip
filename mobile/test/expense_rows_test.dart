@@ -167,4 +167,74 @@ void main() {
     expect(loadErrorMessageFor(StateError('x')), loadErrorMessage);
     expect(saveErrorMessageFor(StateError('x')), saveErrorMessage);
   });
+
+  group('receipt items with the expense (task 30)', () {
+    Map<String, dynamic> item(String key, int total, {required bool shared}) =>
+        {
+          'total_kurus': total,
+          'is_shared': shared,
+          'categories': {'key': key},
+        };
+
+    Map<String, dynamic> receiptRow({String? groupId, int? share}) => {
+      'id': 'e1',
+      'title': 'Migros',
+      'amount_kurus': groupId == null ? 3743 : 13597,
+      'spent_at': '2026-11-17T10:00:00+00:00',
+      'note': null,
+      'badge': 'MİGR',
+      'source': 'receipt',
+      'group_id': groupId,
+      'bill_id': null,
+      'recurring_id': null,
+      'receipt_id': 'r1',
+      'categories': {'key': groupId == null ? 'market' : 'temizlik'},
+      'bills': null,
+      'receipts': {
+        'receipt_items': [
+          item('market', 3850, shared: false),
+          item('temizlik', 12990, shared: true),
+          item('market', 1000, shared: true),
+        ],
+      },
+      if (share != null)
+        'expense_shares': [
+          {'share_kurus': share},
+        ],
+    };
+
+    test('a personal expense takes only the "Ben" items', () {
+      final e = expenseFromRow(receiptRow());
+      expect(e.receiptId, 'r1');
+      expect(e.receiptItems, [
+        (category: ExpenseCategory.market, totalKurus: 3850),
+      ]);
+      expect(e.categoryParts, {ExpenseCategory.market: 3743});
+    });
+
+    test('a group expense takes the "Ortak" items, split by my share', () {
+      final e = expenseFromRow(receiptRow(groupId: 'g1', share: 6798));
+      expect(e.receiptItems, hasLength(2));
+      final parts = e.categoryParts;
+      expect(parts.values.fold(0, (a, b) => a + b), 6798);
+      // Temizlik 12990 is the largest and takes the 393 discount: 12597
+      // and 1000 for the group; my 6798 → 6298 + 499 rounded down, the
+      // leftover 1 to Temizlik.
+      expect(parts, {
+        ExpenseCategory.temizlik: 6299,
+        ExpenseCategory.market: 499,
+      });
+    });
+
+    test('an expense without a receipt counts under its own category', () {
+      final e = expenseFromRow({
+        ...receiptRow(),
+        'source': 'manual',
+        'receipt_id': null,
+        'receipts': null,
+      });
+      expect(e.receiptItems, isEmpty);
+      expect(e.categoryParts, {ExpenseCategory.market: 3743});
+    });
+  });
 }

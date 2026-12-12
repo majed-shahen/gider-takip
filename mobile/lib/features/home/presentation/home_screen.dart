@@ -11,6 +11,7 @@ import '../../../core/widgets/expense_list_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../bills/presentation/widgets/reminder_card.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../scan/presentation/receipt_detail_screen.dart';
 import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/home_header.dart';
@@ -105,6 +106,7 @@ class HomeScreen extends ConsumerWidget {
                                       '${e.category.label} · '
                                       '${ExpenseListTile.sharedTotalLabel(e) ?? e.source.label}',
                                   showDivider: i < expenses.length - 1,
+                                  onTap: openReceiptAction(context, e),
                                 ),
                             ],
                           ),

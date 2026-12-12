@@ -54,7 +54,8 @@ ITEMS (product lines only)
   paper. If the product lines don't add up to ARA TOP / TOPLAM, read the
   prices again, but still copy only what is printed: never change a number
   to make it fit.
-- category, judged by the product:
+- category, judged by THIS product (each item gets its own; one receipt
+  often mixes categories, e.g. milk = market, detergent = temizlik):
   market (food, drinks, general groceries), sebzeMeyve (fruit, vegetables),
   temizlik (detergent, dish soap, bleach, paper towels), kisiselBakim
   (shampoo, soap, toothpaste, deodorant, cosmetics), yemeIcme (ready meals,

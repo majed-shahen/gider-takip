@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/utils/text_utils.dart';
+import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_progress.dart';
 
 import 'helpers/sample_budget_limits.dart';
@@ -162,5 +163,66 @@ void main() {
       ],
       ["80'ini", "83'ünü", "86'sını", "89'unu", "90'ını", "92'sini"],
     );
+  });
+
+  group('receipts count by their items (task 30)', () {
+    final today = DateTime(2026, 11, 16);
+    const limits = [
+      BudgetLimit(category: ExpenseCategory.market, limitKurus: 100000),
+      BudgetLimit(category: ExpenseCategory.temizlik, limitKurus: 100000),
+    ];
+    int spent(List<Expense> expenses, ExpenseCategory c) =>
+        computeBudgetProgress(
+          limits,
+          expenses,
+          today,
+        ).firstWhere((b) => b.category == c).spentKurus;
+
+    Expense receipt({int? share, String? groupId}) => Expense(
+      id: 'r',
+      title: 'BİM',
+      amountKurus: 20000,
+      category: ExpenseCategory.market,
+      date: today,
+      owner: groupId == null ? ExpenseOwner.me : ExpenseOwner.shared,
+      source: ExpenseSource.receipt,
+      groupId: groupId,
+      shareKurus: share,
+      receiptId: 'receipt-1',
+      receiptItems: const [
+        (category: ExpenseCategory.market, totalKurus: 15000),
+        (category: ExpenseCategory.temizlik, totalKurus: 8000),
+      ],
+    );
+
+    test('Market and Temizlik both fill; the discount is on Market', () {
+      final expenses = [receipt()];
+      expect(spent(expenses, ExpenseCategory.market), 12000);
+      expect(spent(expenses, ExpenseCategory.temizlik), 8000);
+    });
+
+    test('a shared receipt counts only my share, per category', () {
+      final expenses = [receipt(groupId: 'g1', share: 10000)];
+      expect(spent(expenses, ExpenseCategory.market), 6000);
+      expect(spent(expenses, ExpenseCategory.temizlik), 4000);
+    });
+
+    test('old and manual expenses still count under one category', () {
+      final expenses = [
+        _expense(4500, ExpenseCategory.temizlik, today),
+        // A receipt expense without item data counts as before.
+        Expense(
+          id: 'old',
+          title: 'ŞOK',
+          amountKurus: 7000,
+          category: ExpenseCategory.market,
+          date: today,
+          owner: ExpenseOwner.me,
+          source: ExpenseSource.receipt,
+        ),
+      ];
+      expect(spent(expenses, ExpenseCategory.market), 7000);
+      expect(spent(expenses, ExpenseCategory.temizlik), 4500);
+    });
   });
 }

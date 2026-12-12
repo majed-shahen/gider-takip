@@ -15,6 +15,7 @@ import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/scan/presentation/scan_result_screen.dart';
+import '../../features/scan/presentation/receipt_detail_screen.dart';
 import '../../features/scan/presentation/scan_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -152,6 +153,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ScanResultScreen(),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.receiptDetail,
+        builder: (context, state) =>
+            ReceiptDetailScreen(receiptId: state.pathParameters['receiptId']!),
       ),
       GoRoute(
         path: AppRoutes.bills,
