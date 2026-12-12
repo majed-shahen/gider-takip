@@ -12,6 +12,7 @@ import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
+import 'package:mobile/features/notifications/providers/notification_providers.dart';
 import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
@@ -25,6 +26,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'fake_bank.dart';
 import 'fake_data_repositories.dart';
 import 'fake_groups_repository.dart';
+import 'fake_notifications.dart';
 import 'fake_report_repository.dart';
 import 'sample_bills.dart';
 import 'sample_budget_limits.dart';
@@ -34,6 +36,7 @@ import 'sample_groups.dart';
 export 'fake_bank.dart';
 export 'fake_data_repositories.dart';
 export 'fake_groups_repository.dart';
+export 'fake_notifications.dart';
 export 'fake_report_repository.dart';
 
 /// The test account, already registered in every [FakeBackend].
@@ -87,6 +90,7 @@ class FakeBackend {
   late final reset = FakeDataResetRepository(this);
   late final bank = FakeBankRepository(expenses);
   final sms = FakeSmsSource();
+  final notifications = FakeNotifications();
   late final reports = FakeReportRepository(
     currentUserId: () => auth.currentUser?.id,
   );
@@ -110,6 +114,7 @@ class FakeBackend {
     reportRepositoryProvider.overrideWithValue(reports),
     bankRepositoryProvider.overrideWithValue(bank),
     smsSourceProvider.overrideWithValue(sms),
+    localNotificationsProvider.overrideWithValue(notifications),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
   ];

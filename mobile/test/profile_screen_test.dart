@@ -88,7 +88,7 @@ void main() {
     // permission flow itself is in bank_alert_test.dart).
     backend.sms.permission = SmsPermission.granted;
 
-    final bankSwitch = find.byType(Switch);
+    final bankSwitch = find.byType(Switch).first;
     expect(tester.widget<Switch>(bankSwitch).value, isFalse); // off by default
     await tester.tap(bankSwitch);
     await tester.pumpAndSettle();

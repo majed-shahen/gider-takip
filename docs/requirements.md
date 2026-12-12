@@ -27,6 +27,9 @@
 - *Task 34 decisions:* SMS only for now (no notifications); nothing is added automatically: the
   app suggests, the user saves or ignores; duplicate = same amount on the same day. Rules and
   privacy: `docs/bank-sms.md`.
+- *Task 35 decisions:* a bank SMS that arrives while the app is closed shows a phone notification
+  (merchant + amount only, never the şifre, balance, card or account numbers), parsed by the same
+  Dart rules; tapping it opens Banka harcamaları. The bank switch controls it.
 
 ## 4. Shared house (groups)
 - Create a group or join with an invite code.
@@ -42,6 +45,10 @@
 
 ## Optional (if time allows)
 - Bill due-date reminders (notifications)
+  - *Task 35 decisions:* phone notifications 3 days before and on the due day at 10:00 Turkey
+    time; group bills to every current member; shared rent only to its payer, the day before
+    (personal recurring items: the day before). Paid → cancelled; changed → rescheduled. The
+    "Son ödeme günü hatırlat" switch (Profil and Faturalar) controls them; the in-app card stays.
 - Price comparison of the same product across markets
 - Web admin panel (postponed)
 

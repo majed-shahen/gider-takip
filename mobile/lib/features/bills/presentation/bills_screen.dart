@@ -19,6 +19,7 @@ import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/data/group.dart';
 import '../../groups/presentation/widgets/payer_picker.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../notifications/presentation/notification_permission_flow.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/bill.dart';
 import '../data/due_status.dart';
@@ -370,7 +371,7 @@ class _ReminderToggle extends ConsumerWidget {
             SavedSwitch(
               value: enabled,
               enabled: loaded,
-              onSave: ref.read(profileProvider.notifier).setBillReminders,
+              onSave: (on) => setBillReminders(context, ref, on),
             ),
           ],
         ),

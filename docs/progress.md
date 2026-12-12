@@ -2,10 +2,10 @@
 
 Last updated: 12 December 2026
 
-## Done (tasks 1–34)
+## Done (tasks 1–35)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 457 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 505 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -43,6 +43,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 32 | Scan utility bills with the receipt camera | `dfac0de` | Fiş tara reads any paper: the function now returns `document_type` (`receipt` / `bill` / `unknown`). **Receipt** → Tarama Sonucu as before. **Bill** → new "Faturayı kontrol et": Tür (6 types, **Telefon** is new), Şirket, Ödenecek tutar, Son ödeme tarihi, Dönem, Kime ait? (Sadece bana / Ortak ev + group, like the bill sheet). Saved as an **unpaid bill** in Faturalar ("Elektrik · CK Enerji", "Kasım 2026 · Son ödeme 28 Kas"), with the photo as proof; Faturalar opens with "Fatura kaydedildi · …". **Unknown** → "Bu bir fiş ya da fatura gibi görünmüyor." A missing due date (or amount) blocks Kaydet with a warning banner until it's filled. **Switching type**: "Fatura mı?" on Tarama Sonucu / "Fiş mi?" on the bill screen move the same photo and the values already read to the other review, without a new scan (no extra daily-limit use); one review route shows either screen, so the photo is never deleted while switching. **Duplicate warning**: same type + company (case and spaces ignored) + period + amount as a saved bill → "Bu fatura zaten kayıtlı: … Yine de kaydedilsin mi?". A retried save sends the same phone-made id, so it never creates a second bill. **Privacy (KVKK)**: the schema has no field for a subscriber / installation number, address, name or ID; the prompt forbids them; the function builds the answer from a whitelist and strips 5+ digit runs from the company; the database refuses a company with 6+ digits in a row. **Function**: `bill.ts` (`toDocument`, `toBillContract`, `parseDueDate`, `parsePeriod` for "Kasım 2026" / "11/2026" / a reading range, `cleanCompany`), `schema.ts` (schema + answer check, apart from the SDK so tests can import them); amounts use the same `parseTurkishAmount`, dates the same `readDate`. Same daily limit and scan log. Deno: 51 passing (16 new). **Database** `0015_bill_scanning.sql`: `bill_type` + `telefon` (outside the transaction), `bills.company` / `period_month` / `image_path` (checks: clean company, 1st of the month, photo in the creator's folder), `guard_bill_update` covers them, `reset_personal_data` also returns personal bills' photos. `rls_check.sql`: 6 new checks (91). **Accuracy script**: also reads `receipt-photos/bills/` (+ `bills/expected.json`): detected as bill, type, amount and due date right, privacy keys; receipts are checked to be detected as receipts. Tests: 23 new (399 in total). |
 | 33 | Rapor screen + AI monthly report | `f656810` | **Rapor** (Report.dc.html, plus what the task asked for): "‹ Kasım 2026 ›" one month at a time (no future months; ‹ stops at the month of the oldest expense). Summary card: "Toplam harcama", "Geçen aya göre -%8" chip, a **donut** (drawn with `CustomPainter`, no chart package) with the design's legend (4 categories + Diğer). **"Son 6 ay"** bars (the selected month highlighted with its amount; tapping a bar opens that month). **"Kategoriler"**: amount, "%34 · bu ay", "↑ %12" / "↓ %8" / "Yeni" / "Aynı". Only my share of shared expenses counts and receipts count per item category (`Expense.categoryParts`, the same rule as `monthly_category_totals`); percents are rounded half up with integer math, the same as the function. Empty month → "Bu ay harcama yok", AI button disabled. Theme: `AppTextStyles.amountReport`, `CategoryColor.chart` (Market and Yeme-İçme use the design's brighter tones; Yeme-İçme's brown text was too close to Kira's). **"✦ AI yorumları"**: "AI raporu oluştur" → 2–4 cards (bold title + text); a saved report is read from `ai_insights` and shown without calling the model, with "Oluşturuldu: …" and "Yenile". **3 generations per user per day in total** (oluştur + 2 Yenile; the next shows "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene."), enforced in the database. **Edge Function `monthly-report`**: the user's token (no service role); the model gets **only numbers** (totals, changes, percents, limits, income, a month-end forecast, all computed on the server) and fixed category names: no merchant, item, group, person, note or custom category name; every number the model writes must be in the input, otherwise the sentence is dropped, and with fewer than 2 cards left it asks once more. Same model constant as scan-receipt (`functions/_shared/gemini.ts`). Deno: 15 tests (aggregation, privacy whitelist, number check, the daily limit and the retry). **Database** `0016_ai_reports.sql`: `ai_insights.title`, `ai_report_runs`, `claim_ai_report_run()`, `save_ai_report()`; `rls_check.sql` 6 new checks (97). Tests: 17 new (416 in total). |
 | 34 | Bank SMS → suggestions on BankAlert (Android) | — (not committed) | Details: [`docs/bank-sms.md`](bank-sms.md). **Parsing only on the phone, with rules** (`features/bank/data/sms_parser.dart`); no SMS text goes to Gemini or the server. Only bank, merchant, amount, date/time and kind are kept; the raw SMS, şifre/OTP, reference, balance, card and account numbers are never stored or logged (card masks and 4+ digit runs are stripped from the merchant; the database refuses 6+ digits). **Ziraat verified** with the user's two real messages: the online-payment code SMS → a candidate tagged **"Online ödeme (onay kodu)"** (the payment may still fail); an incoming havale → ignored. General purchase rules for other Turkish banks are **unverified**. Havale/EFT/FAST, money in, balance, campaigns and login codes are ignored. Amounts: `parseTurkishAmount` ported from `amounts.ts` (same tests). **Nothing is saved automatically**: BankAlert ("Banka harcamaları") lists the candidates (merchant, amount, date, bank, suggested category) with **Kaydet** (category chips, Sadece bana / Ortak ev + group) or **Yoksay**. Same amount on the same day as an existing expense → the design's sheet "Bu harcama zaten kayıtlı olabilir" (birleştir = `merged`, no new expense / ayrı ekle). The same SMS twice → one candidate (`fingerprint`, unique in the database; Yoksay is permanent). **"SMS yapıştır"** works without the permission and on any phone. **Android**: Kotlin platform channel in `MainActivity.kt` (no package): permission, inbox (last 30 days, on start and resume, pull to refresh), new SMS while the app is open; `READ_SMS` + `RECEIVE_SMS` in the manifest (Google Play restricts them; fine for a sideloaded APK). **Profil**: the switch explains first, then asks; declined → stays off with a message; "don't ask again" → Android settings; a "Banka harcamaları" row with the pending count. **Home**: "N banka harcaması onay bekliyor" banner when there are any (not in Home.dc.html). `SavedSwitch.onSave` may return null (cancelled, the caller explained why). **Database** `0017_bank_sms.sql`: `bank_transactions` drops `card_last4`, `message_hash` → `fingerprint`, new `kind`, a clean-merchant check, `save_bank_expense()` (expense + 'added' in one transaction, safe to retry); `rls_check.sql` 6 new checks (103). Tests: 41 new (457 in total). |
+| 35 | Phone notifications (Android): bill + rent reminders, bank SMS while the app is closed | — (not committed) | Packages `flutter_local_notifications` **22.0.0** + `timezone` 0.11.2 (23.x needs compileSdk 37 / a newer AGP; 22.0.0 has the same API and builds with SDK 36); core library desugaring in `android/app/build.gradle.kts`. **Reminders** are planned on the phone by the pure `planReminders` (`features/notifications/data/reminder_planner.dart`): an unpaid bill 3 days before and on the due day at **10:00 Turkey time** (`Europe/Istanbul`) — "Elektrik faturası 3 gün sonra — ₺300" / "… bugün son gün — ₺300"; a group bill for every **current** member (" (Ev adı)" added); a recurring item the day before (shared: only its payer, the same rule and text as the in-app card); past times skipped, at most 60. `reminderSyncProvider` re-plans whenever bills, recurring items, groups or the switch change (paid → cancelled, new amount/day → rescheduled) and fetches bills fresh on resume (a bill another member paid is cancelled); switch off or sign-out → all cancelled. **Inexact alarms** (`inexactAllowWhileIdle`): no exact-alarm permission; Android may show them a few minutes late. The plugin's boot receiver restores them after a reboot. **Bank SMS while the app is closed**: `BankSmsReceiver.kt` (manifest receiver, `BROADCAST_SMS`) starts a headless Flutter engine and hands the SMS to `bankSmsBackground` in `main.dart`, which uses the **same Dart `parseBankSms`** (Kotlin never parses, so the rules can't drift); only a purchase shows "Yeni banka harcaması" / "Kent Kart Isletme ₺105" (merchant + amount only, also on the lock screen); the same SMS twice replaces its notification; nothing goes to the server (tapping opens Banka harcamaları, which reads the inbox). On only while signed in + bank switch on + SMS permission. **Permission** (Android 13+ `POST_NOTIFICATIONS`, Kotlin `payim/notify` channel, shared `PermissionGate.kt`): explanation first, then Android; declined → the reminders switch stays off with a SnackBar; "don't ask again" → settings. The bank switch also asks, but stays on if declined. **Profil**: new "Bildirimler" card with "Son ödeme günü hatırlat" (same setting as Faturalar), a "Telefon bildirimleri kapalı · İzin ver" line, and a MIUI autostart hint on Xiaomi/Redmi/POCO only. **Tap** opens Faturalar or Banka harcamaları (from a cold start: after the splash, on top of Home). No SQL. Tests: 48 new (505 in total). |
 
 ## Not done yet
 
@@ -74,13 +75,13 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 
 ### From the Bills task
 - A group bill shows "Ortak · Kuzeykent Evi" and the split on the pay sheet, instead of the mockup's "Ortak (3 kişi)".
-- Reminders: "Son ödeme günü hatırlat" shows an in-app card for recurring items due tomorrow (task 29). Bills have no reminder yet, and there are no phone notifications (they need a package such as `flutter_local_notifications`).
+- Reminders: the in-app card (recurring items due tomorrow, task 29) and phone notifications (task 35) for bills and recurring items.
 - Months the app wasn't opened in: their recurring expenses aren't created afterwards. A Supabase scheduled job should do this later.
 - Editing or deleting bills.
 - While the app stays open, a recurring expense that becomes due is only created at the next start or when another recurring item is added.
 
 ### Earlier items still open
-- **Backend:** auth, profile and switches, expenses, bills, rent, budget limits, receipts and groups are on Supabase. Bank transactions and notifications are not connected yet.
+- **Backend:** auth, profile and switches, expenses, bills, rent, budget limits, receipts, groups, reports and bank transactions are on Supabase. Notifications are planned on the phone (no server push).
 - **Deleting expenses:** `expensesProvider.remove` exists, but there's no button for it yet.
 - **Auth:** Google sign-in and "Şifremi unuttum" only show "Yakında". There is no deep link yet, so the email-confirmation link opens the browser, not the app.
 - **New accounts start with ₺0 income** (database default) until the user enters it on Profil.
@@ -88,12 +89,23 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - **Categories:** custom categories ("+ Yeni" on Gider Ekle) are disabled.
 - **Receipt items:** the "6 ürün" count in History subtitles comes with receipt scanning.
 - **Icons:** Material icons are used instead of the mockups' SVG icons (that would need `flutter_svg`).
-- **Placeholder screens:** BankAlert and Report still show a placeholder.
 
 ### From the Budget and Profile tasks
-- "Bildirimler" and "Dil" rows on Profile are display only.
-- Bank message reading and its Android permission flow (the switch saves its state only).
+- The "Dil" row on Profile is display only.
 - Profile photo, changing email or password.
+
+### From the notifications task (35), known limits
+- **No server push:** another member paying a group bill cancels my reminder only when my app
+  next starts or comes back (it then fetches the bills). If I don't open the app, the reminder
+  still arrives. Real push would need FCM and a server function.
+- **Inexact time:** reminders come at about 10:00; Android may delay them a few minutes (Doze).
+- **Xiaomi / MIUI** (and some other brands) can stop background work: without "Otomatik
+  başlatma" and "Kısıtlama yok" for the battery, reminders after a reboot and the closed-app bank
+  notification may not come. Profil shows this hint on Xiaomi phones only.
+- **Bank SMS when the app is closed:** only a notification; the candidate is added when the app is
+  opened (it reads the inbox). Bank *app* notifications (not SMS) are still not read.
+- Recurring items: the next 2 months are scheduled; opening the app at least once a month keeps
+  them going.
 
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
@@ -202,47 +214,55 @@ the app's camera takes full-size photos. No more prompt changes for now.
 ## Next step
 
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
-Phase 4 (bank SMS) has started with task 34.
+Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 
-1. Run 0017 and `rls_check.sql` (expected 103 / 103). Build the APK (`flutter build apk`) and
+1. Task 35 (no new SQL, no deploy; the bank part needs 0017 from item 2 first): build and install the APK (`flutter build apk`). Phone test:
+   Profil → "Son ödeme günü hatırlat" (turn off and on) → the explanation → allow; add a bill due
+   in 3 days → a notification at about 10:00 that day ("… 3 gün sonra — ₺…"), and on the due day;
+   restart the phone before 10:00 → it still comes; mark a bill paid → its notifications don't
+   come; a rent item due tomorrow → "Kira yarın — ₺…" for the payer only. Close the app (swipe it
+   away), send yourself the Ziraat example SMS → "Yeni banka harcaması · Kent Kart Isletme ₺105"
+   → tap → Banka harcamaları shows it; a havale SMS → no notification. On a Xiaomi phone, check
+   the Profil hint and allow autostart.
+2. Run 0017 and `rls_check.sql` (expected 103 / 103). Build the APK (`flutter build apk`) and
    install it. Phone test: Profil → "Banka mesajlarını oku" → the explanation → allow → your
    Ziraat online-payment SMS appears in Banka harcamaları as "Online ödeme (onay kodu)" (Home
    shows "1 banka harcaması onay bekliyor"); Kaydet (Ulaşım suggested for Kent Kart) → in Geçmiş
    as "Banka"; the havale SMS never shows; deny the permission on another try → "SMS yapıştır"
    still works.
-2. Run 0016 and `rls_check.sql` (expected 97 / 97), then deploy the new function from the repo
+3. Run 0016 and `rls_check.sql` (expected 97 / 97), then deploy the new function from the repo
    root: `npx.cmd supabase@3.4.0 functions deploy monthly-report --use-api` (it uses the existing
    `GEMINI_API_KEY` secret; nothing new). Phone test: Rapor shows this month's donut, bars and
    categories; ‹ goes to last month and › stops at this month; "AI raporu oluştur" → 2–4 cards;
    leave and come back → the same cards without a new call; "Yenile" twice works (3 in total
    that day), the next "Yenile" shows "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar
    dene."; an empty month shows "Bu ay harcama yok" with the AI button disabled.
-3. Bills (0015 and the redeploy are done): put a few bill photos in
+4. Bills (0015 and the redeploy are done): put a few bill photos in
    `supabase/tests/receipt-photos/bills/` (+ `expected.json`) and run
    `node supabase/tests/scan_accuracy.mjs`. Phone test: scan an electricity bill → Faturayı kontrol
    et → save → unpaid in Faturalar; scan it again → the duplicate warning; scan a receipt → still
    Tarama Sonucu.
-4. If not done yet: run 0014 and `rls_check.sql`. Phone test of the reset buttons: button 1
+5. If not done yet: run 0014 and `rls_check.sql`. Phone test of the reset buttons: button 1
    empties Home while a group still shows its expenses (and a shared receipt still opens for
    the other member); button 2 with a debt shows "Önce … hesaplaş"; after settling, button 2
    leaves every group and the other member sees you as left.
-5. If not done yet: run 0013 and `rls_check.sql` and redeploy `scan-receipt`
+6. If not done yet: run 0013 and `rls_check.sql` and redeploy `scan-receipt`
    (`npx.cmd supabase@3.4.0 functions deploy scan-receipt --use-api` from the repo root). Phone
    test: scan a receipt with food and detergent → Bütçe shows Market and Temizlik separately,
    the discount under the larger one; change an item's category before saving; tap the receipt
    in Geçmiş → the Fiş detail.
-6. If not done yet: phone-test shared rent (0012) with two
+7. If not done yet: phone-test shared rent (0012) with two
    accounts: the owner adds Kira (day = today) paid by B; B opens the app first → one expense paid
    by B, each Home counts its share; A opens it → no second expense; B can't edit; a reminder the
    day before for the payer only.
-7. Phone test of the whole shared-house flow with two accounts: create and join, a shared
+8. Phone test of the whole shared-house flow with two accounts: create and join, a shared
    expense, "Ödendi", a receipt with Ortak items, a group bill (pay, undo by the payer only),
    leaving with and without a balance.
-8. Optional: **Gelirler** (incoming transfers as income). The parser already recognises incoming
+9. Optional: **Gelirler** (incoming transfers as income). The parser already recognises incoming
    havale / EFT ("hesabınıza … aktarılmıştır") and ignores them; a later task could suggest them
    as income, the same way as purchases.
-9. Optional: bank app notifications (needs a notification-listener service) and a notification
-   while the app is closed (needs a notifications package).
+10. Optional: bank *app* notifications (needs a notification-listener service), and server push
+   (FCM) so another member's payment cancels my reminder at once.
 
 ## Mutlaka test edilecek
 
@@ -257,6 +277,12 @@ database**. Check each before the demo:
   app is open; one that arrived while the app was closed (appears after reopening); the
   permission allow / deny / "don't ask again" paths; "SMS yapıştır"; the duplicate sheet with a
   receipt of the same amount; an SMS from another bank (rules unverified).
+- **Notifications (task 35):** a bill reminder 3 days before and on the due day at about 10:00;
+  after a **phone restart**; a paid bill (by me, and by another member + reopening the app) sends
+  nothing; rent only to the payer; the switch off → nothing; permission allow / deny / "don't ask
+  again"; **a bank SMS with the app closed and swiped away** → notification with merchant and
+  amount only (never the şifre) → tap opens Banka harcamaları; a tap from a cold start; **Xiaomi /
+  MIUI** with and without autostart.
 - **Bill scanning (task 32):** the accuracy script with real bills; the duplicate warning;
   switching receipt ↔ bill.
 - **Reset buttons (task 31):** both buttons with a group that has a balance and without.

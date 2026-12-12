@@ -88,11 +88,13 @@ List<String> recurringReminders(
     for (final r in recurring)
       if (dueDateInMonth(r, tomorrow.year, tomorrow.month) == tomorrow &&
           (!r.isShared || (r.payerId == myId && isCurrentPayer(r))))
-        _reminderText(r, r.isShared ? groupName(r.groupId!) : null),
+        recurringReminderText(r, r.isShared ? groupName(r.groupId!) : null),
   ];
 }
 
-String _reminderText(RecurringExpense r, String? groupName) {
+/// "Kira yarın — ₺8.000 (Test evi)". Also the phone notification's text
+/// (task 35), so the card and the notification always say the same.
+String recurringReminderText(RecurringExpense r, String? groupName) {
   final text = '${r.title} yarın — ${formatKurusCompact(r.amountKurus)}';
   return groupName == null ? text : '$text ($groupName)';
 }

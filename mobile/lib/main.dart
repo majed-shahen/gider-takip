@@ -8,9 +8,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/brandfetch_config.dart';
 import 'core/config/supabase_config.dart';
 import 'core/router/app_router.dart';
+import 'core/router/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/providers/auth_provider.dart';
+import 'features/bank/background/bank_sms_background.dart';
 import 'features/bank/providers/bank_providers.dart';
+import 'features/notifications/providers/notification_providers.dart';
 import 'features/splash/providers/splash_image_provider.dart';
+
+/// A bank SMS that arrives while the app is closed (task 35): started by
+/// BankSmsReceiver.kt in a headless engine, never by the app itself.
+@pragma('vm:entry-point')
+Future<void> bankSmsBackground(List<String> args) => runBankSmsBackground(args);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,6 +67,19 @@ class App extends ConsumerWidget {
     // Bank SMS are read while "Banka mesajlarını oku" is on (task 34).
     // listen, not watch: keeps it running without rebuilding the app.
     ref.listen(bankSyncProvider, (_, _) {});
+    // Bill and rent reminders on the phone, and notification taps (task 35).
+    ref.listen(reminderSyncProvider, (_, _) {});
+    ref.listen(notificationTapProvider, (_, _) {});
+    // A tapped notification opens its screen on top of the current one.
+    // On the splash it waits: the splash goes Home first, then opens it.
+    ref.listen(pendingNotificationRouteProvider, (_, route) {
+      if (route == null) return;
+      final router = ref.read(routerProvider);
+      final location = router.routeInformationProvider.value.uri.path;
+      if (location == AppRoutes.splash) return;
+      ref.read(pendingNotificationRouteProvider.notifier).take();
+      if (ref.read(authProvider) != null) router.push(route);
+    });
     return MaterialApp.router(
       title: 'Payım',
       debugShowCheckedModeBanner: false,

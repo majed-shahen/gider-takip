@@ -262,7 +262,7 @@ void main() {
 
   group('permission', () {
     Future<void> tapBankSwitch(WidgetTester tester) async {
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
     }
 
@@ -284,7 +284,7 @@ void main() {
 
       expect(backend.sms.requests, 1);
       expect(find.text(bankPermissionDeniedMessage), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
       expect(backend.profiles.rows[testUserId]!.bankReadingEnabled, isFalse);
     });
 
@@ -298,7 +298,7 @@ void main() {
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
       expect(backend.sms.requests, 0);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
     });
 
     testWidgets('allowed: switch on, the inbox is read', (tester) async {
@@ -314,7 +314,7 @@ void main() {
       await tester.tap(find.text('İzin ver'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
       expect(backend.profiles.rows[testUserId]!.bankReadingEnabled, isTrue);
       expect(backend.bank.of(testUserId), hasLength(1));
       expect(find.text('1 bekliyor'), findsOneWidget);
@@ -331,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.sms.settingsOpened, 1);
       expect(backend.sms.requests, 0);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
     });
   });
 }

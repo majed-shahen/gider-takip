@@ -35,8 +35,26 @@ hides a suggestion for good.
 - **Google Play** restricts the SMS permissions to default SMS apps and a few exceptions. That's
   fine for this project (a sideloaded APK); a Play release would need the notification-listener
   route instead.
-- **Known limit:** there is no notification while the app is closed. Messages are picked up the
-  next time it opens.
+- **While the app is closed or in the background (task 35):** `BankSmsReceiver.kt` is
+  registered in the manifest (only the system can send it, `BROADCAST_SMS`). It returns at once
+  when the app is on screen (the live stream above handles that) or when the flag
+  `notify_when_closed` is off. The app writes that flag (`setBackgroundEnabled` on `payim/sms`):
+  on only while signed in, the bank switch is on and the SMS permission is granted.
+  - **One parser:** Kotlin never parses. It starts a headless Flutter engine and calls
+    `bankSmsBackground` in `main.dart` with the message as an in-memory argument; that runs the
+    same `parseBankSms` as the app (`features/bank/background/bank_sms_background.dart`). So
+    there is no second set of rules that could drift, and `sms_parser_test.dart` covers both
+    paths; `bank_background_test.dart` tests the notification step.
+  - **Only a purchase** shows a notification: title "Yeni banka harcaması", text merchant +
+    amount ("Kent Kart Isletme ₺105"), also on the lock screen. It is built only from the parsed
+    merchant and amount, so it can never contain the şifre, reference, balance, card or account
+    numbers. Havale, codes without merchant and amount, balance and campaigns show nothing.
+  - **The same SMS twice** replaces its notification (the id is a hash of the fingerprint).
+  - **Nothing goes to the server** from the background. Tapping the notification opens Banka
+    harcamaları, which reads the inbox and adds the candidate as usual.
+  - **Known limits:** Xiaomi / MIUI and some other brands may block the receiver unless the app
+    may autostart (Profil shows a hint on Xiaomi). If notifications are not allowed, messages are
+    still picked up the next time the app opens.
 
 ## Rules
 Matching runs on a folded copy: lower case, Turkish letters → ASCII. So "HARCAMANIZ" and

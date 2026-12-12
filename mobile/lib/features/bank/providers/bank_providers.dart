@@ -207,6 +207,13 @@ final bankSyncProvider = Provider<void>((ref) {
   final active =
       session != null && enabled && permission == SmsPermission.granted;
   final source = ref.read(smsSourceProvider);
+  // The same switch controls the notification for an SMS that arrives
+  // while the app is closed (BankSmsReceiver.kt reads this flag). Written
+  // only once the switch and permission are known (not while loading).
+  final known =
+      session == null ||
+      (ref.watch(profileProvider).hasValue && permission != null);
+  if (known) source.setBackgroundEnabled(active).ignore();
   Future<void> readInbox() =>
       ref.read(bankTransactionsProvider.notifier).readInbox();
 

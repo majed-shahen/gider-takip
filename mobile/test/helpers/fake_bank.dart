@@ -24,6 +24,9 @@ class FakeSmsSource implements SmsSource {
   int inboxReads = 0;
   int settingsOpened = 0;
 
+  /// The flag BankSmsReceiver.kt reads (null: never written).
+  bool? backgroundEnabled;
+
   /// An SMS arriving while the app is open.
   void receive(RawSms sms) => _incoming.add(sms);
 
@@ -52,6 +55,10 @@ class FakeSmsSource implements SmsSource {
 
   @override
   Future<void> openSettings() async => settingsOpened++;
+
+  @override
+  Future<void> setBackgroundEnabled(bool enabled) async =>
+      backgroundEnabled = enabled;
 }
 
 /// One row of the fake public.bank_transactions.

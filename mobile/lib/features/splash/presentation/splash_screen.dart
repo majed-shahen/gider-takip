@@ -10,6 +10,7 @@ import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/providers/notification_providers.dart';
 import '../providers/splash_image_provider.dart';
 import 'splash_geometry.dart';
 import 'widgets/split_receipts.dart';
@@ -72,7 +73,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   void _continue() {
     if (!mounted) return;
     final signedIn = ref.read(authProvider) != null;
-    context.go(signedIn ? AppRoutes.home : AppRoutes.onboarding);
+    final router = GoRouter.of(context);
+    router.go(signedIn ? AppRoutes.home : AppRoutes.onboarding);
+    // A notification started the app (task 35): open its screen on top of
+    // Home, so Back returns Home. Once Home is in place (next frame).
+    final route = ref.read(pendingNotificationRouteProvider.notifier).take();
+    if (signedIn && route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => router.push(route));
+    }
   }
 
   @override

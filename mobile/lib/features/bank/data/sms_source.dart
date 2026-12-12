@@ -36,6 +36,11 @@ abstract class SmsSource {
 
   /// The app's page in Android settings (after "don't ask again").
   Future<void> openSettings();
+
+  /// Whether a bank SMS that arrives while the app is closed shows a
+  /// notification (task 35). Stored on the phone for BankSmsReceiver.kt,
+  /// which runs without the app.
+  Future<void> setBackgroundEnabled(bool enabled);
 }
 
 /// The Kotlin side is in android/app/src/main/kotlin/.../MainActivity.kt.
@@ -77,6 +82,15 @@ class AndroidSmsSource implements SmsSource {
   @override
   Future<void> openSettings() async {
     if (_supported) await _methods.invokeMethod<void>('openSettings');
+  }
+
+  @override
+  Future<void> setBackgroundEnabled(bool enabled) async {
+    if (_supported) {
+      await _methods.invokeMethod<void>('setBackgroundEnabled', {
+        'enabled': enabled,
+      });
+    }
   }
 
   static RawSms _fromMap(Map<Object?, Object?> map) => RawSms(
