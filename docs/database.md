@@ -242,17 +242,18 @@ Bank SMS / notifications parsed **on the device**. Only the parsed fields are st
 |---|---|---|
 | `id` | `uuid` PK | |
 | `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
-| `bank_name` | `text not null` | |
-| `card_last4` | `text null` | `check (card_last4 ~ '^[0-9]{4}$')` |
-| `merchant_raw` | `text not null` | e.g. "ŞOK MARKET" |
+| `bank_name` | `text not null` | "Ziraat Bankası", "Banka" when unknown; ≤ 40 characters |
+| `merchant_raw` | `text not null` | e.g. "KENT KART ISLETME", as the bank writes it; ≤ 60 characters, never 6+ digits in a row (0017) |
 | `amount_kurus` | `bigint not null` | `check (> 0)` |
-| `occurred_at` | `timestamptz not null` | |
-| `message_hash` | `text not null` | SHA-256 of the message, computed on the device |
+| `occurred_at` | `timestamptz not null` | From the SMS text, or the SMS time |
+| `fingerprint` | `text not null` | bank \| kind \| merchant \| amount \| minute, built on the device (0017; was `message_hash`). Nothing secret in it |
+| `kind` | `text not null default 'purchase'` | `purchase` or `online_otp` (an online-payment code SMS: the payment may still fail) (0017) |
 | `status` | `bank_tx_status not null default 'pending'` | |
 | `expense_id` | `uuid null` | FK → `expenses` on delete set null |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-- Unique: `(user_id, message_hash)`: the same SMS is never processed twice.
+- Unique: `(user_id, fingerprint)`: the same SMS is never processed twice, even after Yoksay.
+- `card_last4` was dropped in 0017: card digits are never stored. Rules and privacy: `docs/bank-sms.md`.
 - Index: `(user_id, occurred_at desc)`.
 - Status meaning:
   - `added`: a new expense with `source = 'bank'` was created (`expense_id` points to it).
@@ -428,6 +429,11 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   first such group's name in the error detail). Otherwise runs `reset_personal_data()` and then
   `leave_group` for every group, in one transaction. Both functions are security **definer**,
   take no user parameter and touch only `auth.uid()`'s rows; only `authenticated` may run them.
+- **`save_bank_expense(tx_id, title, category_id, group_id default null)`** (migration 0017) →
+  expense id. Kaydet on BankAlert: the personal expense (`source = 'bank'`, the transaction's
+  amount and time), or a group expense through `add_group_expense`, and the transaction's
+  `added` status + `expense_id`, in one transaction. An already `added` transaction returns its
+  expense (safe to retry). Security **invoker**: RLS applies, so only your own transactions.
 - **`claim_ai_report_run(month)`** (migration 0016) → counts one AI report generation for the
   caller, or raises `ai_report_daily_limit` when 3 were made today (Turkey time); `bad_month` for
   a day other than the 1st or a future month. An advisory lock per user stops two parallel calls
@@ -579,7 +585,8 @@ erDiagram
         bigint amount_kurus
         text merchant_raw
         timestamptz occurred_at
-        text message_hash
+        text fingerprint
+        text kind
         bank_tx_status status
         uuid expense_id FK
     }
@@ -734,7 +741,7 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 | §2 Monthly income, Home balance | `profiles.monthly_income_kurus`, `expenses` |
 | §2 Category limits, 80% / exceeded warnings | `budget_limits`, `monthly_category_totals` |
 | §3 Bank SMS / notification reading | `bank_transactions`, `profiles.bank_reading_enabled` |
-| §3 Duplicate detection and merge | `bank_transactions.status = merged` + `expense_id`, `message_hash` |
+| §3 Duplicate detection and merge | `bank_transactions.status = merged` + `expense_id`, `fingerprint` |
 | §4 Create group / join with invite code | `groups.invite_code`, `group_members`, `create_group`, `join_group` |
 | §4 Shared expenses, who owes whom | `expenses.group_id`, `expense_shares`, `group_balances` |
 | §4 Item-level split | `receipt_items.is_shared`, decision 2 |

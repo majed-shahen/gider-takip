@@ -12,6 +12,7 @@ import '../../../core/widgets/section_header.dart';
 import '../../bills/presentation/widgets/reminder_card.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../scan/presentation/receipt_detail_screen.dart';
+import '../../bank/presentation/widgets/bank_pending_banner.dart';
 import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/home_header.dart';
@@ -48,6 +49,7 @@ class HomeScreen extends ConsumerWidget {
               BalanceCard(summary: summary),
               const SizedBox(height: AppSpacing.sectionGap),
               const ReminderCard(bottomGap: AppSpacing.sectionGap),
+              const BankPendingBanner(bottomGap: AppSpacing.sectionGap),
               Row(
                 children: [
                   Expanded(

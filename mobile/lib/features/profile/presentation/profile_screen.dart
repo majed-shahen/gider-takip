@@ -8,12 +8,15 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/app_icon_button.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/saved_switch.dart';
 import '../../../core/widgets/settings_row.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/data/auth_error_messages.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../bank/data/sms_source.dart';
+import '../../bank/providers/bank_providers.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/edit_income_sheet.dart';
@@ -211,6 +214,74 @@ class _MoneyCard extends ConsumerWidget {
   }
 }
 
+/// "Banka mesajlarını oku" (task 34). Turning it on explains what is read
+/// and kept, then asks Android for the SMS permission. Declined: the switch
+/// stays off and "SMS yapıştır" still works.
+Future<bool?> setBankReading(
+  BuildContext context,
+  WidgetRef ref,
+  bool on,
+) async {
+  final profile = ref.read(profileProvider.notifier);
+  if (!on) return profile.setBankReading(false);
+
+  void snack(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  // Fresh: it may have changed in Android settings since the app started.
+  ref.invalidate(smsPermissionProvider);
+  var permission = await ref.read(smsPermissionProvider.future);
+  if (!context.mounted) return null;
+  switch (permission) {
+    case SmsPermission.granted:
+      break;
+    case SmsPermission.unsupported:
+      snack(
+        "Banka SMS'leri yalnızca Android'de okunabilir. Banka harcamalarında "
+        "'SMS yapıştır' her telefonda çalışır.",
+      );
+      return null;
+    case SmsPermission.permanentlyDenied:
+      final open = await showConfirmDialog(
+        context,
+        title: 'SMS izni kapalı',
+        message:
+            'Android bu izni artık sormuyor. Ayarlar → İzinler → SMS '
+            'bölümünden açabilirsin.',
+        action: 'Ayarları aç',
+      );
+      if (open) await ref.read(smsSourceProvider).openSettings();
+      return null;
+    case SmsPermission.denied:
+      final agreed = await showConfirmDialog(
+        context,
+        title: "Banka SMS'lerini oku",
+        message: bankPermissionExplanation,
+        action: 'İzin ver',
+      );
+      if (!agreed) return null;
+      permission = await ref.read(smsPermissionProvider.notifier).request();
+      if (!context.mounted) return null;
+      if (permission != SmsPermission.granted) {
+        snack(bankPermissionDeniedMessage);
+        return null;
+      }
+  }
+  return profile.setBankReading(true);
+}
+
+/// Shown before Android's permission dialog.
+const bankPermissionExplanation =
+    "Payım banka SMS'lerini sadece telefonunda okur. Mesajın kendisi, "
+    'şifreler, kart ve hesap numaraları asla kaydedilmez; sadece tutar, '
+    'işyeri, tarih ve banka adı saklanır. Hiçbir şey sen onaylamadan '
+    'harcama olarak eklenmez.';
+
+const bankPermissionDeniedMessage =
+    "SMS izni verilmedi. Banka harcamalarında 'SMS yapıştır' ile yine "
+    'ekleyebilirsin.';
+
 class _BankReadingCard extends ConsumerWidget {
   const _BankReadingCard();
 
@@ -218,6 +289,7 @@ class _BankReadingCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(bankReadingEnabledProvider);
     final loaded = ref.watch(profileProvider).hasValue;
+    final pending = ref.watch(pendingBankCountProvider);
 
     return Card(
       child: Padding(
@@ -236,15 +308,23 @@ class _BankReadingCard extends ConsumerWidget {
                 SavedSwitch(
                   value: enabled,
                   enabled: loaded,
-                  onSave: ref.read(profileProvider.notifier).setBankReading,
+                  onSave: (on) => setBankReading(context, ref, on),
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Text(
-              'Sadece banka mesajları ve bildirimleri okunur. Mesajlar '
-              'telefonunda işlenir, sunucuya gönderilmez. Yalnızca Android.',
+              "Sadece banka SMS'leri okunur ve telefonunda işlenir; mesajlar "
+              'sunucuya gönderilmez. Harcamalar sen onaylayınca eklenir. '
+              'Yalnızca Android.',
               style: AppTextStyles.labelRegular.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 4),
+            SettingsRow(
+              title: 'Banka harcamaları',
+              value: pending > 0 ? '$pending bekliyor' : null,
+              showDivider: false,
+              onTap: () => context.push(AppRoutes.bankAlert),
             ),
           ],
         ),

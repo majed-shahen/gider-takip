@@ -6,6 +6,12 @@
     <!-- Fiş tara: the camera plugin adds CAMERA itself. It also asks for the
          microphone (for video), which the app never uses: removed. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- Banka mesajlarını oku (task 34): bank SMS are parsed on the phone only.
+         READ_SMS for the inbox, RECEIVE_SMS for a message that arrives while
+         the app is open. Google Play restricts these; fine for a sideloaded
+         APK (docs/bank-sms.md). -->
+    <uses-permission android:name="android.permission.READ_SMS"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <application
         android:label="Payım"
         android:name="${applicationName}"

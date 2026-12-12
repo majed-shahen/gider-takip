@@ -24,6 +24,9 @@
 - Only bank messages are processed; processing happens on the device.
 - **Duplicate detection:** if a bank transaction matches a scanned receipt
   (same amount, merchant, close time), ask the user to merge instead of counting twice.
+- *Task 34 decisions:* SMS only for now (no notifications); nothing is added automatically: the
+  app suggests, the user saves or ignores; duplicate = same amount on the same day. Rules and
+  privacy: `docs/bank-sms.md`.
 
 ## 4. Shared house (groups)
 - Create a group or join with an invite code.

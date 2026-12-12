@@ -9,6 +9,7 @@ import 'core/config/brandfetch_config.dart';
 import 'core/config/supabase_config.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/bank/providers/bank_providers.dart';
 import 'features/splash/providers/splash_image_provider.dart';
 
 Future<void> main() async {
@@ -54,6 +55,9 @@ class App extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Bank SMS are read while "Banka mesajlarını oku" is on (task 34).
+    // listen, not watch: keeps it running without rebuilding the app.
+    ref.listen(bankSyncProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Payım',
       debugShowCheckedModeBanner: false,

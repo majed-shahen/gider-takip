@@ -2,10 +2,10 @@
 
 Last updated: 12 December 2026
 
-## Done (tasks 1–33)
+## Done (tasks 1–34)
 
 All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
-`flutter analyze` reports no issues and all 416 tests pass (offline, with fake backends).
+`flutter analyze` reports no issues and all 457 tests pass (offline, with fake backends).
 
 | # | Task | Commit | What it includes |
 |---|---|---|---|
@@ -41,7 +41,8 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 30 | Item-level budget for receipts | `fbdc7cc` | **Rule** (Dart `receiptCategoryParts` in `core/models/receipt_category_parts.dart`, the same in SQL): an expense from a receipt counts its side's items (Ben items for my expense, Ortak items for the group one) per category; the receipt discount comes off the **largest** category (ties by key), and if it is bigger the rest comes off the next one, never below ₺0; for a group expense the parts are scaled to my share (rounded down, leftover kuruş to the largest). Expenses without items count under their own category. One rule for all receipts, old ones too, with no data change. **Database** `0013_item_category_budget.sql`: `monthly_category_totals` rewritten with this rule (before, the discount was spread proportionally); same columns. `rls_check.sql`: 4 new checks (77 in total). **Edge Function:** an unknown item category falls back to the receipt's category (the most expensive item with a valid one, else `diger`); the prompt says each item has its own category. Deno: 35 passing. Needs a redeploy. **App:** the expenses query embeds the receipt's items (`receipts(receipt_items(…))`), so `Expense.categoryParts` gives my amount per category; Bütçe, the Home budget alerts and the Gider Ekle 80% SnackBar use it. Geçmiş/Home keep one row per receipt; tapping a receipt row opens the new **Fiş** detail (`/receipt/:id`): logo or badge, merchant, date, item count, total, the photo (a 5-minute signed URL from the private bucket; hidden if it can't load), items with their category and Ben/Ortak, Fiş indirimi, Toplam; with Ortak items also Sadece bana, Ortak and **Toplam payın** (only mine + my share of Ortak, equal to the sum of Bütçene etkisi); and "Bütçene etkisi" (what the receipt adds to each category for me). Tarama Sonucu already let you change an item's category (now covered by a test). Tests: 17 new (368 in total). |
 | 31 | Reset buttons in Profil | `bff774e` | Two buttons under a new "Veriler" section; the account (login, name, settings) always stays, and so does `receipt_scans` (the daily limit). **"Harcamalarımı sıfırla"** (orange; confirm dialog "Emin misin?" listing what is deleted and what stays): personal expenses, personal bills, personal recurring items, budget limits, bank transactions, AI insights, receipts and their photos; income → 0. Group data is not touched (group expenses and shares, group bills and recurring items, settlements, membership). **A receipt linked to a group expense is kept** (other members open it): its Ben items and my personal expense go, its total becomes the group expense's amount and its discount the Ortak side's part; the photo stays (only I can open it). **"Her şeyi sıfırla"** (red): the same, then leaves every group with the `leave_group` rules (ownership to the oldest member, the last member closes the group, past expenses stay with my name as left). Blocked while my balance in a group isn't 0: "Önce <grup> grubunda hesaplaş" (checked in the app on the loaded groups, and by the database). A warning sheet; the button works only after typing exactly `SIFIRLA`. **Database** `0014_data_reset.sql`: `reset_personal_data()` and `reset_everything()`, security definer, `search_path = ''`, no user parameter (only `auth.uid()`'s rows), one transaction each; they return the photo paths. **Photos** are deleted by the app through the Storage API as the user, after the database commit (SQL can't delete Storage files; the owner-delete policy limits it to my folder). If that fails, the photos stay in my private folder and the reset still counts. After a reset `AuthNotifier.reloadData()` starts a new session for the same user, so every screen loads again and shows its empty state. `rls_check.sql`: 8 new checks (85 in total). Tests: 8 new (376 in total). |
 | 32 | Scan utility bills with the receipt camera | `dfac0de` | Fiş tara reads any paper: the function now returns `document_type` (`receipt` / `bill` / `unknown`). **Receipt** → Tarama Sonucu as before. **Bill** → new "Faturayı kontrol et": Tür (6 types, **Telefon** is new), Şirket, Ödenecek tutar, Son ödeme tarihi, Dönem, Kime ait? (Sadece bana / Ortak ev + group, like the bill sheet). Saved as an **unpaid bill** in Faturalar ("Elektrik · CK Enerji", "Kasım 2026 · Son ödeme 28 Kas"), with the photo as proof; Faturalar opens with "Fatura kaydedildi · …". **Unknown** → "Bu bir fiş ya da fatura gibi görünmüyor." A missing due date (or amount) blocks Kaydet with a warning banner until it's filled. **Switching type**: "Fatura mı?" on Tarama Sonucu / "Fiş mi?" on the bill screen move the same photo and the values already read to the other review, without a new scan (no extra daily-limit use); one review route shows either screen, so the photo is never deleted while switching. **Duplicate warning**: same type + company (case and spaces ignored) + period + amount as a saved bill → "Bu fatura zaten kayıtlı: … Yine de kaydedilsin mi?". A retried save sends the same phone-made id, so it never creates a second bill. **Privacy (KVKK)**: the schema has no field for a subscriber / installation number, address, name or ID; the prompt forbids them; the function builds the answer from a whitelist and strips 5+ digit runs from the company; the database refuses a company with 6+ digits in a row. **Function**: `bill.ts` (`toDocument`, `toBillContract`, `parseDueDate`, `parsePeriod` for "Kasım 2026" / "11/2026" / a reading range, `cleanCompany`), `schema.ts` (schema + answer check, apart from the SDK so tests can import them); amounts use the same `parseTurkishAmount`, dates the same `readDate`. Same daily limit and scan log. Deno: 51 passing (16 new). **Database** `0015_bill_scanning.sql`: `bill_type` + `telefon` (outside the transaction), `bills.company` / `period_month` / `image_path` (checks: clean company, 1st of the month, photo in the creator's folder), `guard_bill_update` covers them, `reset_personal_data` also returns personal bills' photos. `rls_check.sql`: 6 new checks (91). **Accuracy script**: also reads `receipt-photos/bills/` (+ `bills/expected.json`): detected as bill, type, amount and due date right, privacy keys; receipts are checked to be detected as receipts. Tests: 23 new (399 in total). |
-| 33 | Rapor screen + AI monthly report | — (not committed) | **Rapor** (Report.dc.html, plus what the task asked for): "‹ Kasım 2026 ›" one month at a time (no future months; ‹ stops at the month of the oldest expense). Summary card: "Toplam harcama", "Geçen aya göre -%8" chip, a **donut** (drawn with `CustomPainter`, no chart package) with the design's legend (4 categories + Diğer). **"Son 6 ay"** bars (the selected month highlighted with its amount; tapping a bar opens that month). **"Kategoriler"**: amount, "%34 · bu ay", "↑ %12" / "↓ %8" / "Yeni" / "Aynı". Only my share of shared expenses counts and receipts count per item category (`Expense.categoryParts`, the same rule as `monthly_category_totals`); percents are rounded half up with integer math, the same as the function. Empty month → "Bu ay harcama yok", AI button disabled. Theme: `AppTextStyles.amountReport`, `CategoryColor.chart` (Market and Yeme-İçme use the design's brighter tones; Yeme-İçme's brown text was too close to Kira's). **"✦ AI yorumları"**: "AI raporu oluştur" → 2–4 cards (bold title + text); a saved report is read from `ai_insights` and shown without calling the model, with "Oluşturuldu: …" and "Yenile". **3 generations per user per day in total** (oluştur + 2 Yenile; the next shows "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene."), enforced in the database. **Edge Function `monthly-report`**: the user's token (no service role); the model gets **only numbers** (totals, changes, percents, limits, income, a month-end forecast, all computed on the server) and fixed category names: no merchant, item, group, person, note or custom category name; every number the model writes must be in the input, otherwise the sentence is dropped, and with fewer than 2 cards left it asks once more. Same model constant as scan-receipt (`functions/_shared/gemini.ts`). Deno: 15 tests (aggregation, privacy whitelist, number check, the daily limit and the retry). **Database** `0016_ai_reports.sql`: `ai_insights.title`, `ai_report_runs`, `claim_ai_report_run()`, `save_ai_report()`; `rls_check.sql` 6 new checks (97). Tests: 17 new (416 in total). |
+| 33 | Rapor screen + AI monthly report | `f656810` | **Rapor** (Report.dc.html, plus what the task asked for): "‹ Kasım 2026 ›" one month at a time (no future months; ‹ stops at the month of the oldest expense). Summary card: "Toplam harcama", "Geçen aya göre -%8" chip, a **donut** (drawn with `CustomPainter`, no chart package) with the design's legend (4 categories + Diğer). **"Son 6 ay"** bars (the selected month highlighted with its amount; tapping a bar opens that month). **"Kategoriler"**: amount, "%34 · bu ay", "↑ %12" / "↓ %8" / "Yeni" / "Aynı". Only my share of shared expenses counts and receipts count per item category (`Expense.categoryParts`, the same rule as `monthly_category_totals`); percents are rounded half up with integer math, the same as the function. Empty month → "Bu ay harcama yok", AI button disabled. Theme: `AppTextStyles.amountReport`, `CategoryColor.chart` (Market and Yeme-İçme use the design's brighter tones; Yeme-İçme's brown text was too close to Kira's). **"✦ AI yorumları"**: "AI raporu oluştur" → 2–4 cards (bold title + text); a saved report is read from `ai_insights` and shown without calling the model, with "Oluşturuldu: …" and "Yenile". **3 generations per user per day in total** (oluştur + 2 Yenile; the next shows "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene."), enforced in the database. **Edge Function `monthly-report`**: the user's token (no service role); the model gets **only numbers** (totals, changes, percents, limits, income, a month-end forecast, all computed on the server) and fixed category names: no merchant, item, group, person, note or custom category name; every number the model writes must be in the input, otherwise the sentence is dropped, and with fewer than 2 cards left it asks once more. Same model constant as scan-receipt (`functions/_shared/gemini.ts`). Deno: 15 tests (aggregation, privacy whitelist, number check, the daily limit and the retry). **Database** `0016_ai_reports.sql`: `ai_insights.title`, `ai_report_runs`, `claim_ai_report_run()`, `save_ai_report()`; `rls_check.sql` 6 new checks (97). Tests: 17 new (416 in total). |
+| 34 | Bank SMS → suggestions on BankAlert (Android) | — (not committed) | Details: [`docs/bank-sms.md`](bank-sms.md). **Parsing only on the phone, with rules** (`features/bank/data/sms_parser.dart`); no SMS text goes to Gemini or the server. Only bank, merchant, amount, date/time and kind are kept; the raw SMS, şifre/OTP, reference, balance, card and account numbers are never stored or logged (card masks and 4+ digit runs are stripped from the merchant; the database refuses 6+ digits). **Ziraat verified** with the user's two real messages: the online-payment code SMS → a candidate tagged **"Online ödeme (onay kodu)"** (the payment may still fail); an incoming havale → ignored. General purchase rules for other Turkish banks are **unverified**. Havale/EFT/FAST, money in, balance, campaigns and login codes are ignored. Amounts: `parseTurkishAmount` ported from `amounts.ts` (same tests). **Nothing is saved automatically**: BankAlert ("Banka harcamaları") lists the candidates (merchant, amount, date, bank, suggested category) with **Kaydet** (category chips, Sadece bana / Ortak ev + group) or **Yoksay**. Same amount on the same day as an existing expense → the design's sheet "Bu harcama zaten kayıtlı olabilir" (birleştir = `merged`, no new expense / ayrı ekle). The same SMS twice → one candidate (`fingerprint`, unique in the database; Yoksay is permanent). **"SMS yapıştır"** works without the permission and on any phone. **Android**: Kotlin platform channel in `MainActivity.kt` (no package): permission, inbox (last 30 days, on start and resume, pull to refresh), new SMS while the app is open; `READ_SMS` + `RECEIVE_SMS` in the manifest (Google Play restricts them; fine for a sideloaded APK). **Profil**: the switch explains first, then asks; declined → stays off with a message; "don't ask again" → Android settings; a "Banka harcamaları" row with the pending count. **Home**: "N banka harcaması onay bekliyor" banner when there are any (not in Home.dc.html). `SavedSwitch.onSave` may return null (cancelled, the caller explained why). **Database** `0017_bank_sms.sql`: `bank_transactions` drops `card_last4`, `message_hash` → `fingerprint`, new `kind`, a clean-merchant check, `save_bank_expense()` (expense + 'added' in one transaction, safe to retry); `rls_check.sql` 6 new checks (103). Tests: 41 new (457 in total). |
 
 ## Not done yet
 
@@ -140,6 +141,11 @@ and `reset_personal_data`. With it, `rls_check.sql` has 91 checks.
 `rls_check.sql` has 97 checks (the "RLS is on" check now expects 17 tables): **expected 97 / 97.**
 The new `monthly-report` function must be deployed.
 
+**0017 (`0017_bank_sms.sql`, task 34): not run yet.** Changes `bank_transactions` (unused until
+now): drops `card_last4`, renames `message_hash` → `fingerprint`, adds `kind` and the
+clean-merchant check; adds `save_bank_expense()`. Safe to run again. With it, `rls_check.sql` has
+103 checks: **expected 103 / 103.** No function to deploy.
+
 **0011 (`0011_groups_app_flow.sql`, task 24): run, `rls_check.sql` 59 / 59 passed.** It changes six
 things for the shared-house flows (see the task 24 row): 14 new checks for 0011, and the old leave
 steps now settle first, because leaving needs a 0 balance.
@@ -196,33 +202,64 @@ the app's camera takes full-size photos. No more prompt changes for now.
 ## Next step
 
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
+Phase 4 (bank SMS) has started with task 34.
 
-1. Run 0016 and `rls_check.sql` (expected 97 / 97), then deploy the new function from the repo
+1. Run 0017 and `rls_check.sql` (expected 103 / 103). Build the APK (`flutter build apk`) and
+   install it. Phone test: Profil → "Banka mesajlarını oku" → the explanation → allow → your
+   Ziraat online-payment SMS appears in Banka harcamaları as "Online ödeme (onay kodu)" (Home
+   shows "1 banka harcaması onay bekliyor"); Kaydet (Ulaşım suggested for Kent Kart) → in Geçmiş
+   as "Banka"; the havale SMS never shows; deny the permission on another try → "SMS yapıştır"
+   still works.
+2. Run 0016 and `rls_check.sql` (expected 97 / 97), then deploy the new function from the repo
    root: `npx.cmd supabase@3.4.0 functions deploy monthly-report --use-api` (it uses the existing
    `GEMINI_API_KEY` secret; nothing new). Phone test: Rapor shows this month's donut, bars and
    categories; ‹ goes to last month and › stops at this month; "AI raporu oluştur" → 2–4 cards;
    leave and come back → the same cards without a new call; "Yenile" twice works (3 in total
    that day), the next "Yenile" shows "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar
    dene."; an empty month shows "Bu ay harcama yok" with the AI button disabled.
-2. Bills (0015 and the redeploy are done): put a few bill photos in
+3. Bills (0015 and the redeploy are done): put a few bill photos in
    `supabase/tests/receipt-photos/bills/` (+ `expected.json`) and run
    `node supabase/tests/scan_accuracy.mjs`. Phone test: scan an electricity bill → Faturayı kontrol
    et → save → unpaid in Faturalar; scan it again → the duplicate warning; scan a receipt → still
    Tarama Sonucu.
-3. If not done yet: run 0014 and `rls_check.sql`. Phone test of the reset buttons: button 1
+4. If not done yet: run 0014 and `rls_check.sql`. Phone test of the reset buttons: button 1
    empties Home while a group still shows its expenses (and a shared receipt still opens for
    the other member); button 2 with a debt shows "Önce … hesaplaş"; after settling, button 2
    leaves every group and the other member sees you as left.
-4. If not done yet: run 0013 and `rls_check.sql` and redeploy `scan-receipt`
+5. If not done yet: run 0013 and `rls_check.sql` and redeploy `scan-receipt`
    (`npx.cmd supabase@3.4.0 functions deploy scan-receipt --use-api` from the repo root). Phone
    test: scan a receipt with food and detergent → Bütçe shows Market and Temizlik separately,
    the discount under the larger one; change an item's category before saving; tap the receipt
    in Geçmiş → the Fiş detail.
-5. If not done yet: phone-test shared rent (0012) with two
+6. If not done yet: phone-test shared rent (0012) with two
    accounts: the owner adds Kira (day = today) paid by B; B opens the app first → one expense paid
    by B, each Home counts its share; A opens it → no second expense; B can't edit; a reminder the
    day before for the payer only.
-6. Phone test of the whole shared-house flow with two accounts: create and join, a shared
+7. Phone test of the whole shared-house flow with two accounts: create and join, a shared
    expense, "Ödendi", a receipt with Ortak items, a group bill (pay, undo by the payer only),
    leaving with and without a balance.
-7. Phase 4: bank SMS / notification reading (`docs/requirements.md`).
+8. Optional: **Gelirler** (incoming transfers as income). The parser already recognises incoming
+   havale / EFT ("hesabınıza … aktarılmıştır") and ignores them; a later task could suggest them
+   as income, the same way as purchases.
+9. Optional: bank app notifications (needs a notification-listener service) and a notification
+   while the app is closed (needs a notifications package).
+
+## Mutlaka test edilecek
+
+Built and covered by automated tests, but **not yet fully tested on a real phone / the real
+database**. Check each before the demo:
+
+- **AI monthly report (task 33):** 0016 run, `rls_check.sql` 97 → now 103 with 0017;
+  `monthly-report` deployed; "AI raporu oluştur" gives 2–4 Turkish cards whose numbers match the
+  charts; reopening shows the same cards without a new call; the 4th generation in a day shows the
+  limit message; an empty month disables the button.
+- **Bank SMS (task 34):** a real Ziraat online-payment SMS from the inbox; one arriving while the
+  app is open; one that arrived while the app was closed (appears after reopening); the
+  permission allow / deny / "don't ask again" paths; "SMS yapıştır"; the duplicate sheet with a
+  receipt of the same amount; an SMS from another bank (rules unverified).
+- **Bill scanning (task 32):** the accuracy script with real bills; the duplicate warning;
+  switching receipt ↔ bill.
+- **Reset buttons (task 31):** both buttons with a group that has a balance and without.
+- **Shared rent (task 29):** two accounts, the payer opens first, no second expense.
+- **The whole shared-house flow** with two accounts (join, shared expense, Ödendi, Ortak receipt
+  items, group bill, leaving).

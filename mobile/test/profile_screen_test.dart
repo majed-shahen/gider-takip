@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:mobile/core/widgets/user_avatar.dart';
+import 'package:mobile/features/bank/data/sms_source.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/profile/presentation/profile_screen.dart';
 
@@ -83,6 +84,9 @@ void main() {
     tester,
   ) async {
     await openProfile(tester);
+    // An Android phone where the SMS permission is already given (the
+    // permission flow itself is in bank_alert_test.dart).
+    backend.sms.permission = SmsPermission.granted;
 
     final bankSwitch = find.byType(Switch);
     expect(tester.widget<Switch>(bankSwitch).value, isFalse); // off by default

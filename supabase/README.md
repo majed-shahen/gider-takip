@@ -26,11 +26,12 @@ paste the whole file and press **Run**:
 | 14 | `migrations/0014_data_reset.sql` | Reset buttons in Profil: `reset_personal_data()` deletes the caller's personal data (a receipt linked to a group expense keeps its Ortak side), `reset_everything()` also leaves every group (refused while a balance isn't 0). Both return the photo paths; the app deletes those files through Storage |
 | 15 | `migrations/0015_bill_scanning.sql` | Scanned utility bills: `bill_type` gets `telefon` (outside the transaction); `bills.company`, `period_month`, `image_path` with checks (no long numbers in the company, 1st of the month, photo in the creator's folder); `guard_bill_update` and `reset_personal_data` cover them |
 | 16 | `migrations/0016_ai_reports.sql` | The AI monthly report on Rapor: `ai_insights.title` + length limits; `ai_report_runs` (daily limit log); `claim_ai_report_run()` (3 a day, raises `ai_report_daily_limit`) and `save_ai_report()` (only after a claim) |
+| 17 | `migrations/0017_bank_sms.sql` | Bank SMS suggestions: `bank_transactions` drops `card_last4`, `message_hash` → `fingerprint`, adds `kind` (`purchase` / `online_otp`) and a check that refuses long numbers in the merchant; `save_bank_expense()` makes the expense and marks the suggestion `added` in one transaction |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006 and 0013–0016 are safe to run again.
+  with "already exists"). 0005, 0006 and 0013–0017 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions

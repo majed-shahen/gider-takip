@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0016). The last statement shows a table:
+-- run it once (after migrations 0001–0017). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -73,6 +73,8 @@ declare
   v_scans0 bigint;   -- 0014: A's receipt_scans rows before the reset
   v_photos text[];   -- 0014: photo paths the reset returned
   v_detail text;     -- 0014: the refused reset's detail (a group name)
+  v_btx    uuid;     -- 0017: A's bank transaction
+  v_btx_e  uuid;     -- its expense
   v_g4     uuid;     -- 0014: C's groups for reset_everything
   v_g5     uuid;
   v_code4  text;
@@ -1475,6 +1477,83 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'anon can''t start an AI report', 'error: permission denied', coalesce(v, 'NULL')));
+
+    -- ---- 13j. Bank SMS suggestions (0017) ------------------------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bank_transactions (user_id, bank_name, merchant_raw, amount_kurus,
+                                            occurred_at, fingerprint, kind)
+      values (v_a, 'Ziraat Bankası', 'TEST KENT KART', 10500, now(),
+              'ziraat|online_otp|TEST KENT KART|10500|test', 'online_otp')
+      returning id into v_btx;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v := (select count(*) from public.bank_transactions where id = v_btx)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t read A''s bank transaction', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bank_transactions (user_id, bank_name, merchant_raw, amount_kurus,
+                                            occurred_at, fingerprint, kind)
+      values (v_a, 'Ziraat Bankası', 'TEST KENT KART', 10500, now(),
+              'ziraat|online_otp|TEST KENT KART|10500|test', 'online_otp');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The same SMS (fingerprint) twice is refused', 'error: bank_transactions_fingerprint_unique', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bank_transactions (user_id, bank_name, merchant_raw, amount_kurus,
+                                            occurred_at, fingerprint)
+      values (v_a, 'Banka', 'MARKET 5412345678901234', 1000, now(), 'test|card');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A merchant with a long number (a card / account no) is refused', 'error: bank_transactions_merchant_clean', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_btx_e := public.save_bank_expense(v_btx, 'TEST Kent Kart', v_market);
+      select e.source::text || '|' || e.amount_kurus::text || '|' || t.status::text into v
+      from public.bank_transactions t
+      join public.expenses e on e.id = t.expense_id
+      where t.id = v_btx and t.expense_id = v_btx_e;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'save_bank_expense makes a bank expense and links it (source|amount|status)',
+      'bank|10500|added', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := (public.save_bank_expense(v_btx, 'TEST Kent Kart', v_market) = v_btx_e)::text;
+      v := v || '|' || (select count(*) from public.expenses
+                        where user_id = v_a and title = 'TEST Kent Kart')::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Saving the same bank transaction again returns the same expense (same|expenses)',
+      'true|1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_bank_expense(v_btx, 'Çalıntı', v_market);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t save A''s bank transaction', 'error: bank_tx_not_found', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

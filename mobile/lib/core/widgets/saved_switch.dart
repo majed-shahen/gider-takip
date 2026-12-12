@@ -17,7 +17,11 @@ class SavedSwitch extends StatefulWidget {
   });
 
   final bool value;
-  final Future<bool> Function(bool value) onSave;
+
+  /// True: saved. False: couldn't be saved (the SnackBar says so). Null:
+  /// cancelled on purpose (e.g. a permission was declined); the caller has
+  /// already told the user why, so nothing more is shown.
+  final Future<bool?> Function(bool value) onSave;
 
   /// False while the saved value is still loading.
   final bool enabled;
@@ -34,7 +38,7 @@ class _SavedSwitchState extends State<SavedSwitch> {
     final saved = await widget.onSave(value);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!saved) {
+    if (saved == false) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text(saveErrorMessage)));

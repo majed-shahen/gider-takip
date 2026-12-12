@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mobile/features/auth/data/app_user.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
+import 'package:mobile/features/bank/providers/bank_providers.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
@@ -21,6 +22,7 @@ import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'fake_bank.dart';
 import 'fake_data_repositories.dart';
 import 'fake_groups_repository.dart';
 import 'fake_report_repository.dart';
@@ -29,6 +31,7 @@ import 'sample_budget_limits.dart';
 import 'sample_expenses.dart';
 import 'sample_groups.dart';
 
+export 'fake_bank.dart';
 export 'fake_data_repositories.dart';
 export 'fake_groups_repository.dart';
 export 'fake_report_repository.dart';
@@ -82,6 +85,8 @@ class FakeBackend {
     displayName: (id) => profiles.rows[id]?.displayName ?? id,
   );
   late final reset = FakeDataResetRepository(this);
+  late final bank = FakeBankRepository(expenses);
+  final sms = FakeSmsSource();
   late final reports = FakeReportRepository(
     currentUserId: () => auth.currentUser?.id,
   );
@@ -103,6 +108,8 @@ class FakeBackend {
     groupsRepositoryProvider.overrideWithValue(groups),
     dataResetRepositoryProvider.overrideWithValue(reset),
     reportRepositoryProvider.overrideWithValue(reports),
+    bankRepositoryProvider.overrideWithValue(bank),
+    smsSourceProvider.overrideWithValue(sms),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
   ];
@@ -287,6 +294,7 @@ class FakeDataResetRepository implements DataResetRepository {
 
   void _resetPersonal(String userId) {
     _backend.reports.deleteOf(userId);
+    _backend.bank.rows.removeWhere((r) => r.userId == userId);
     final receipts = _backend.receipts;
     for (final entry in receipts.saved.entries.toList()) {
       final (:receipt, :imagePath, :groupId) = entry.value;

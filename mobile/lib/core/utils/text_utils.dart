@@ -61,3 +61,25 @@ String trNumberSuffix(int n, {bool accusative = false}) {
       : suffix;
   return '$n$withCase';
 }
+
+/// Lowercase without Turkish letters, for matching messages written either
+/// way: "Harcamanız" and "HARCAMANIZ" and "harcamaniz" → "harcamaniz".
+/// Each character maps to exactly one character, so a match's positions
+/// are the same in the original text.
+String trFold(String s) {
+  const map = {'ı': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c'};
+  final lower = trLower(s);
+  final out = StringBuffer();
+  for (final rune in lower.runes) {
+    final char = String.fromCharCode(rune);
+    out.write(map[char] ?? char);
+  }
+  return out.toString();
+}
+
+/// "KENT KART ISLETME" → "Kent Kart Isletme"; "ŞOK MARKET" → "Şok Market".
+String trTitleCase(String s) => s
+    .split(' ')
+    .where((w) => w.isNotEmpty)
+    .map((w) => trUpper(w.substring(0, 1)) + trLower(w.substring(1)))
+    .join(' ');

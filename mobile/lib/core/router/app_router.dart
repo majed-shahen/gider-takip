@@ -6,6 +6,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/bank/presentation/bank_alert_screen.dart';
 import '../../features/bills/presentation/bills_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
@@ -21,7 +22,6 @@ import '../../features/scan/presentation/scan_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
-import 'placeholder_screen.dart';
 
 /// Screens you can open while signed out.
 const _signedOutRoutes = {
@@ -170,8 +170,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.bankAlert,
-        builder: (context, state) =>
-            const PlaceholderScreen(title: 'Banka Mesajı'),
+        builder: (context, state) => const BankAlertScreen(),
       ),
       GoRoute(
         path: AppRoutes.profile,
