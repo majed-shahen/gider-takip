@@ -16,6 +16,9 @@ class Bill {
     this.paidAt,
     this.groupId,
     this.paidBy,
+    this.company,
+    this.periodMonth,
+    this.imagePath,
   });
 
   final String id;
@@ -37,6 +40,15 @@ class Bill {
   /// undo it). Null while unpaid.
   final String? paidBy;
 
+  /// A scanned bill's provider ("CK Enerji"); null for a manual bill.
+  final String? company;
+
+  /// The month a scanned bill is for, as its 1st day; null when unknown.
+  final DateTime? periodMonth;
+
+  /// A scanned bill's photo in the private receipts bucket (my folder).
+  final String? imagePath;
+
   bool get isPaid => paidAt != null;
 
   bool get isGroupBill => groupId != null;
@@ -51,6 +63,9 @@ class Bill {
     paidAt: paidAt,
     groupId: groupId,
     paidBy: paidAt == null ? null : paidBy,
+    company: company,
+    periodMonth: periodMonth,
+    imagePath: imagePath,
   );
 }
 

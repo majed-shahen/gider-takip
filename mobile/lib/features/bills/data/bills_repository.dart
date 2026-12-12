@@ -55,7 +55,8 @@ class SupabaseBillsRepository implements BillsRepository {
   final CategoryLookup _categories;
 
   static const _billColumns =
-      'id, type, amount_kurus, due_date, paid_at, paid_by, group_id';
+      'id, type, amount_kurus, due_date, paid_at, paid_by, group_id, '
+      'company, period_month, image_path';
   static const _recurringColumns =
       'id, title, amount_kurus, day_of_month, group_id, payer_id, '
       'categories(key)';
@@ -76,18 +77,38 @@ class SupabaseBillsRepository implements BillsRepository {
   @override
   Future<Bill> addBill(String userId, Bill bill) =>
       logErrors('BillsRepository.addBill', () async {
-        final row = await _db
-            .from('bills')
-            .insert({
-              'user_id': userId,
-              'type': bill.type.name,
-              'amount_kurus': bill.amountKurus,
-              'due_date': dateOnlyString(bill.dueDate),
-              'group_id': bill.groupId,
-            })
-            .select(_billColumns)
-            .single();
-        return billFromRow(row);
+        final period = bill.periodMonth;
+        try {
+          final row = await _db
+              .from('bills')
+              .insert({
+                // A scanned bill comes with an id made on the phone, so
+                // saving again after a lost answer finds the same row.
+                if (bill.id.isNotEmpty) 'id': bill.id,
+                'user_id': userId,
+                'type': bill.type.name,
+                'amount_kurus': bill.amountKurus,
+                'due_date': dateOnlyString(bill.dueDate),
+                'group_id': bill.groupId,
+                'company': bill.company,
+                'period_month': period == null
+                    ? null
+                    : dateOnlyString(DateTime(period.year, period.month)),
+                'image_path': bill.imagePath,
+              })
+              .select(_billColumns)
+              .single();
+          return billFromRow(row);
+        } on PostgrestException catch (error) {
+          // 23505: that id is already saved (the first try went through).
+          if (error.code != '23505' || bill.id.isEmpty) rethrow;
+          final row = await _db
+              .from('bills')
+              .select(_billColumns)
+              .eq('id', bill.id)
+              .single();
+          return billFromRow(row);
+        }
       });
 
   @override
@@ -219,6 +240,12 @@ Bill billFromRow(Map<String, dynamic> row) {
     paidAt: paidAt == null ? null : DateTime.parse(paidAt).toLocal(),
     groupId: row['group_id'] as String?,
     paidBy: row['paid_by'] as String?,
+    company: row['company'] as String?,
+    periodMonth: switch (row['period_month']) {
+      final String month => DateTime.parse(month),
+      _ => null,
+    },
+    imagePath: row['image_path'] as String?,
   );
 }
 

@@ -7,6 +7,7 @@ import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/uuid.dart';
 import 'receipt_math.dart';
 import 'saved_receipt.dart';
+import 'scan_answer.dart';
 import 'scan_error.dart';
 import 'scan_photo.dart';
 import 'scanned_receipt.dart';
@@ -18,8 +19,9 @@ abstract class ReceiptRepository {
   /// ("{user id}/{uuid}.jpg").
   Future<String> uploadPhoto(String userId, Uint8List bytes, String extension);
 
-  /// Asks scan-receipt to read the uploaded photo. Throws [ScanException].
-  Future<ScannedReceipt> scan(String imagePath);
+  /// Asks scan-receipt to read the uploaded photo: a receipt or a utility
+  /// bill (task 32). Throws [ScanException].
+  Future<ScanAnswer> scan(String imagePath);
 
   /// Deletes a photo that won't be kept. Never throws: a leftover file is
   /// harmless (it's in the user's own private folder).
@@ -81,7 +83,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
   });
 
   @override
-  Future<ScannedReceipt> scan(String imagePath) =>
+  Future<ScanAnswer> scan(String imagePath) =>
       logErrors('ReceiptRepository.scan', () async {
         final Object? data;
         try {
@@ -97,7 +99,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
             isNetworkError(error) ? ScanError.network : ScanError.failed,
           );
         }
-        return parseScanAnswer(data);
+        return parseScanDocument(data);
       });
 
   @override

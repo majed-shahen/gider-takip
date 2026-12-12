@@ -16,7 +16,7 @@ Covers all 5 phases of `docs/requirements.md`, so later phases don't need a rede
   This replaces the Dart `ExpenseOwner` enum.
 - **Enums:** a Postgres `enum` only for lists that never change at runtime:
   - `expense_source`: `manual`, `receipt`, `bank`
-  - `bill_type`: `elektrik`, `su`, `dogalgaz`, `internet`, `diger`
+  - `bill_type`: `elektrik`, `su`, `dogalgaz`, `internet`, `diger`, `telefon` (added in 0015)
   - `group_role`: `owner`, `member`
   - `bank_tx_status`: `pending`, `added`, `merged`, `ignored`
 
@@ -152,11 +152,17 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `due_date` | `date not null` | |
 | `paid_at` | `timestamptz null` | Null while unpaid |
 | `paid_by` | `uuid null` | FK → `profiles`. Who paid (matters for group bills) |
+| `company` | `text null` | 0015. A scanned bill's provider ("CK Enerji"). At most 60 characters, never 6+ digits in a row (no abone/tesisat/ID number) |
+| `period_month` | `date null` | 0015. The month a scanned bill is for, always the 1st |
+| `image_path` | `text null` | 0015. A scanned bill's photo in the private `receipts` bucket; must be in the creator's folder |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 - Check: a `paid_by` needs a `paid_at` (not the reverse, because `paid_by` is set to null if that
   user deletes their account).
 - Indexes: `(user_id, due_date)`, `(group_id, due_date)`.
+- Scanned bills (task 32): the app warns before saving a second bill with the same type, company,
+  period and amount. Only the creator changes company, period or photo (`guard_bill_update`).
+  A bill never stores a subscriber / installation number, address, name or ID number (KVKK).
 - Paying a group bill creates a group expense (paid by `paid_by`, split equally); paying a
   personal bill creates a personal expense. "Geri al" deletes that expense again.
 

@@ -1,19 +1,50 @@
-// The instructions sent to the model with every receipt photo.
+// The instructions sent to the model with every photo: a shopping receipt
+// or a utility bill (task 32).
 //
 // The model only READS: every amount is returned as the text printed on the
 // receipt, and amounts.ts / receipt.ts turn it into kuruş. That way a model
 // can never "fix" a number by doing arithmetic.
 
 export const RECEIPT_PROMPT = `
-You read photos of Turkish shopping receipts (market, bakkal, eczane, restoran)
-and return the result as JSON that follows the given schema.
+You read photos of Turkish papers: shopping receipts (market, bakkal, eczane,
+restoran) and utility bills (elektrik, su, doğalgaz, internet, telefon). Return
+the result as JSON that follows the given schema.
+
+PRIVACY (always, for every paper)
+- NEVER write a subscriber or installation number (abone no, tesisat no,
+  sözleşme hesap no, müşteri no), an address, a person's name, a phone number,
+  a TC kimlik no, a vergi no or any other ID number. Not in any field, not
+  even inside the company or merchant name. The schema has no place for them.
+
+DOCUMENT TYPE (decide this first)
+- "receipt": a shopping receipt / fiş with product lines and a TOPLAM.
+- "bill": a utility bill / fatura (elektrik, su, doğalgaz, internet, telefon)
+  with "Ödenecek tutar" / "Fatura tutarı" and "Son ödeme tarihi".
+- "unknown": anything else (a menu, a card slip alone, a letter, a screen).
 
 STATUS
-- "ok": a receipt whose product lines you can read.
-- "unreadable": it is a receipt, but the product lines or prices can't be read
-  reliably (blurry, too dark, folded, cut off). Return no items then.
-- "not_receipt": the photo is not a receipt. Return no items then.
+- "ok": a receipt whose product lines you can read, or a bill you can read.
+- "unreadable": a receipt or a bill that can't be read reliably (blurry, too
+  dark, folded, cut off). Return no items then.
+- "not_receipt": neither a receipt nor a bill (document_type "unknown").
+  Return no items then.
 - NEVER guess a number. If you can't read an amount, return "" for it.
+
+BILL (only when document_type is "bill"; for a receipt return "" in every
+bill field and bill_type "diger")
+- bill_type: elektrik, su, dogalgaz, internet, telefon (mobile or landline
+  phone: Turkcell, Vodafone, Türk Telekom mobil), or diger.
+  Internet and TV packages (TTNET, Superonline, Türknet) are internet.
+- company: the provider's brand only, short: "CK Boğaziçi Elektrik", "Enerjisa",
+  "İGDAŞ", "İSKİ", "Turkcell", "Türk Telekom". No address, no numbers.
+- amount: the amount to pay ("Ödenecek tutar", "Fatura tutarı", "Toplam
+  ödenecek"), copied as printed. Not the previous balance, the tax lines, the
+  consumption or the unit price.
+- due_date: "Son ödeme tarihi" as printed ("28.11.2026"), else "".
+- period: the month the bill is for, as printed ("Kasım 2026", "11/2026",
+  or the reading dates "15.10.2026 - 14.11.2026"), else "".
+- For a bill return no items, and "" for merchant, badge, date, time, total
+  and discount.
 
 AMOUNTS
 - Copy every amount exactly as printed ("38,50", "1.234,50"). Don't calculate,

@@ -29,6 +29,8 @@ import 'widgets/mini_owner_toggle.dart';
 import 'widgets/receipt_info_sheet.dart';
 import 'widgets/receipt_item_sheet.dart';
 import 'widgets/receipt_photo_viewer.dart';
+import 'widgets/scan_photo_thumbnail.dart';
+import 'widgets/switch_document_button.dart';
 
 /// Tarama Sonucu, "Fişi kontrol et" (ScanResult.dc.html): what the AI read,
 /// for the user to check, fix and save. A correct scan saves with one tap.
@@ -235,7 +237,12 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       _ReceiptCard(draft: draft, onTap: () => _editInfo(draft)),
                       const SizedBox(height: _gap),
                       _CheckBanner(draft: draft),
-                      const SizedBox(height: _gap),
+                      SwitchDocumentButton(
+                        label: 'Fatura mı? Fatura olarak kontrol et',
+                        onTap: () => ref
+                            .read(scanControllerProvider.notifier)
+                            .switchToBill(draft.toReceipt()),
+                      ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -294,8 +301,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
             style: AppTextStyles.sectionTitle,
           ),
         ),
-        _PhotoThumbnail(
-          scan: scan,
+        ScanPhotoThumbnail(
+          photo: scan.photo,
           onTap: () => showReceiptPhoto(context, MemoryImage(scan.photo)),
         ),
       ],
@@ -377,45 +384,6 @@ int myReceiptShare(ReceiptSplit split, GroupDetails group) =>
     (split.sharedKurus == 0
         ? 0
         : equalSplit(split.sharedKurus, group.currentMembers.length).payer);
-
-/// The receipt photo, 44×44 in the header's right slot; tap to zoom.
-class _PhotoThumbnail extends StatelessWidget {
-  const _PhotoThumbnail({required this.scan, required this.onTap});
-
-  final ScanWithPhoto scan;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Fişin fotoğrafı',
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.iconTileRadius),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox.square(
-            dimension: AppSpacing.minTouch,
-            child: Image.memory(
-              scan.photo,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              semanticLabel: 'Fişin fotoğrafı',
-              errorBuilder: (context, error, stack) => const Icon(
-                Icons.receipt_long_outlined,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Badge · shop · date and item count · total. Tap to edit shop and date.
 class _ReceiptCard extends StatelessWidget {

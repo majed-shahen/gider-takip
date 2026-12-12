@@ -88,7 +88,9 @@ void main() {
       expect(find.byType(Image), findsNothing);
       expect(find.text(_noCamera), findsOneWidget);
       expect(
-        find.text('Fiş okunamadı. Fişi düz tut, ışığı artır ve tekrar çek.'),
+        find.text(
+          'Okunamadı. Fişi ya da faturayı düz tut, ışığı artır ve tekrar çek.',
+        ),
         findsOneWidget,
       );
 

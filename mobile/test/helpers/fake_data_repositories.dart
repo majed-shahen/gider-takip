@@ -13,6 +13,8 @@ import 'package:mobile/features/groups/data/equal_split.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
 import 'package:mobile/features/scan/data/saved_receipt.dart';
+import 'package:mobile/features/scan/data/scan_answer.dart';
+import 'package:mobile/features/scan/data/scanned_bill.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -354,13 +356,23 @@ class FakeBillsRepository with FakeCalls implements BillsRepository {
       // Like the insert policy (0004): members only.
       throw const PostgrestException(message: 'new row violates RLS');
     }
+    // A scanned bill brings its own id; saving it again finds the same row
+    // (like the 23505 handling in the Supabase repository).
+    if (bill.id.isNotEmpty) {
+      for (final b in [...billsOf(userId), ...groupBills]) {
+        if (b.id == bill.id) return b;
+      }
+    }
     final saved = Bill(
-      id: 'bill-${_nextId++}',
+      id: bill.id.isNotEmpty ? bill.id : 'bill-${_nextId++}',
       type: bill.type,
       amountKurus: bill.amountKurus,
       dueDate: bill.dueDate,
       owner: bill.owner,
       groupId: groupId,
+      company: bill.company,
+      periodMonth: bill.periodMonth,
+      imagePath: bill.imagePath,
     );
     if (groupId == null) {
       billsOf(userId).add(saved);
@@ -546,13 +558,17 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     return path;
   }
 
+  /// When set, scan() answers with this bill instead of [nextAnswer].
+  ScannedBill? nextBill;
+
   @override
-  Future<ScannedReceipt> scan(String imagePath) async {
+  Future<ScanAnswer> scan(String imagePath) async {
     await before();
     scanned.add(imagePath);
     final error = scanError;
     if (error != null) throw error;
-    return nextAnswer;
+    final bill = nextBill;
+    return bill != null ? BillAnswer(bill) : ReceiptAnswer(nextAnswer);
   }
 
   @override

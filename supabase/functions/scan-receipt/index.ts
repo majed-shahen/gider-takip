@@ -1,6 +1,9 @@
-// scan-receipt: reads a receipt photo the app uploaded to Storage and
-// returns its items, total and date as the JSON ScannedReceipt.fromJson
-// reads (mobile/lib/features/scan/data/scanned_receipt.dart).
+// scan-receipt: reads a photo the app uploaded to Storage: a receipt or a
+// utility bill (task 32). Returns `document_type` ("receipt", "bill",
+// "unknown") and, for a receipt, its items, total and date as
+// ScannedReceipt.fromJson reads them; for a bill, its type, company, amount,
+// due date and period as ScannedBill.fromJson reads them (both in
+// mobile/lib/features/scan/data/). Both count toward the same daily limit.
 //
 // Request:  POST {"image_path": "<user id>/<uuid>.jpg"}
 //           Authorization: Bearer <the signed-in user's access token>
@@ -15,7 +18,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { MODEL_ID, ModelError, readReceipt } from "./model.ts";
-import { toContract } from "./receipt.ts";
+import { toDocument } from "./bill.ts";
 
 /** Same as the receipts bucket limit (0007_storage.sql). */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -101,13 +104,13 @@ Deno.serve(async (request) => {
 
   try {
     const result = await readReceipt(apiKey, image, mimeType);
-    const receipt = toContract(result.answer, MODEL_ID, new Date());
+    const document = toDocument(result.answer, MODEL_ID, new Date());
     await log({
-      status: receipt.status,
+      status: document.status,
       input_tokens: result.inputTokens,
       output_tokens: result.outputTokens,
     });
-    return reply(200, receipt);
+    return reply(200, document);
   } catch (error) {
     if (error instanceof ModelError) {
       await log({ status: "failed", error: error.message });

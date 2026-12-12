@@ -7,13 +7,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/uuid.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../bills/data/bill.dart';
+import '../../bills/providers/bills_providers.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../data/bill_draft.dart';
 import '../data/receipt_draft.dart';
 import '../data/receipt_repository.dart';
 import '../data/saved_receipt.dart';
+import '../data/scan_answer.dart';
 import '../data/scan_error.dart';
 import '../data/scan_photo.dart';
+import '../data/scan_switch.dart';
+import '../data/scanned_bill.dart';
 import '../data/scanned_receipt.dart';
 
 /// Where receipts go. Tests override this with a fake.
@@ -51,17 +57,42 @@ class ScanReading extends ScanWithPhoto {
   const ScanReading(super.photo);
 }
 
-/// Read: Tarama Sonucu shows [receipt]. The photo stays at [imagePath] in
-/// Storage and is saved with the receipt.
-class ScanFound extends ScanWithPhoto {
-  const ScanFound(this.receipt, this.imagePath, super.photo, this.receiptId);
+/// Read, waiting for the user's review: a receipt ([ScanFound]) or a
+/// utility bill ([BillFound]). The photo stays at [imagePath] in Storage
+/// and is saved with it (deleted if the review is left without saving).
+sealed class ScanToReview extends ScanWithPhoto {
+  const ScanToReview(this.imagePath, super.photo);
+
+  final String imagePath;
+}
+
+/// Read: Tarama Sonucu shows [receipt].
+class ScanFound extends ScanToReview {
+  const ScanFound(this.receipt, super.imagePath, super.photo, this.receiptId);
 
   final ScannedReceipt receipt;
-  final String imagePath;
 
   /// The receipt's id, made once per scan: saving again after a lost answer
   /// sends the same id, and save_receipt returns the same expense.
   final String receiptId;
+}
+
+/// Read as a utility bill (task 32): "Faturayı kontrol et" shows [bill].
+class BillFound extends ScanToReview {
+  const BillFound(this.bill, super.imagePath, super.photo, this.billId);
+
+  final ScannedBill bill;
+
+  /// The bill's id, made once per scan: saving again after a lost answer
+  /// sends the same id and finds the same bill (no second one).
+  final String billId;
+}
+
+/// The bill is saved (unpaid, in Faturalar) with the photo as proof.
+class BillSaved extends ScanWithPhoto {
+  const BillSaved(super.photo, this.bill);
+
+  final Bill bill;
 }
 
 /// Saved: the expense exists and the photo belongs to the receipt (it must
@@ -98,8 +129,8 @@ class ScanFailed extends ScanState {
 
 /// Turkish message for a rejected photo.
 String scanRejectedMessage(ScanStatus status) => switch (status) {
-  ScanStatus.notReceipt => 'Bu bir fiş gibi görünmüyor.',
-  _ => 'Fiş okunamadı. Fişi düz tut, ışığı artır ve tekrar çek.',
+  ScanStatus.notReceipt => 'Bu bir fiş ya da fatura gibi görünmüyor.',
+  _ => 'Okunamadı. Fişi ya da faturayı düz tut, ışığı artır ve tekrar çek.',
 };
 
 /// Sends a photo through scan-receipt: checks it on the phone, uploads it,
@@ -157,16 +188,19 @@ class ScanController extends Notifier<ScanState> {
     String? path;
     try {
       path = await repo.uploadPhoto(userId, bytes, extension);
-      final receipt = await repo.scan(path);
+      final answer = await repo.scan(path);
       if (stale()) {
         await repo.deletePhoto(path);
         return;
       }
-      if (receipt.status == ScanStatus.ok) {
-        state = ScanFound(receipt, path, bytes, newUuidV4());
-      } else {
-        await repo.deletePhoto(path);
-        state = ScanRejected(receipt.status);
+      switch (answer) {
+        case BillAnswer(:final bill):
+          state = BillFound(bill, path, bytes, newUuidV4());
+        case ReceiptAnswer(:final receipt) when receipt.status == ScanStatus.ok:
+          state = ScanFound(receipt, path, bytes, newUuidV4());
+        case ReceiptAnswer(:final receipt):
+          await repo.deletePhoto(path);
+          state = ScanRejected(receipt.status);
       }
     } catch (error) {
       if (path != null) await repo.deletePhoto(path);
@@ -212,11 +246,52 @@ class ScanController extends Notifier<ScanState> {
     if (shared) ref.invalidate(myGroupsProvider);
   }
 
-  /// The user came back from Tarama Sonucu without saving: the photo isn't
+  /// "Fatura mı?" on Tarama Sonucu: review [receipt] (the current, maybe
+  /// corrected, one) as a bill instead. Same photo, no new scan.
+  void switchToBill(ScannedReceipt receipt) {
+    final found = state;
+    if (found is! ScanFound) return;
+    state = BillFound(
+      billFromReceipt(receipt),
+      found.imagePath,
+      found.photo,
+      newUuidV4(),
+    );
+  }
+
+  /// "Fiş mi?" on Faturayı kontrol et: review [bill] as a receipt instead.
+  void switchToReceipt(ScannedBill bill) {
+    final found = state;
+    if (found is! BillFound) return;
+    state = ScanFound(
+      receiptFromBill(bill),
+      found.imagePath,
+      found.photo,
+      newUuidV4(),
+    );
+  }
+
+  /// Saves the reviewed bill as an unpaid bill (personal, or of [groupId])
+  /// with the photo as proof. Throws if it couldn't be saved; the state then
+  /// stays [BillFound] and Kaydet can be tapped again (same id).
+  Future<Bill> saveBill(BillDraft draft, {String? groupId}) async {
+    final found = state;
+    if (found is! BillFound) throw StateError('No bill to save');
+    final bill = draft.toBill(
+      id: found.billId,
+      imagePath: found.imagePath,
+      groupId: groupId,
+    );
+    await ref.read(billsProvider.notifier).add(bill);
+    if (ref.mounted) state = BillSaved(found.photo, bill);
+    return bill;
+  }
+
+  /// The user came back from the review without saving: the photo isn't
   /// needed any more.
   Future<void> discardFound() async {
     final found = state;
-    if (found is! ScanFound) return;
+    if (found is! ScanToReview) return;
     reset();
     await _repo.deletePhoto(found.imagePath);
   }

@@ -316,7 +316,16 @@ class FakeDataResetRepository implements DataResetRepository {
       }
     }
     _backend.expenses.of(userId).clear();
-    _backend.bills.billsOf(userId).removeWhere((b) => b.groupId == null);
+    // Personal bills go, and the photos of the scanned ones (0015).
+    final bills = _backend.bills.billsOf(userId);
+    for (final b in bills) {
+      final photo = b.imagePath;
+      if (b.groupId == null && photo != null) {
+        receipts.photos.remove(photo);
+        receipts.deleted.add(photo);
+      }
+    }
+    bills.removeWhere((b) => b.groupId == null);
     _backend.bills.recurringOf(userId).removeWhere((r) => r.groupId == null);
     _backend.budget.of(userId).clear();
     final profile = _backend.profiles.rows[userId];

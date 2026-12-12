@@ -185,7 +185,7 @@ export function receiptCategory(items: { category: string; total_kurus: number }
 }
 
 /** Trimmed, single spaces, at most [MAX_NAME_LENGTH] characters. */
-function cleanName(text: unknown): string {
+export function cleanName(text: unknown): string {
   if (typeof text !== "string") return "";
   return [...text.trim().replace(/\s+/g, " ")]
     .slice(0, MAX_NAME_LENGTH)
@@ -235,18 +235,9 @@ export function parseReceiptDate(
   now: Date,
 ): string | null {
   const text = (date ?? "").trim();
-  let day: number, month: number, year: number;
-  const iso = text.match(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
-  const tr = text.match(/(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?!\d)/);
-  if (iso) {
-    [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
-  } else if (tr) {
-    [day, month] = [Number(tr[1]), Number(tr[2])];
-    year = tr[3].length === 2 ? 2000 + Number(tr[3]) : Number(tr[3]);
-  } else {
-    return null;
-  }
-  if (year < EARLIEST_YEAR) return null;
+  const found = readDate(text);
+  if (found === null) return null;
+  const { day, month, year } = found;
 
   // The time field first; else a "14:32" after the date in the date field
   // (only ":" there, so the "16.11" of the date isn't taken for a time).
@@ -268,4 +259,29 @@ export function parseReceiptDate(
 
   if (parsed.getTime() > now.getTime() + DAY_MS) return null;
   return result;
+}
+
+/**
+ * The first date in [text] as numbers: "16.11.2026", "16/11/26",
+ * "2026-11-16", also inside a label ("TARİH: 16.11.2026 14:32"). Null when
+ * there is none, the year is before [EARLIEST_YEAR] or the day doesn't
+ * exist (31.02). Shared by receipts (parseReceiptDate) and bills (bill.ts).
+ */
+export function readDate(text: string): { day: number; month: number; year: number } | null {
+  let day: number, month: number, year: number;
+  const iso = text.match(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
+  const tr = text.match(/(?<!\d)(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?!\d)/);
+  if (iso) {
+    [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  } else if (tr) {
+    [day, month] = [Number(tr[1]), Number(tr[2])];
+    year = tr[3].length === 2 ? 2000 + Number(tr[3]) : Number(tr[3]);
+  } else {
+    return null;
+  }
+  if (year < EARLIEST_YEAR || month < 1 || month > 12 || day < 1) return null;
+  // Date.UTC rolls 31.02 over to 03.03: reject days that don't exist.
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (check.getUTCDate() !== day || check.getUTCMonth() + 1 !== month) return null;
+  return { day, month, year };
 }

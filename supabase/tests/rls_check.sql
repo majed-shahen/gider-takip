@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0014). The last statement shows a table:
+-- run it once (after migrations 0001–0015). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -76,6 +76,7 @@ declare
   v_g4     uuid;     -- 0014: C's groups for reset_everything
   v_g5     uuid;
   v_code4  text;
+  v_bill3  uuid;     -- 0015: A's scanned Telefon bill in "TEST Ev 3"
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -1312,6 +1313,84 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'anon can''t run the reset functions', 'error: permission denied', coalesce(v, 'NULL')));
+
+    -- ---- 13h. Scanned bills (0015) -----------------------------------------
+    -- "TEST Ev 3" is still A (owner) and B.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, group_id, type, amount_kurus, due_date,
+                                company, period_month, image_path)
+      values (v_a, v_g3, 'telefon', 41230, current_date + 10,
+              'Turkcell', date '2026-11-01', v_a::text || '/' || gen_random_uuid()::text || '.jpg')
+      returning id into v_bill3;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select b.type::text || '|' || b.company || '|' || b.period_month::text into v
+      from public.bills b where b.id = v_bill3;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A saves a scanned Telefon group bill; B reads its company and period (type|company|period)',
+      'telefon|Turkcell|2026-11-01', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date, image_path)
+      values (v_a, 'elektrik', 1000, current_date, v_b::text || '/stolen.jpg');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A bill photo outside the creator''s folder is refused', 'error: bills_image_in_own_folder', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date, period_month)
+      values (v_a, 'elektrik', 1000, current_date, date '2026-11-15');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A bill period that isn''t the 1st of the month is refused', 'error: bills_period_first_day', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date, company)
+      values (v_a, 'su', 1000, current_date, 'İSKİ 1234567890');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A company with a long number in it (an abone/ID no) is refused', 'error: bills_company_clean', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.bills set company = 'Başka' where id = v_bill3;
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t change the company of A''s group bill', 'error: only_creator_can_edit_bill', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date, image_path)
+      values (v_a, 'elektrik', 1000, current_date, v_a::text || '/bill-photo-test.jpg');
+      v_photos := public.reset_personal_data();
+      v := ((v_a::text || '/bill-photo-test.jpg') = any (v_photos))::text;
+      -- The group bill (and its photo path) stays.
+      reset role;
+      v := v || '|' || (select count(*) from public.bills where id = v_bill3)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'reset_personal_data returns a personal bill''s photo; the group bill stays (photo returned|group bill)',
+      'true|1', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

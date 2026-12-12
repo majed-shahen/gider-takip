@@ -2,61 +2,15 @@
 // means rewriting this file; the prompt, the parsing and the handler stay.
 
 import { ApiError, GoogleGenAI } from "@google/genai";
+import type { ModelAnswer } from "./bill.ts";
 import { RECEIPT_PROMPT } from "./prompt.ts";
-import { CATEGORY_KEYS, type ModelReceipt } from "./receipt.ts";
+import { isModelAnswer, RECEIPT_SCHEMA } from "./schema.ts";
 
 /** Decision 12 in docs/database.md: Gemini Flash-Lite, free tier. */
 export const MODEL_ID = "gemini-3.5-flash-lite";
 
 const TIMEOUT_MS = 40_000;
 
-/** What the model must return (enforced by Gemini's JSON mode). */
-export const RECEIPT_SCHEMA = {
-  type: "object",
-  properties: {
-    status: { type: "string", enum: ["ok", "unreadable", "not_receipt"] },
-    merchant: { type: "string" },
-    badge: { type: "string" },
-    date: { type: "string" },
-    time: { type: "string" },
-    total: { type: "string" },
-    discount: { type: "string" },
-    items: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          raw_name: { type: "string" },
-          name: { type: "string" },
-          quantity: { type: ["number", "null"] },
-          unit_price: { type: "string" },
-          line_total: { type: "string" },
-          item_discount: { type: "string" },
-          category: { type: "string", enum: [...CATEGORY_KEYS] },
-        },
-        required: [
-          "raw_name",
-          "name",
-          "quantity",
-          "unit_price",
-          "line_total",
-          "item_discount",
-          "category",
-        ],
-      },
-    },
-  },
-  required: [
-    "status",
-    "merchant",
-    "badge",
-    "date",
-    "time",
-    "total",
-    "discount",
-    "items",
-  ],
-} as const;
 
 /** A failed model call. `code` is safe to log and to send to the app. */
 export class ModelError extends Error {
@@ -66,7 +20,7 @@ export class ModelError extends Error {
 }
 
 export interface ModelResult {
-  answer: ModelReceipt;
+  answer: ModelAnswer;
   inputTokens: number | null;
   outputTokens: number | null;
 }
@@ -95,7 +49,7 @@ export async function readReceipt(
         role: "user",
         parts: [
           { inlineData: { mimeType, data: toBase64(image) } },
-          { text: "Read this receipt." },
+          { text: "Read this document." },
         ],
       }],
       config: {
@@ -122,7 +76,7 @@ export async function readReceipt(
     } catch {
       throw new ModelError("model_failed", "invalid_json");
     }
-    if (!isModelReceipt(answer)) {
+    if (!isModelAnswer(answer)) {
       throw new ModelError("model_failed", "schema_mismatch");
     }
 
@@ -148,26 +102,6 @@ export async function readReceipt(
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** The fields receipt.ts relies on are there with the right types. */
-function isModelReceipt(value: unknown): value is ModelReceipt {
-  if (typeof value !== "object" || value === null) return false;
-  const v = value as Record<string, unknown>;
-  if (!["ok", "unreadable", "not_receipt"].includes(v.status as string)) {
-    return false;
-  }
-  if (!Array.isArray(v.items)) return false;
-  for (const key of ["merchant", "badge", "date", "time", "total", "discount"]) {
-    if (typeof v[key] !== "string") return false;
-  }
-  return v.items.every((item) =>
-    typeof item === "object" && item !== null &&
-    typeof item.name === "string" && typeof item.raw_name === "string" &&
-    typeof item.line_total === "string" && typeof item.unit_price === "string" &&
-    typeof item.item_discount === "string" && typeof item.category === "string" &&
-    (item.quantity === null || typeof item.quantity === "number")
-  );
 }
 
 function toBase64(bytes: Uint8Array): string {

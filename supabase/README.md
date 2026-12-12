@@ -24,11 +24,12 @@ paste the whole file and press **Run**:
 | 12 | `migrations/0012_group_recurring.sql` | Shared recurring expenses (group rent): `recurring_expenses.payer_id`; only the group owner creates, edits or stops a group item; `guard_recurring_update`; `record_group_recurring()` records the month as a group expense paid by the payer (once, whoever opens the app first; skipped while the payer isn't a member) |
 | 13 | `migrations/0013_item_category_budget.sql` | `monthly_category_totals`: receipt expenses count per item category; the receipt discount comes off the largest category; a group expense counts the user's share per category. Only replaces the view (safe to run again) |
 | 14 | `migrations/0014_data_reset.sql` | Reset buttons in Profil: `reset_personal_data()` deletes the caller's personal data (a receipt linked to a group expense keeps its Ortak side), `reset_everything()` also leaves every group (refused while a balance isn't 0). Both return the photo paths; the app deletes those files through Storage |
+| 15 | `migrations/0015_bill_scanning.sql` | Scanned utility bills: `bill_type` gets `telefon` (outside the transaction); `bills.company`, `period_month`, `image_path` with checks (no long numbers in the company, 1st of the month, photo in the creator's folder); `guard_bill_update` and `reset_personal_data` cover them |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006, 0013 and 0014 are safe to run again.
+  with "already exists"). 0005, 0006, 0013, 0014 and 0015 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions
@@ -72,6 +73,10 @@ saves the reviewed receipt with `save_receipt`.
    `supabase/tests/receipt-photos/`. The folder is gitignored: receipts are personal data.
 2. Optional: `receipt-photos/expected.json`, typed from the paper receipts, so the script also
    checks against the truth: `{ "sok-1.jpg": { "total": "380,05", "items": 6 } }`.
+   Utility bills go in `receipt-photos/bills/`, with an optional `bills/expected.json`:
+   `{ "ck-1.jpg": { "type": "elektrik", "amount": "412,30", "due": "2026-11-28" } }`. The bills
+   table shows whether each was detected as a bill, its type, amount and due date (✓/✗ against
+   the truth), and a privacy check (no keys beyond the 5 allowed).
 3. Set the test user's password for this PowerShell window only (it isn't shown or saved in the
    history):
    ```powershell

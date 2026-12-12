@@ -250,7 +250,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       } else if (previous is ScanWithPhoto) {
         _resumeCamera();
       }
-      if (next is ScanFound && previous is! ScanFound) _openResult();
+      // A receipt or a bill to review (switching between the two keeps
+      // the same review route open).
+      if (next is ScanToReview && previous is! ScanToReview) _openResult();
     });
     final scan = ref.watch(scanControllerProvider);
     final reading = scan is ScanReading;

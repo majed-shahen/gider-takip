@@ -13,6 +13,8 @@ enum BillType {
     CategoryColor.yemeIcme,
   ),
   internet('İnternet', Icons.wifi, CategoryColor.ulasim),
+  // Added in 0015 (scanned phone bills: Turkcell, Vodafone, ...).
+  telefon('Telefon', Icons.phone_iphone_outlined, CategoryColor.eglence),
   diger('Diğer', Icons.receipt_outlined, CategoryColor.neutral);
 
   const BillType(this.label, this.icon, this.colors);

@@ -41,7 +41,12 @@ class BillsNotifier extends AsyncNotifier<List<Bill>> {
     final userId = ref.read(authProvider)?.id;
     if (userId == null) return;
     final saved = await _repo.addBill(userId, bill);
-    state = AsyncData([..._current, saved]);
+    // A retried save returns the row already in the list: keep it once.
+    state = AsyncData([
+      for (final b in _current)
+        if (b.id != saved.id) b,
+      saved,
+    ]);
   }
 
   /// Marks the bill paid and records ONE expense for it, both in one

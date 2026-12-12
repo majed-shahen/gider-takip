@@ -220,7 +220,13 @@ class BillsScreen extends ConsumerWidget {
       today: today,
     );
     final group = groupById(groups, bill.groupId);
-    final due = 'Son ödeme ${formatTrDayMonth(bill.dueDate)}';
+    final period = bill.periodMonth;
+    // A scanned bill also shows its month: "Kasım 2026 · Son ödeme 28 Kas".
+    final due = [
+      if (period != null) formatTrMonth(period),
+      'Son ödeme ${formatTrDayMonth(bill.dueDate)}',
+    ].join(' · ');
+    final company = bill.company;
     // A group bill another member paid: "Ahmet ödedi".
     final payer = bill.isPaid && bill.paidBy != me
         ? group?.memberOf(bill.paidBy)?.displayName
@@ -232,7 +238,10 @@ class BillsScreen extends ConsumerWidget {
         colors: bill.type.colors,
         size: _tileSize,
       ),
-      title: bill.type.label,
+      // "Elektrik · CK Enerji" for a scanned bill.
+      title: company == null
+          ? bill.type.label
+          : '${bill.type.label} · $company',
       subtitle: bill.isGroupBill
           ? '$due · Ortak · ${group?.group.name ?? 'grup'}'
           : due,
