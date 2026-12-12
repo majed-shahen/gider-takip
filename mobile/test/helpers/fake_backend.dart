@@ -11,10 +11,14 @@ import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
+import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
+import 'package:mobile/features/scan/data/receipt_math.dart';
+import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fake_data_repositories.dart';
 import 'fake_groups_repository.dart';
@@ -74,6 +78,7 @@ class FakeBackend {
     currentUserId: () => auth.currentUser?.id,
     displayName: (id) => profiles.rows[id]?.displayName ?? id,
   );
+  late final reset = FakeDataResetRepository(this);
 
   /// Texts sent to the share sheet (share_plus is replaced in tests).
   final sharedTexts = <String>[];
@@ -90,6 +95,7 @@ class FakeBackend {
     budgetRepositoryProvider.overrideWithValue(budget),
     receiptRepositoryProvider.overrideWithValue(receipts),
     groupsRepositoryProvider.overrideWithValue(groups),
+    dataResetRepositoryProvider.overrideWithValue(reset),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
   ];
@@ -220,5 +226,102 @@ class FakeProfileRepository implements ProfileRepository {
   Future<void> updateBillReminders(String userId, bool enabled) async {
     if (failWrites) throw StateError('offline');
     rows[userId] = rows[userId]!.copyWith(billRemindersEnabled: enabled);
+  }
+}
+
+/// Like reset_personal_data / reset_everything (0014), on the fakes.
+class FakeDataResetRepository implements DataResetRepository {
+  FakeDataResetRepository(this._backend);
+
+  final FakeBackend _backend;
+
+  /// Thrown once by the next call instead of resetting (then cleared).
+  Object? failNext;
+
+  int personalResets = 0;
+  int everythingResets = 0;
+
+  String _caller() =>
+      _backend.auth.currentUser?.id ??
+      (throw const PostgrestException(message: 'not_signed_in'));
+
+  void _maybeFail() {
+    final error = failNext;
+    if (error == null) return;
+    failNext = null;
+    throw error;
+  }
+
+  @override
+  Future<void> resetPersonalData() async {
+    _maybeFail();
+    personalResets++;
+    _resetPersonal(_caller());
+  }
+
+  @override
+  Future<void> resetEverything() async {
+    _maybeFail();
+    final userId = _caller();
+    final mine = _backend.groups.groups.where((g) => g.hasCurrent(userId));
+    final sorted = [...mine]..sort((a, b) => a.name.compareTo(b.name));
+    for (final g in sorted) {
+      if ((g.nets[userId] ?? 0) != 0) {
+        // What the Supabase repository makes of 'settle_before_reset'.
+        throw SettleBeforeReset(g.name);
+      }
+    }
+    everythingResets++;
+    _resetPersonal(userId);
+    for (final g in sorted) {
+      await _backend.groups.leaveGroup(g.id);
+    }
+  }
+
+  void _resetPersonal(String userId) {
+    final receipts = _backend.receipts;
+    for (final entry in receipts.saved.entries.toList()) {
+      final (:receipt, :imagePath, :groupId) = entry.value;
+      if (!imagePath.startsWith('$userId/')) continue;
+      final shared = splitReceipt(
+        receipt.items,
+        discountKurus: receipt.discountKurus,
+      ).shared;
+      if (groupId != null && shared != null) {
+        // Linked to a group expense: keep the Ortak side (and the photo).
+        final items = [
+          for (final i in receipt.items)
+            if (i.shared) i,
+        ];
+        final itemsTotal = items.fold(0, (sum, i) => sum + i.totalKurus);
+        receipts.saved[entry.key] = (
+          receipt: ScannedReceipt(
+            status: receipt.status,
+            merchant: receipt.merchant,
+            badge: receipt.badge,
+            purchasedAt: receipt.purchasedAt,
+            totalKurus: shared.amountKurus,
+            discountKurus: itemsTotal - shared.amountKurus,
+            items: items,
+            model: receipt.model,
+          ),
+          imagePath: imagePath,
+          groupId: groupId,
+        );
+      } else {
+        receipts.saved.remove(entry.key);
+        receipts.savedIds.remove(entry.key);
+        receipts.photos.remove(imagePath);
+        receipts.deleted.add(imagePath);
+      }
+    }
+    _backend.expenses.of(userId).clear();
+    _backend.bills.billsOf(userId).removeWhere((b) => b.groupId == null);
+    _backend.bills.recurringOf(userId).removeWhere((r) => r.groupId == null);
+    _backend.budget.of(userId).clear();
+    final profile = _backend.profiles.rows[userId];
+    if (profile != null) {
+      _backend.profiles.rows[userId] = profile.copyWith(monthlyIncomeKurus: 0);
+    }
   }
 }

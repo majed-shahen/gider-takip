@@ -18,6 +18,7 @@ import '../../budget/providers/budget_providers.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/edit_income_sheet.dart';
 import 'widgets/edit_name_sheet.dart';
+import 'widgets/reset_buttons.dart';
 
 /// Profil — docs/design/screens/Profile.dc.html
 class ProfileScreen extends ConsumerWidget {
@@ -57,6 +58,10 @@ class ProfileScreen extends ConsumerWidget {
                 SettingsRow(title: 'Dil', value: 'Türkçe', showDivider: false),
               ],
             ),
+            const SizedBox(height: _gap),
+            Text('Veriler', style: AppTextStyles.label),
+            const SizedBox(height: _gap),
+            const ResetButtons(),
             const SizedBox(height: _gap),
             const _SignOutButton(),
           ],

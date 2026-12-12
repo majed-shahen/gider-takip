@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0013). The last statement shows a table:
+-- run it once (after migrations 0001–0014). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -68,6 +68,14 @@ declare
   v_m0     bigint;   -- category totals before a 0013 check (real data may
   v_t0     bigint;   -- exist, so the checks count the difference)
   v_base   bigint;   -- A's market total this month before the test
+  v_snap_b text;     -- 0014: B's personal rows before A's reset
+  v_snap_g text;     -- 0014: A's group data before A's reset
+  v_scans0 bigint;   -- 0014: A's receipt_scans rows before the reset
+  v_photos text[];   -- 0014: photo paths the reset returned
+  v_detail text;     -- 0014: the refused reset's detail (a group name)
+  v_g4     uuid;     -- 0014: C's groups for reset_everything
+  v_g5     uuid;
+  v_code4  text;
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -1131,6 +1139,179 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'An expense without a receipt keeps its own category (ulasim +)', '700', coalesce(v, 'NULL')));
+
+    -- ---- 13g. Data reset (0014) -------------------------------------------
+    -- Snapshots are taken as admin (no RLS), so they count everything.
+    -- A's real rows (if any) are deleted too, but the whole test is undone.
+    begin
+      reset role;
+      select (select count(*) from public.expenses where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.bills where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.recurring_expenses where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.budget_limits where user_id = v_b)::text || '|'
+          || (select count(*) from public.receipts where user_id = v_b)::text || '|'
+          || (select monthly_income_kurus from public.profiles where id = v_b)::text
+      into v_snap_b;
+      select (select count(*) from public.expenses where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.expense_shares s join public.expenses e on e.id = s.expense_id
+              where e.group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.settlements where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.bills where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.recurring_expenses where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.group_members where user_id = v_a and left_at is null)::text
+      into v_snap_g;
+      select count(*) into v_scans0 from public.receipt_scans where user_id = v_a;
+      -- A has a personal budget limit, income and a personal bill to lose.
+      insert into public.budget_limits (user_id, category_id, limit_kurus)
+      values (v_a, v_ulasim, 50000)
+      on conflict do nothing;
+      update public.profiles set monthly_income_kurus = 1000000 where id = v_a;
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_photos := public.reset_personal_data();
+
+      reset role;
+      select (select count(*) from public.expenses where user_id = v_a and group_id is null)::text || '|'
+          || (select count(*) from public.bills where user_id = v_a and group_id is null)::text || '|'
+          || (select count(*) from public.recurring_expenses where user_id = v_a and group_id is null)::text || '|'
+          || (select count(*) from public.budget_limits where user_id = v_a)::text || '|'
+          || (select count(*) from public.receipts r where r.user_id = v_a and not exists (
+                select 1 from public.expenses e where e.receipt_id = r.id and e.group_id is not null))::text || '|'
+          || (select monthly_income_kurus from public.profiles where id = v_a)::text || '|'
+          || (select btrim(display_name) <> '' from public.profiles where id = v_a)::text || '|'
+          || ((v_a::text || '/' || v_r2::text || '.jpg') = any (v_photos))::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'reset_personal_data: A''s expenses|bills|recurring|limits|receipts|income|name kept|photo returned',
+      '0|0|0|0|0|0|true|true', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      select (select count(*) from public.expenses where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.bills where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.recurring_expenses where user_id = v_b and group_id is null)::text || '|'
+          || (select count(*) from public.budget_limits where user_id = v_b)::text || '|'
+          || (select count(*) from public.receipts where user_id = v_b)::text || '|'
+          || (select monthly_income_kurus from public.profiles where id = v_b)::text
+      into v;
+      v := (v = v_snap_b)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A''s reset leaves B''s personal data alone (unchanged)', 'true', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      select (select count(*) from public.expenses where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.expense_shares s join public.expenses e on e.id = s.expense_id
+              where e.group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.settlements where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.bills where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.recurring_expenses where group_id in (v_g, v_g2, v_g3))::text || '|'
+          || (select count(*) from public.group_members where user_id = v_a and left_at is null)::text
+      into v;
+      v := (v = v_snap_g)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Group data survives reset_personal_data (expenses, shares, settlements, bills, recurring, membership)',
+      'true', coalesce(v, 'NULL')));
+
+    -- v_r3 (0011) had Ben and Ortak items with a group expense in "TEST Ev 2";
+    -- v_r7 (0013) is A's Ortak receipt in "TEST Ev 3", which B is still in.
+    begin
+      reset role;
+      select (select count(*) from public.receipt_items where receipt_id = v_r3 and not is_shared)::text || '|'
+          || (select count(*) from public.receipt_items where receipt_id = v_r3 and is_shared)::text || '|'
+          || (select (r.total_kurus = e.amount_kurus)::text
+              from public.receipts r join public.expenses e on e.receipt_id = r.id and e.group_id = v_g2
+              where r.id = v_r3)
+      into v;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := v || '|' || (select count(*) from public.receipts where id = v_r7)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A receipt linked to a group expense is kept, Ortak side only (Ben items|Ortak items|total = group amount|B reads)',
+      '0|2|true|1',
+      coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      select ((select count(*) from public.receipt_scans where user_id = v_a) = v_scans0)::text into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The reset keeps receipt_scans (daily limit)', 'true', coalesce(v, 'NULL')));
+
+    -- A paid the ₺100 Ortak receipt in "TEST Ev 3": B owes A, so A's
+    -- balance isn't 0 and reset_everything must refuse and change nothing.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.reset_everything();
+        v := 'not refused';
+      exception when others then
+        get stacked diagnostics v_detail = pg_exception_detail;
+        v := sqlerrm || '|' || (coalesce(v_detail, '') <> '')::text;
+      end;
+      reset role;
+      v := v || '|' || (exists (
+        select 1 from public.group_members
+        where group_id = v_g3 and user_id = v_a and left_at is null))::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'reset_everything with a non-zero balance is refused (error|group named|still a member)',
+      'settle_before_reset|true|true', coalesce(v, 'NULL')));
+
+    -- C with balances of 0: earlier test groups (and any real ones) are set
+    -- aside as admin first, so only two fresh groups count: "TEST Ev 4"
+    -- (C owner, B member) and "TEST Ev 5" (C alone).
+    begin
+      reset role;
+      update public.group_members set left_at = now(), role = 'member'
+      where user_id = v_c and left_at is null;
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_c, 'TEST C kişisel', 500, v_market);
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g4 := public.create_group('TEST Ev 4');
+      v_g5 := public.create_group('TEST Ev 5');
+      select invite_code into v_code4 from public.groups where id = v_g4;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code4);
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform public.reset_everything();
+
+      reset role;
+      select (select count(*) from public.group_members where user_id = v_c and left_at is null)::text || '|'
+          || (select role::text from public.group_members where group_id = v_g4 and user_id = v_b) || '|'
+          || (select closed_at is not null from public.groups where id = v_g5)::text || '|'
+          || (select count(*) from public.expenses where user_id = v_c and group_id is null)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'reset_everything with balances of 0 (C''s groups|new owner|last member closed|personal expenses)',
+      '0|owner|true|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', '{"role": "anon"}', true);
+      set local role anon;
+      perform public.reset_personal_data();
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'anon can''t run the reset functions', 'error: permission denied', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

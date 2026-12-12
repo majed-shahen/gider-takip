@@ -393,6 +393,18 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   impossible. Items whose payer isn't a current member are skipped. Security **definer**,
   because the expense row belongs to the payer, which the expenses insert policy only allows for
   yourself; it checks membership itself.
+- **`reset_personal_data()`** → `text[]`, the photo paths to delete (migration 0014, "Harcamalarımı
+  sıfırla"). Deletes the caller's personal expenses, bills and recurring items (`group_id is
+  null`), budget limits, bank transactions, AI insights and receipts; sets the income to 0. The
+  account, name, settings and `receipt_scans` stay, and so does all group data. A receipt linked
+  to a group expense is kept: its Ben items go, `total_kurus` becomes the group expense's amount
+  and `discount_kurus` the Ortak side's part; its photo stays. The app deletes the returned
+  photos through the Storage API as the user (SQL can't delete Storage files).
+- **`reset_everything()`** → `text[]` (migration 0014, "Her şeyi sıfırla"). Locks the caller's
+  groups; refused while the caller's balance in any of them isn't 0 (`settle_before_reset`, the
+  first such group's name in the error detail). Otherwise runs `reset_personal_data()` and then
+  `leave_group` for every group, in one transaction. Both functions are security **definer**,
+  take no user parameter and touch only `auth.uid()`'s rows; only `authenticated` may run them.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
   `guard_expense_update` (owner and group never change; a group expense's amount never changes)
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`

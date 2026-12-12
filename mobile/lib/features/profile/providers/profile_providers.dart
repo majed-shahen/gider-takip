@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../groups/providers/groups_providers.dart';
+import '../data/data_reset_repository.dart';
 import '../data/profile.dart';
 import '../data/profile_repository.dart';
 
@@ -98,3 +100,36 @@ final bankReadingEnabledProvider = Provider<bool>(
 final billRemindersProvider = Provider<bool>(
   (ref) => ref.watch(profileProvider).value?.billRemindersEnabled ?? true,
 );
+
+/// The reset functions (migration 0014). Tests override this with a fake.
+final dataResetRepositoryProvider = Provider<DataResetRepository>(
+  (ref) => SupabaseDataResetRepository(Supabase.instance.client),
+);
+
+/// "Harcamalarımı sıfırla" ([everything] false) or "Her şeyi sıfırla"
+/// (true), then every screen loads its data again (empty states).
+///
+/// "Her şeyi sıfırla" is refused here already, with [SettleBeforeReset],
+/// while my balance in a loaded group isn't 0 (the first group by name, like
+/// the database, which refuses it too).
+Future<void> resetMyData(WidgetRef ref, {required bool everything}) async {
+  if (everything) checkCanResetEverything(ref);
+  final repo = ref.read(dataResetRepositoryProvider);
+  if (everything) {
+    await repo.resetEverything();
+  } else {
+    await repo.resetPersonalData();
+  }
+  ref.read(authProvider.notifier).reloadData();
+}
+
+/// Throws [SettleBeforeReset] if my balance in a loaded group isn't 0.
+void checkCanResetEverything(WidgetRef ref) {
+  final me = ref.read(authProvider)?.id;
+  if (me == null) return;
+  final groups = [...?ref.read(myGroupsProvider).value]
+    ..sort((a, b) => a.group.name.compareTo(b.group.name));
+  for (final g in groups) {
+    if (g.netOf(me) != 0) throw SettleBeforeReset(g.group.name);
+  }
+}

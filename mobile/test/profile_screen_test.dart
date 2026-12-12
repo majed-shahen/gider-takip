@@ -126,6 +126,9 @@ void main() {
           )
           .first,
     );
+    // Built, but maybe just below the edge (the reset buttons are above it).
+    await tester.ensureVisible(find.text('Çıkış yap'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Çıkış yap'));
     await tester.pumpAndSettle();
     expect(find.text('Çıkış yapılsın mı?'), findsOneWidget);
@@ -223,6 +226,9 @@ void main() {
           )
           .first,
     );
+    // Built, but maybe just below the edge (the reset buttons are above it).
+    await tester.ensureVisible(find.text('Çıkış yap'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Çıkış yap'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Çıkış yap'));

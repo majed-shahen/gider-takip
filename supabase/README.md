@@ -23,11 +23,12 @@ paste the whole file and press **Run**:
 | 11 | `migrations/0011_groups_app_flow.sql` | Shared house app flows: `save_receipt(…, p_group_id)` makes the "Ortak" items a group expense in the same transaction; `mark_bill_paid` / `undo_bill_paid` for group bills (undo only by the payer); `leave_group` needs a 0 balance; `group_member_profiles` also returns members who left (`left_at`); a payment with a member who left can be recorded |
 | 12 | `migrations/0012_group_recurring.sql` | Shared recurring expenses (group rent): `recurring_expenses.payer_id`; only the group owner creates, edits or stops a group item; `guard_recurring_update`; `record_group_recurring()` records the month as a group expense paid by the payer (once, whoever opens the app first; skipped while the payer isn't a member) |
 | 13 | `migrations/0013_item_category_budget.sql` | `monthly_category_totals`: receipt expenses count per item category; the receipt discount comes off the largest category; a group expense counts the user's share per category. Only replaces the view (safe to run again) |
+| 14 | `migrations/0014_data_reset.sql` | Reset buttons in Profil: `reset_personal_data()` deletes the caller's personal data (a receipt linked to a group expense keeps its Ortak side), `reset_everything()` also leaves every group (refused while a balance isn't 0). Both return the photo paths; the app deletes those files through Storage |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006 and 0013 are safe to run again.
+  with "already exists"). 0005, 0006, 0013 and 0014 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions

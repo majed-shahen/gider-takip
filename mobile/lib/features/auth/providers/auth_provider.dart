@@ -64,6 +64,14 @@ class AuthNotifier extends Notifier<AppUser?> {
     await _repo.signOut();
     _setUser(null);
   }
+
+  /// Starts a new session for the same user, so every data provider (they
+  /// watch userSessionProvider) loads again, like after a new sign-in. Used
+  /// after a data reset in Profil.
+  void reloadData() {
+    final user = state;
+    if (user != null) state = _newSession(user);
+  }
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
