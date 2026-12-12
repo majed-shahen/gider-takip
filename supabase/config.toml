@@ -8,3 +8,7 @@ project_id = "gider-takip"
 # platform's JWT check doesn't work with the new publishable / JWT signing
 # keys. Requests without a valid user token get 401.
 verify_jwt = false
+
+[functions.monthly-report]
+# Same reason as scan-receipt: the function checks the caller's token itself.
+verify_jwt = false

@@ -25,11 +25,12 @@ paste the whole file and press **Run**:
 | 13 | `migrations/0013_item_category_budget.sql` | `monthly_category_totals`: receipt expenses count per item category; the receipt discount comes off the largest category; a group expense counts the user's share per category. Only replaces the view (safe to run again) |
 | 14 | `migrations/0014_data_reset.sql` | Reset buttons in Profil: `reset_personal_data()` deletes the caller's personal data (a receipt linked to a group expense keeps its Ortak side), `reset_everything()` also leaves every group (refused while a balance isn't 0). Both return the photo paths; the app deletes those files through Storage |
 | 15 | `migrations/0015_bill_scanning.sql` | Scanned utility bills: `bill_type` gets `telefon` (outside the transaction); `bills.company`, `period_month`, `image_path` with checks (no long numbers in the company, 1st of the month, photo in the creator's folder); `guard_bill_update` and `reset_personal_data` cover them |
+| 16 | `migrations/0016_ai_reports.sql` | The AI monthly report on Rapor: `ai_insights.title` + length limits; `ai_report_runs` (daily limit log); `claim_ai_report_run()` (3 a day, raises `ai_report_daily_limit`) and `save_ai_report()` (only after a claim) |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006, 0013, 0014 and 0015 are safe to run again.
+  with "already exists"). 0005, 0006 and 0013–0016 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions
@@ -60,6 +61,28 @@ saves the reviewed receipt with `save_receipt`.
 - **Error answers** are `{"error": "<code>"}`: `not_signed_in` 401, `bad_request` /
   `bad_image_path` 400, `not_your_image` 403, `image_not_found` 404, `image_too_large` 413
   (over 5 MB), `daily_limit` 429, `model_failed` 502, `model_timeout` 504, `server_error` 500.
+
+### `monthly-report`
+The "AI yorumları" on Rapor (task 33). Request `POST {"month": "YYYY-MM-01"}` with the user's
+token. Reads the caller's `monthly_category_totals` (this month and last month), budget limits
+and income; counts a run (`claim_ai_report_run`, 3 a day); asks Gemini (the same model as
+`scan-receipt`, `functions/_shared/gemini.ts`) for 2–4 short Turkish cards; saves them with
+`save_ai_report` and returns them. The app shows saved cards from `ai_insights` without calling
+the function again.
+
+| File | What it does |
+|---|---|
+| `index.ts` | Wires the real database and model into the handler |
+| `handler.ts` | The flow: token, month, empty month (422 `no_data`, not counted), the daily limit (429 `daily_limit`, before the model), one retry, save |
+| `db.ts` | Database calls as the user (no service-role key) |
+| `report.ts` | **Numbers only** for the model: totals, changes and percents computed here; built from a whitelist, custom categories folded into "Diğer". The number check: a sentence with a number that isn't in the input is dropped |
+| `model.ts`, `schema.ts`, `prompt.ts` | The Gemini call, the JSON schema, the instructions (friendly, no financial advice, only the given numbers) |
+| `*_test.ts` | Unit tests (run `deno test` inside the function folder) |
+
+- Secrets: only `GEMINI_API_KEY` (already set for `scan-receipt`).
+- Errors: `not_signed_in` 401, `bad_request` / `bad_month` 400, `no_data` 422, `daily_limit`
+  429, `model_failed` 502, `model_timeout` 504, `server_error` 500.
+- Deploy: `npx.cmd supabase@3.4.0 functions deploy monthly-report --use-api`.
 
 ### Deploy (from the repo root, one command at a time)
 1. `npx supabase@3.4.0 login`: opens the browser and stores a CLI access token on this machine.

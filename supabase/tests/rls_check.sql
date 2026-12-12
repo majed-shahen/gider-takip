@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0015). The last statement shows a table:
+-- run it once (after migrations 0001–0016). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -1392,6 +1392,90 @@ begin
       'reset_personal_data returns a personal bill''s photo; the group bill stays (photo returned|group bill)',
       'true|1', coalesce(v, 'NULL')));
 
+    -- ---- 13i. AI monthly report (0016) ---------------------------------------
+    -- Real runs may exist today, so A's are removed first (undone at the end).
+    begin
+      reset role;
+      delete from public.ai_report_runs where user_id = v_a;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.claim_ai_report_run(date '2026-11-01');
+      perform public.save_ai_report(date '2026-11-01', jsonb_build_array(
+        jsonb_build_object('kind', 'trend', 'title', 'Test.', 'text', 'Bir.'),
+        jsonb_build_object('kind', 'saving', 'title', 'Test.', 'text', 'İki.')));
+      v := (select count(*) from public.ai_insights
+            where user_id = v_a and month = date '2026-11-01')::text;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v := v || '|' || (select count(*) from public.ai_insights where user_id = v_a)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A saves a 2-card report; B reads none of A''s cards (A sees|B sees)', '2|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.ai_insights (user_id, month, kind, position, text)
+      values (v_a, date '2026-10-01', 'trend', 0, 'Kendi yazdığım.');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A can''t insert AI cards directly (only through save_ai_report)', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      -- The first check used 1 of today's 3.
+      perform public.claim_ai_report_run(date '2026-11-01');
+      perform public.claim_ai_report_run(date '2026-11-01');
+      perform public.claim_ai_report_run(date '2026-11-01');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The 4th AI report of the day is refused', 'error: ai_report_daily_limit', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.claim_ai_report_run(
+          (date_trunc('month', now() at time zone 'Europe/Istanbul') + interval '1 month')::date);
+        v := 'allowed';
+      exception when others then v := sqlerrm;
+      end;
+      begin
+        perform public.claim_ai_report_run(date '2026-11-15');
+        v := v || '|allowed';
+      exception when others then v := v || '|' || sqlerrm;
+      end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'An AI report for a future month or a day other than the 1st is refused (future|15th)',
+      'bad_month|bad_month', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_ai_report(date '2020-01-01', jsonb_build_array(
+        jsonb_build_object('kind', 'trend', 'title', 'Test.', 'text', 'Bir.')));
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Saving an AI report without a counted run is refused', 'error: ai_report_not_claimed', coalesce(v, 'NULL')));
+
+    begin
+      set local role anon;
+      perform public.claim_ai_report_run(date '2026-11-01');
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'anon can''t start an AI report', 'error: permission denied', coalesce(v, 'NULL')));
+
     -- ---- 14. Admin checks -----------------------------------------------
     begin
       reset role;
@@ -1402,7 +1486,7 @@ begin
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'RLS is on for every public table (on/total)', '16/16', coalesce(v, 'NULL')));
+      'RLS is on for every public table (on/total)', '17/17', coalesce(v, 'NULL')));
 
     begin
       reset role;

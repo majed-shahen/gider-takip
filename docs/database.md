@@ -284,10 +284,27 @@ Cached "AI yorumları" for the monthly Report, generated once per month (regener
 | `month` | `date not null` | 1st of the month |
 | `kind` | `text not null` | `trend`, `saving`, `forecast` |
 | `position` | `smallint not null` | Display order |
-| `text` | `text not null` | Turkish sentence shown on Report |
+| `title` | `text` | The bold first words ("Kafe harcaman arttı."), at most 60 characters (0016) |
+| `text` | `text not null` | Turkish sentences shown on Report, at most 300 characters (0016) |
 | `created_at` | `timestamptz` | |
 
 - Unique: `(user_id, month, position)`. Regenerating deletes the month's rows and inserts new ones.
+- Written only through `save_ai_report` (0016), by the `monthly-report` Edge Function acting as
+  the user. Every number in the text comes from the user's own totals (the function checks it).
+
+### ai_report_runs
+One row per AI report generation (migration 0016): the daily limit of 3 per user (the first
+"AI raporu oluştur" and every "Yenile" together).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
+| `month` | `date not null` | The report's month, 1st of the month |
+| `created_at` | `timestamptz` | Counted from midnight in Turkey |
+
+- Written only by `claim_ai_report_run`. The resets don't delete it, so resetting can't get
+  around the limit.
 
 ### receipt_scans
 One row per scan attempt (migration 0010), written by the `scan-receipt` Edge Function **as the
@@ -411,6 +428,15 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   first such group's name in the error detail). Otherwise runs `reset_personal_data()` and then
   `leave_group` for every group, in one transaction. Both functions are security **definer**,
   take no user parameter and touch only `auth.uid()`'s rows; only `authenticated` may run them.
+- **`claim_ai_report_run(month)`** (migration 0016) → counts one AI report generation for the
+  caller, or raises `ai_report_daily_limit` when 3 were made today (Turkey time); `bad_month` for
+  a day other than the 1st or a future month. An advisory lock per user stops two parallel calls
+  from both passing. The Edge Function calls it **before** Gemini, so a failed call still counts.
+- **`save_ai_report(month, insights jsonb)`** (0016) → replaces the caller's cards of that month
+  (1–4 items `{kind, title, text}`). Refused (`ai_report_not_claimed`) without a claim for the
+  same month in the last 10 minutes. Both are security **definer** (the tables have no write
+  policies), take no user parameter and touch only `auth.uid()`'s rows; only `authenticated`
+  may run them.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
   `guard_expense_update` (owner and group never change; a group expense's amount never changes)
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`
@@ -615,7 +641,8 @@ fail for the items; the app saves the receipt first, then the items.
 | `settlements` | Members | A current member, and only if you are the `from` or the `to` user; the other person may have left (0011) | Never | Creator only (undo) |
 | `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
 | `shopping_list_items` | Members | Any member, as yourself | Any member (tick / untick) | Any member |
-| `ai_insights` | Owner | Edge function only (service role) | Never | Edge function only |
+| `ai_insights` | Owner | Only through `save_ai_report` (0016) | Never | Only through `save_ai_report` / the resets |
+| `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Never | Never (account deletion only) |
 | Storage `receipts` | Owner's own folder | Owner's own folder | — | Owner's own folder |
 
 ## 4. Current Riverpod providers → tables

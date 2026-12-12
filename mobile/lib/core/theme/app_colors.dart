@@ -58,15 +58,29 @@ abstract final class AppColors {
 
 /// Background / text color pair for an expense category.
 class CategoryColor {
-  const CategoryColor(this.background, this.text);
+  const CategoryColor(this.background, this.text, {Color? chart})
+    : chart = chart ?? text;
 
   final Color background;
   final Color text;
 
-  static const market = CategoryColor(Color(0xFFE3F2EC), Color(0xFF0A5C47));
+  /// Chart segments on Rapor (Report.dc.html). Usually [text]; Market and
+  /// Yeme-İçme use the design's brighter tones, so Yeme-İçme's brown text
+  /// isn't mistaken for Kira's.
+  final Color chart;
+
+  static const market = CategoryColor(
+    Color(0xFFE3F2EC),
+    Color(0xFF0A5C47),
+    chart: AppColors.primary,
+  );
   static const fatura = CategoryColor(Color(0xFFE4ECF7), Color(0xFF1F4F8A));
   static const kira = CategoryColor(Color(0xFFF3E8DA), Color(0xFF7A4A12));
-  static const yemeIcme = CategoryColor(Color(0xFFFCEBDD), Color(0xFF9A4A12));
+  static const yemeIcme = CategoryColor(
+    Color(0xFFFCEBDD),
+    Color(0xFF9A4A12),
+    chart: AppColors.warning,
+  );
 
   /// Used for both "Ulaşım" and "Kişisel bakım".
   static const ulasim = CategoryColor(Color(0xFFECE7F6), Color(0xFF4B3A8A));

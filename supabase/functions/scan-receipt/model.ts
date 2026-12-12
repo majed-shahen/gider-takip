@@ -5,9 +5,10 @@ import { ApiError, GoogleGenAI } from "@google/genai";
 import type { ModelAnswer } from "./bill.ts";
 import { RECEIPT_PROMPT } from "./prompt.ts";
 import { isModelAnswer, RECEIPT_SCHEMA } from "./schema.ts";
+import { MODEL_ID } from "../_shared/gemini.ts";
 
-/** Decision 12 in docs/database.md: Gemini Flash-Lite, free tier. */
-export const MODEL_ID = "gemini-3.5-flash-lite";
+/** The same model as monthly-report (functions/_shared/gemini.ts). */
+export { MODEL_ID };
 
 const TIMEOUT_MS = 40_000;
 

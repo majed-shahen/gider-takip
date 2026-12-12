@@ -15,6 +15,7 @@ import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
+import 'package:mobile/features/report/providers/report_providers.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
@@ -22,6 +23,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fake_data_repositories.dart';
 import 'fake_groups_repository.dart';
+import 'fake_report_repository.dart';
 import 'sample_bills.dart';
 import 'sample_budget_limits.dart';
 import 'sample_expenses.dart';
@@ -29,6 +31,7 @@ import 'sample_groups.dart';
 
 export 'fake_data_repositories.dart';
 export 'fake_groups_repository.dart';
+export 'fake_report_repository.dart';
 
 /// The test account, already registered in every [FakeBackend].
 const testEmail = 'majed@example.com';
@@ -79,6 +82,9 @@ class FakeBackend {
     displayName: (id) => profiles.rows[id]?.displayName ?? id,
   );
   late final reset = FakeDataResetRepository(this);
+  late final reports = FakeReportRepository(
+    currentUserId: () => auth.currentUser?.id,
+  );
 
   /// Texts sent to the share sheet (share_plus is replaced in tests).
   final sharedTexts = <String>[];
@@ -96,6 +102,7 @@ class FakeBackend {
     receiptRepositoryProvider.overrideWithValue(receipts),
     groupsRepositoryProvider.overrideWithValue(groups),
     dataResetRepositoryProvider.overrideWithValue(reset),
+    reportRepositoryProvider.overrideWithValue(reports),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
   ];
@@ -279,6 +286,7 @@ class FakeDataResetRepository implements DataResetRepository {
   }
 
   void _resetPersonal(String userId) {
+    _backend.reports.deleteOf(userId);
     final receipts = _backend.receipts;
     for (final entry in receipts.saved.entries.toList()) {
       final (:receipt, :imagePath, :groupId) = entry.value;

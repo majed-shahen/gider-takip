@@ -14,6 +14,7 @@ import '../../features/groups/presentation/group_detail_screen.dart';
 import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/report/presentation/report_screen.dart';
 import '../../features/scan/presentation/scan_review_screen.dart';
 import '../../features/scan/presentation/receipt_detail_screen.dart';
 import '../../features/scan/presentation/scan_screen.dart';
@@ -130,8 +131,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.report,
-                builder: (context, state) =>
-                    const PlaceholderScreen(title: 'Aylık Rapor'),
+                builder: (context, state) => const ReportScreen(),
               ),
             ],
           ),

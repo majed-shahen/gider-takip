@@ -70,6 +70,13 @@ abstract final class AppTextStyles {
   );
 
   /// Secondary totals next to a bigger one, e.g. "Bekleyen ₺475".
+  /// "Toplam harcama" on Rapor (Report.dc.html: Space Grotesk 30).
+  static TextStyle get amountReport => GoogleFonts.spaceGrotesk(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+
   static TextStyle get amountSmall => GoogleFonts.inter(
     fontSize: 18,
     fontWeight: FontWeight.w700,
