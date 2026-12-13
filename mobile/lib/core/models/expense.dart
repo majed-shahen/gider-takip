@@ -39,6 +39,7 @@ class Expense {
     this.shareKurus,
     this.receiptId,
     this.receiptItems = const [],
+    this.createdBy,
   });
 
   final String id;
@@ -85,6 +86,39 @@ class Expense {
   /// expense, "Ortak" items for a group one), with their categories. Empty
   /// for expenses without a receipt.
   final List<CategoryItem> receiptItems;
+
+  /// Who created it (expenses.user_id): for a group expense, the payer, the
+  /// only one who can delete it. Null when unknown (e.g. not saved yet).
+  final String? createdBy;
+
+  static const _keep = Object();
+
+  /// A copy with the fields Düzenle can change. [note] may be set to null.
+  Expense copyWith({
+    String? title,
+    int? amountKurus,
+    ExpenseCategory? category,
+    DateTime? date,
+    Object? note = _keep,
+  }) => Expense(
+    id: id,
+    title: title ?? this.title,
+    amountKurus: amountKurus ?? this.amountKurus,
+    category: category ?? this.category,
+    date: date ?? this.date,
+    owner: owner,
+    source: source,
+    note: identical(note, _keep) ? this.note : note as String?,
+    badge: badge,
+    billId: billId,
+    billType: billType,
+    recurringId: recurringId,
+    groupId: groupId,
+    shareKurus: shareKurus,
+    receiptId: receiptId,
+    receiptItems: receiptItems,
+    createdBy: createdBy,
+  );
 
   /// What this expense adds to each category for me (Bütçe, budget alerts):
   /// a receipt by its items' categories, with its discount on the largest

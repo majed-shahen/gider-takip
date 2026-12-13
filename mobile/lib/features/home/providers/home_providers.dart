@@ -4,6 +4,7 @@ import '../../../core/models/expense.dart';
 import '../../../core/utils/date_format.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../profile/providers/profile_providers.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Numbers shown on the balance card. Money is in kuruş.
 class HomeSummary {
@@ -27,7 +28,7 @@ class HomeSummary {
 }
 
 final homeSummaryProvider = Provider<HomeSummary>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(currentMonthProvider);
   final income = ref.watch(monthlyIncomeProvider);
   final spent = ref.watch(monthlySpentProvider);
 

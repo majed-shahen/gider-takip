@@ -6,13 +6,13 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../expenses/providers/expenses_provider.dart';
-import '../data/month_report.dart';
 import '../providers/report_providers.dart';
 import 'widgets/ai_insights_section.dart';
 import 'widgets/category_change_list.dart';
 import 'widgets/month_switcher.dart';
 import 'widgets/six_month_bars.dart';
 import 'widgets/summary_card.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Rapor — docs/design/screens/Report.dc.html, plus the donut, "Son 6 ay"
 /// and the category list (task 33). One month at a time; only my part of
@@ -28,7 +28,7 @@ class ReportScreen extends ConsumerWidget {
     final month = ref.watch(reportMonthProvider);
     final first = ref.watch(firstReportMonthProvider);
     final notifier = ref.read(reportMonthProvider.notifier);
-    final thisMonth = monthStart(DateTime.now());
+    final thisMonth = ref.watch(currentMonthProvider);
 
     return Scaffold(
       body: SafeArea(

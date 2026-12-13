@@ -28,6 +28,7 @@ import '../providers/scan_providers.dart';
 import 'widgets/receipt_photo_viewer.dart';
 import 'widgets/scan_photo_thumbnail.dart';
 import 'widgets/switch_document_button.dart';
+import '../../../core/widgets/large_amount_dialog.dart';
 
 /// "Faturayı kontrol et" (task 32): a utility bill read by the AI. The user
 /// corrects it and saves it as an unpaid bill in Faturalar (personal or a
@@ -141,6 +142,9 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
       imagePath: scan.imagePath,
       groupId: groupId,
     );
+    if (!await confirmLargeAmount(context, candidate.amountKurus) || !mounted) {
+      return;
+    }
 
     // The same bill scanned twice: ask before saving a second one.
     final List<Bill> bills;

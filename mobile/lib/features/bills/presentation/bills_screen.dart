@@ -29,6 +29,7 @@ import 'widgets/add_bill_sheet.dart';
 import 'widgets/mark_paid_sheet.dart';
 import 'widgets/recurring_detail_sheet.dart';
 import 'widgets/reminder_card.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Faturalar — docs/design/screens/Bills.dc.html
 class BillsScreen extends ConsumerWidget {
@@ -47,6 +48,7 @@ class BillsScreen extends ConsumerWidget {
     // For the group bills' names; the list doesn't wait for them.
     final groups = ref.watch(myGroupsProvider).value ?? const [];
     final me = ref.watch(authProvider)?.id;
+    final today = ref.watch(todayProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -70,6 +72,7 @@ class BillsScreen extends ConsumerWidget {
                 expenses: expensesState.requireValue,
                 groups: groups,
                 me: me,
+                today: today,
               ),
             ),
           ],
@@ -85,9 +88,8 @@ class BillsScreen extends ConsumerWidget {
     required List<Expense> expenses,
     required List<GroupDetails> groups,
     required String? me,
+    required DateTime today,
   }) {
-    final today = DateTime.now();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

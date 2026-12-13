@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:mobile/core/providers/today_provider.dart';
 import 'package:mobile/features/auth/data/app_user.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -66,6 +67,7 @@ class FakeBackend {
     budget.of(testUserId).addAll(sampleBudgetLimits);
     groups.groups.addAll(buildSampleGroups(testUserId));
     expenses.groups = groups;
+    expenses.receipts = receipts;
     expenses.currentUserId = () => auth.currentUser?.id;
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
       .._accounts[testEmail] = (id: testUserId, password: testPassword);
@@ -102,6 +104,9 @@ class FakeBackend {
   /// bulunamadı". Tests can replace it (e.g. to count camera starts).
   Future<List<CameraDescription>> Function() cameraList = () async => const [];
 
+  /// The app's clock (todayProvider). Tests move it to cross midnight.
+  DateTime Function() clock = DateTime.now;
+
   List<Override> get overrides => [
     authRepositoryProvider.overrideWithValue(auth),
     profileRepositoryProvider.overrideWithValue(profiles),
@@ -117,6 +122,7 @@ class FakeBackend {
     localNotificationsProvider.overrideWithValue(notifications),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
+    clockProvider.overrideWithValue(() => clock()),
   ];
 
   /// Like the app: no automatic retries, so a failure stays visible (and no

@@ -59,6 +59,10 @@ export function connect(token: string): ReportDb {
       if (error.message.includes("ai_report_daily_limit")) return false;
       throw new Error("db_claim");
     },
+    async refundRun(month) {
+      const { error } = await supabase.rpc("refund_ai_report_run", { p_month: month });
+      if (error) throw new Error("db_refund");
+    },
     async save(month, insights) {
       const { error } = await supabase.rpc("save_ai_report", {
         p_month: month,

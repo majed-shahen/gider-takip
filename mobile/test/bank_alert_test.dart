@@ -334,4 +334,40 @@ void main() {
       expect(tester.widget<Switch>(find.byType(Switch).first).value, isFalse);
     });
   });
+
+  testWidgets('a purchase over ₺20.000 asks "Tutarı kontrol et"', (
+    tester,
+  ) async {
+    final backend = readingBackend();
+    backend.sms.inbox
+      ..clear()
+      ..add(sms(otpFor('APPLE STORE', '25.000,00')));
+    await pumpApp(tester, backend: backend);
+    await openFromHome(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Kaydet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Kaydet').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Tutarı kontrol et'), findsOneWidget);
+    await tester.tap(find.text('Düzelt'));
+    await tester.pumpAndSettle();
+    expect(
+      backend.expenses.of(testUserId).where((e) => e.title == 'Apple Store'),
+      isEmpty,
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Kaydet').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Kaydet'));
+    await tester.pumpAndSettle();
+    expect(
+      backend.expenses
+          .of(testUserId)
+          .where((e) => e.title == 'Apple Store')
+          .single
+          .amountKurus,
+      2500000,
+    );
+  });
 }

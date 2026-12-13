@@ -12,6 +12,7 @@ import '../data/bill.dart';
 import '../data/bills_repository.dart';
 import '../data/bills_summary.dart';
 import '../data/recurring_logic.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Where bills and recurring expenses are stored. Tests override this.
 final billsRepositoryProvider = Provider<BillsRepository>(
@@ -176,7 +177,7 @@ final billsSummaryProvider = Provider<BillsSummary>((ref) {
   return summarizeBills(
     ref.watch(billsProvider).value ?? const [],
     ref.watch(recurringExpensesProvider).value ?? const [],
-    DateTime.now(),
+    ref.watch(todayProvider),
     myPart: myPart,
     myRecurringPart: myRecurringPart,
   );
@@ -190,7 +191,7 @@ final recurringRemindersProvider = Provider<List<String>>((ref) {
   return recurringReminders(
     ref.watch(recurringExpensesProvider).value ?? const [],
     myId: ref.watch(authProvider)?.id,
-    today: DateTime.now(),
+    today: ref.watch(todayProvider),
     enabled: ref.watch(billRemindersProvider),
     groupName: (id) => groupById(groups, id)?.group.name,
     // Until the groups load, nobody counts as the payer.

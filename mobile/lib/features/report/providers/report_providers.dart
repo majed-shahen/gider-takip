@@ -6,6 +6,7 @@ import '../../expenses/providers/expenses_provider.dart';
 import '../data/ai_report.dart';
 import '../data/month_report.dart';
 import '../data/report_repository.dart';
+import '../../../core/providers/today_provider.dart';
 
 final reportRepositoryProvider = Provider<ReportRepository>(
   (ref) => SupabaseReportRepository(Supabase.instance.client),
@@ -17,12 +18,13 @@ class ReportMonthNotifier extends Notifier<DateTime> {
   @override
   DateTime build() {
     ref.watch(userSessionProvider);
-    return monthStart(DateTime.now());
+    // Back to the new month when the month changes.
+    return ref.watch(currentMonthProvider);
   }
 
   bool get canGoBack => state.isAfter(ref.read(firstReportMonthProvider));
 
-  bool get canGoForward => state.isBefore(monthStart(DateTime.now()));
+  bool get canGoForward => state.isBefore(ref.read(currentMonthProvider));
 
   void previous() {
     if (canGoBack) state = addMonths(state, -1);
@@ -36,7 +38,8 @@ class ReportMonthNotifier extends Notifier<DateTime> {
   void select(DateTime month) {
     month = monthStart(month);
     final first = ref.read(firstReportMonthProvider);
-    if (!month.isBefore(first) && !month.isAfter(monthStart(DateTime.now()))) {
+    if (!month.isBefore(first) &&
+        !month.isAfter(ref.read(currentMonthProvider))) {
       state = month;
     }
   }
@@ -48,7 +51,10 @@ final reportMonthProvider = NotifierProvider<ReportMonthNotifier, DateTime>(
 
 /// The month of my oldest expense (‹ stops there).
 final firstReportMonthProvider = Provider<DateTime>(
-  (ref) => firstReportMonth(ref.watch(loadedExpensesProvider), DateTime.now()),
+  (ref) => firstReportMonth(
+    ref.watch(loadedExpensesProvider),
+    ref.watch(currentMonthProvider),
+  ),
 );
 
 /// The charts and the category list of the selected month.

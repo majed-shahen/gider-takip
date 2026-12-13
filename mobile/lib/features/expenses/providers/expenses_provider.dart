@@ -7,7 +7,9 @@ import '../../auth/providers/auth_provider.dart';
 import '../../bills/data/recurring_logic.dart';
 import '../../bills/providers/bills_providers.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../scan/providers/scan_providers.dart';
 import '../data/expense_repository.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Where expenses are stored. Tests override this with a fake.
 final expenseRepositoryProvider = Provider<ExpenseRepository>(
@@ -45,7 +47,25 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
     ]);
     var expenses = loaded[0];
     var shared = loaded[1];
-    final now = DateTime.now();
+    final now = ref.read(todayProvider);
+    // A new day can make rent etc. due while the app stays open: reload
+    // then (only if something is due, so most midnights change nothing).
+    ref.listen(todayProvider, (_, today) {
+      final current = state.value;
+      if (current == null) return;
+      final due =
+          missingRecurringExpenses(
+            recurring,
+            current.where((e) => e.groupId == null).toList(),
+            today,
+          ).isNotEmpty ||
+          hasDueSharedRecurring(
+            recurring,
+            current.where((e) => e.groupId != null).toList(),
+            today,
+          );
+      if (due) ref.invalidateSelf();
+    });
 
     // This month's rent etc. that is due and not recorded yet. The database
     // skips any that already exist (e.g. added from another phone), so this
@@ -94,14 +114,43 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
     state = AsyncData(_inserted(_current, saved));
   }
 
-  /// Deletes the expense. Throws if it couldn't be deleted.
-  Future<void> remove(String expenseId) async {
-    await _repo.remove(expenseId);
+  /// Saves the edited fields of my personal [expense] (Düzenle) and puts it
+  /// back in date order. Throws if it couldn't be saved.
+  Future<void> edit(Expense expense) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final saved = await _repo.update(userId, expense);
+    final others = [
+      for (final e in _current)
+        if (e.id != expense.id) e,
+    ];
+    state = AsyncData(_inserted(others, saved));
+  }
+
+  /// Deletes [expense] (delete_expense, 0018) and takes it off the list.
+  /// Throws if the database refused (e.g. 'not_expense_payer').
+  ///
+  /// Everything built on the list (Home, Bütçe, Rapor) follows by itself; a
+  /// group expense also changes the group's balances, and a receipt's
+  /// detail and photo may be gone.
+  Future<void> delete(Expense expense) async {
+    final photo = await _repo.delete(expense.id);
     state = AsyncData([
       for (final e in _current)
-        if (e.id != expenseId) e,
+        if (e.id != expense.id) e,
     ]);
+    if (expense.groupId != null) ref.invalidate(myGroupsProvider);
+    final receiptId = expense.receiptId;
+    if (receiptId != null) ref.invalidate(savedReceiptProvider(receiptId));
+    if (photo != null) {
+      // Never throws: a photo left behind is only wasted space.
+      await ref.read(receiptRepositoryProvider).deletePhoto(photo);
+    }
   }
+
+  /// "Geri al" after deleting a plain personal expense: saved again (with a
+  /// new id). See canUndoDelete.
+  Future<void> restore(Expense expense) => add(expense);
 
   /// For changes the database already made itself (paying a bill creates
   /// its expense in mark_bill_paid): update the list without saving again.
@@ -160,7 +209,7 @@ final loadedExpensesProvider = Provider<List<Expense>>(
 /// What I spent this month, in kuruş: personal expenses plus my shares of
 /// group expenses (what I paid for others is owed back, not spent).
 final monthlySpentProvider = Provider<int>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(currentMonthProvider);
   return ref
       .watch(loadedExpensesProvider)
       .where((e) => e.date.year == now.year && e.date.month == now.month)

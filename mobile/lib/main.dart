@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/brandfetch_config.dart';
 import 'core/config/supabase_config.dart';
+import 'core/providers/today_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/app_routes.dart';
 import 'core/theme/app_theme.dart';
@@ -70,6 +71,8 @@ class App extends ConsumerWidget {
     // Bill and rent reminders on the phone, and notification taps (task 35).
     ref.listen(reminderSyncProvider, (_, _) {});
     ref.listen(notificationTapProvider, (_, _) {});
+    // "Today" moves on at midnight and on resume (Home, Bütçe, Rapor…).
+    ref.listen(todayRefreshProvider, (_, _) {});
     // A tapped notification opens its screen on top of the current one.
     // On the splash it waits: the splash goes Home first, then opens it.
     ref.listen(pendingNotificationRouteProvider, (_, route) {

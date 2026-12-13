@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/today_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -20,7 +22,7 @@ const _tileColors = [
 
 /// One group on Ortak Ev: icon, name, "3 kişi · Kasım: ₺10.940", my
 /// balance pill, and the members.
-class GroupCard extends StatelessWidget {
+class GroupCard extends ConsumerWidget {
   const GroupCard({
     super.key,
     required this.details,
@@ -39,9 +41,9 @@ class GroupCard extends StatelessWidget {
   static const double _tileSize = 46;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final members = details.currentMembers;
-    final month = trMonthName(DateTime.now());
+    final month = trMonthName(ref.watch(currentMonthProvider));
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(

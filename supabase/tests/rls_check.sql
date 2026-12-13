@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0017). The last statement shows a table:
+-- run it once (after migrations 0001–0018). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -79,6 +79,14 @@ declare
   v_g5     uuid;
   v_code4  text;
   v_bill3  uuid;     -- 0015: A's scanned Telefon bill in "TEST Ev 3"
+  v_del    uuid;     -- 0018: an expense to delete
+  v_g6     uuid;     -- 0018: "TEST Ev 6" (A owner, B)
+  v_code6  text;
+  v_e6     uuid;     -- 0018: A's group expense there
+  v_bill4  uuid;     -- 0018: A's paid bill
+  v_rec3   uuid;     -- 0018: A's personal recurring item
+  v_r8     uuid := gen_random_uuid();  -- 0018: Ben + Ortak receipt
+  v_r9     uuid := gen_random_uuid();  -- 0018: personal-only receipt
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -1554,6 +1562,204 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'B can''t save A''s bank transaction', 'error: bank_tx_not_found', coalesce(v, 'NULL')));
+
+    -- ---- 13k. Deleting expenses + AI report refunds (0018) ------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_a, 'TEST silinecek', 1500, v_market)
+      returning id into v_del;
+      -- Two statements: one statement keeps its starting snapshot, so it
+      -- would still see the row its own delete_expense call removed.
+      v := coalesce(public.delete_expense(v_del), 'null');
+      v := v || '|' || (select count(*) from public.expenses where id = v_del)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A deletes a personal expense with delete_expense (photo|left)', 'null|0', coalesce(v, 'NULL')));
+
+    -- "TEST Ev 6": A (owner) and B; A pays a ₺100 group expense.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g6 := public.create_group('TEST Ev 6');
+      select g.invite_code into v_code6 from public.groups g where g.id = v_g6;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code6);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      v_e6 := public.add_group_expense(v_g6, 'TEST ortak silme', 10000, v_market);
+      v := case when v_e6 is not null then 'ok' else 'setup failed' end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Setup: A creates "TEST Ev 6", B joins, A pays a group expense', 'ok', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.delete_expense(v_e6);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t delete A''s group expense (delete_expense)', 'error: not_expense_payer', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      delete from public.expenses where id = v_e6;
+      get diagnostics v_rows = row_count;
+      reset role;
+      v := v_rows::text || '|' || (select count(*) from public.expenses where id = v_e6)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t delete A''s group expense directly either (deleted|still there)', '0|1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.delete_expense(v_e6);
+      reset role;
+      v := (select count(*) from public.expenses where id = v_e6)::text || '|'
+        || (select count(*) from public.expense_shares where expense_id = v_e6)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A (the payer) deletes the group expense; its shares go too (expense|shares)', '0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, type, amount_kurus, due_date)
+      values (v_a, 'su', 9000, current_date)
+      returning id into v_bill4;
+      perform public.mark_bill_paid(v_bill4, 'TEST Su faturası', 'Su');
+      perform public.delete_expense((select id from public.expenses where bill_id = v_bill4));
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A paid bill''s expense can''t be deleted (Geri al instead)', 'error: bill_expense_use_undo', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.recurring_expenses (user_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, 'TEST Spor salonu', 30000, 1, v_market)
+      returning id into v_rec3;
+      insert into public.expenses (user_id, title, amount_kurus, category_id, recurring_id, recurring_month)
+      values (v_a, 'TEST Spor salonu', 30000, v_market, v_rec3, v_month)
+      returning id into v_del;
+      perform public.delete_expense(v_del);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A recurring item''s expense can''t be deleted', 'error: recurring_expense_cannot_delete', coalesce(v, 'NULL')));
+
+    -- The 0011 receipt again (Süt Ben; Deterjan + Ekmek Ortak; ₺5 discount),
+    -- now in "TEST Ev 6". Deleting the personal side keeps the Ortak side.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_del := public.save_receipt(v_r8, 'TEST Migros', 'MİGR', now(), 17340, 500,
+                                   v_a::text || '/' || v_r8::text || '.jpg', 'test-model', v_items2, v_g6);
+      v := coalesce(public.delete_expense(v_del), 'null');
+      v := v || '|' || (select count(*) from public.receipt_items where receipt_id = v_r8 and not is_shared)::text
+        || '|' || (select count(*) from public.receipt_items where receipt_id = v_r8 and is_shared)::text
+        || '|' || (select r.total_kurus::text || '/' || r.discount_kurus::text
+                   from public.receipts r where r.id = v_r8)
+        || '|' || (select count(*) from public.expenses where receipt_id = v_r8 and group_id = v_g6)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Deleting the Ben side of a Ben + Ortak receipt keeps the Ortak side (photo|Ben items|Ortak items|total/discount|group expense)',
+      'null|0|2|13597/393|1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_del := public.save_receipt(v_r9, 'TEST A101', null, now(), 2500, 0,
+                 v_a::text || '/' || v_r9::text || '.jpg', 'test-model',
+                 jsonb_build_array(jsonb_build_object('position', 1, 'name', 'Peynir',
+                   'total_kurus', 2500, 'category_key', 'market', 'is_shared', false)),
+                 null);
+      v := (public.delete_expense(v_del) = v_a::text || '/' || v_r9::text || '.jpg')::text;
+      reset role;
+      v := v || '|' || (select count(*) from public.receipts where id = v_r9)::text
+        || '|' || (select count(*) from public.receipt_items where receipt_id = v_r9)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Deleting a personal-only receipt expense deletes the receipt and returns its photo (photo|receipt|items)',
+      'true|0|0', coalesce(v, 'NULL')));
+
+    begin
+      set local role anon;
+      perform public.delete_expense(gen_random_uuid());
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'anon can''t delete expenses', 'error: permission denied', coalesce(v, 'NULL')));
+
+    -- AI refunds. A has 1 counted run today (13i, saved for November).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.claim_ai_report_run(date '2026-10-01');
+      perform public.claim_ai_report_run(date '2026-10-01');
+      v := public.refund_ai_report_run(date '2026-10-01')::text;
+      perform public.claim_ai_report_run(date '2026-10-01');
+      v := v || '|allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A failed AI report is refunded, so a 4th try today is allowed (refunded|4th)', 'true|allowed', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := public.refund_ai_report_run(date '2026-11-01')::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A saved (successful) AI report can''t be refunded', 'false', coalesce(v, 'NULL')));
+
+    -- A now has 3 counted + 1 refunded. Refund-and-retry stops at 6 attempts.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.refund_ai_report_run(date '2026-10-01');
+      perform public.claim_ai_report_run(date '2026-10-01');   -- 5th attempt
+      perform public.refund_ai_report_run(date '2026-10-01');
+      perform public.claim_ai_report_run(date '2026-10-01');   -- 6th attempt
+      perform public.refund_ai_report_run(date '2026-10-01');
+      perform public.claim_ai_report_run(date '2026-10-01');   -- 7th: refused
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'At most 6 AI report attempts a day, even when they are refunded', 'error: ai_report_daily_limit', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      delete from public.ai_report_runs where user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.claim_ai_report_run(date '2026-09-01');
+      if not public.refund_ai_report_run(date '2026-09-01') then
+        raise exception 'refund failed';
+      end if;
+      perform public.save_ai_report(date '2026-09-01', jsonb_build_array(
+        jsonb_build_object('kind', 'trend', 'title', 'Test.', 'text', 'Bir.')));
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A refunded run can''t be used to save a report', 'error: ai_report_not_claimed', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

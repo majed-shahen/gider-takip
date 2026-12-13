@@ -18,6 +18,7 @@ import '../../../groups/providers/groups_providers.dart';
 import '../../data/bank_transaction.dart';
 import '../../providers/bank_providers.dart';
 import 'bank_format.dart';
+import '../../../../core/widgets/large_amount_dialog.dart';
 
 /// The categories offered for a bank purchase.
 const bankCategoryChoices = [
@@ -72,6 +73,9 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
     // Ortak with several groups and none picked yet.
     if (_isShared && _group == null) {
       setState(() => _error = 'Ortak harcama için bir grup seç.');
+      return;
+    }
+    if (!await confirmLargeAmount(context, widget.tx.amountKurus) || !mounted) {
       return;
     }
     setState(() {

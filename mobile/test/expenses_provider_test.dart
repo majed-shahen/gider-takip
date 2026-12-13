@@ -7,6 +7,7 @@ import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/budget/data/budget_progress.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
+import 'package:mobile/features/expenses/data/expense_actions.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 
 import 'helpers/fake_backend.dart';
@@ -79,9 +80,9 @@ void main() {
     expect(list(), hasLength(before));
   });
 
-  test('remove deletes it from the database and the list', () async {
-    final first = list().first;
-    await container.read(expensesProvider.notifier).remove(first.id);
+  test('delete removes it from the database and the list', () async {
+    final first = list().firstWhere(canUndoDelete);
+    await container.read(expensesProvider.notifier).delete(first);
 
     expect(list().any((e) => e.id == first.id), isFalse);
     expect(

@@ -149,6 +149,44 @@ void main() {
     );
   });
 
+  group('fingerprint of an SMS without a date (Ö1)', () {
+    const noDate =
+        "**** 4417 kartınızla ŞOK MARKET'ten 380,05 TL harcama yapılmıştır.";
+    BankPurchase at(DateTime t) =>
+        purchase(parseBankSms(noDate, sender: 'GARANTI BBVA', receivedAt: t));
+
+    test('uses the day, so the inbox, live and paste times agree', () {
+      final inbox = at(DateTime(2026, 12, 8, 15, 58, 59));
+      final live = at(DateTime(2026, 12, 8, 15, 59, 1));
+      final pasted = at(DateTime(2026, 12, 8, 21, 40));
+      expect(inbox.timeFromText, isFalse);
+      expect(live.fingerprint, inbox.fingerprint);
+      expect(pasted.fingerprint, inbox.fingerprint);
+      expect(inbox.fingerprint, 'purchase|ŞOK MARKET|38005|2026-12-08');
+      // Pasted: no sender, so the bank is unknown; still the same key.
+      final noSender = purchase(
+        parseBankSms(noDate, receivedAt: DateTime(2026, 12, 8, 22)),
+      );
+      expect(noSender.bank, isNot(inbox.bank));
+      expect(noSender.fingerprint, inbox.fingerprint);
+      // The time is still shown.
+      expect(inbox.occurredAt, DateTime(2026, 12, 8, 15, 58, 59));
+    });
+
+    test('another day is another purchase', () {
+      expect(
+        at(DateTime(2026, 12, 9, 0, 1)).fingerprint,
+        isNot(at(DateTime(2026, 12, 8, 23, 59)).fingerprint),
+      );
+    });
+
+    test('a date in the text keeps the minute', () {
+      final p = purchase(parseBankSms(ziraatOtp, receivedAt: received));
+      expect(p.timeFromText, isTrue);
+      expect(p.fingerprint.endsWith('2026-12-08T15:58'), isTrue);
+    });
+  });
+
   test('merchant titles: ASCII capitals read as plain letters', () {
     expect(merchantTitle('KENT KART ISLETME'), 'Kent Kart Isletme');
     expect(merchantTitle('MIGROS KADIKOY'), 'Migros Kadikoy');

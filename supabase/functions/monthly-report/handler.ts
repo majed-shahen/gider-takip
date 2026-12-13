@@ -7,6 +7,9 @@
 //           or {"error": "<code>"}: 401 not_signed_in, 400 bad_request /
 //           bad_month, 422 no_data, 429 daily_limit, 502 model_failed,
 //           504 model_timeout, 500 server_error.
+//
+// A model_failed / model_timeout answer refunds the claimed run (0018), so
+// only reports that worked count toward the 3 per day.
 
 import {
   allowedNumbers,
@@ -32,6 +35,8 @@ export interface ReportDb {
   incomeKurus(): Promise<number>;
   /** Counts a generation (claim_ai_report_run); false at the daily limit. */
   claimRun(month: string): Promise<boolean>;
+  /** Gives back the run claimed for a failed generation (refund_ai_report_run). */
+  refundRun(month: string): Promise<void>;
   save(month: string, insights: Insight[]): Promise<void>;
 }
 
@@ -71,12 +76,22 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     // Nothing to write about: refused before a run is counted.
     if (monthTotalKurus(totals, month) <= 0) return reply(422, { error: "no_data" });
 
-    // Counted BEFORE the model, so a failed call still uses one of the 3.
+    // Counted BEFORE the model (two parallel calls can't both pass the
+    // limit); refunded below if the model fails.
     if (!(await db.claimRun(month))) return reply(429, { error: "daily_limit" });
 
     const input = buildReportInput({ month, totals, categories, limits, incomeKurus, now });
-    const insights = await askWithOneRetry(deps.generate, input);
-    if (insights.length === 0) return reply(502, { error: "model_failed" });
+    let insights: Insight[];
+    try {
+      insights = await askWithOneRetry(deps.generate, input);
+    } catch (error) {
+      if (error instanceof ModelError) await refund(db, month);
+      throw error;
+    }
+    if (insights.length === 0) {
+      await refund(db, month);
+      return reply(502, { error: "model_failed" });
+    }
 
     await db.save(month, insights);
     return reply(200, { month, insights, created_at: now.toISOString() });
@@ -105,6 +120,15 @@ export async function askWithOneRetry(
   } catch (error) {
     if (first.length > 0) return first;
     throw error;
+  }
+}
+
+/** A failed refund only costs the user one try: never turns into a 500. */
+async function refund(db: ReportDb, month: string): Promise<void> {
+  try {
+    await db.refundRun(month);
+  } catch {
+    // ignored
   }
 }
 

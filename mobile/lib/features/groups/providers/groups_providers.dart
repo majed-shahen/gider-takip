@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/group.dart';
 import '../data/groups_repository.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Where groups are stored. Tests override this.
 final groupsRepositoryProvider = Provider<GroupsRepository>(
@@ -36,11 +37,9 @@ class MyGroupsNotifier extends AsyncNotifier<List<GroupDetails>> {
     // Reload for every user / sign-in (see userSessionProvider).
     final session = ref.watch(userSessionProvider);
     if (session == null) return const [];
-    final now = DateTime.now();
-    return _repo.fetchMyGroups(
-      session.$1,
-      monthStart: DateTime(now.year, now.month),
-    );
+    // Reloads when the month changes ("Bu ay" totals start again).
+    final month = ref.watch(currentMonthProvider);
+    return _repo.fetchMyGroups(session.$1, monthStart: month);
   }
 
   /// Creates the group and returns it (with its invite code).

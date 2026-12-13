@@ -108,7 +108,7 @@ class HomeScreen extends ConsumerWidget {
                                       '${e.category.label} · '
                                       '${ExpenseListTile.sharedTotalLabel(e) ?? e.source.label}',
                                   showDivider: i < expenses.length - 1,
-                                  onTap: openReceiptAction(context, e),
+                                  onTap: openExpenseAction(context, e),
                                 ),
                             ],
                           ),

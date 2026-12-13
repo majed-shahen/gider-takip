@@ -13,6 +13,7 @@ abstract final class AppRoutes {
   static const report = '/report';
 
   static const addExpense = '/add-expense';
+  static const editExpense = '/expense/:expenseId/edit';
   static const scan = '/scan';
   static const scanResult = '/scan/result';
   static const receiptDetail = '/receipt/:receiptId';
@@ -23,8 +24,15 @@ abstract final class AppRoutes {
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
 
-  /// The detail of a saved receipt (Geçmiş / Home → tap a receipt).
-  static String receiptDetailPath(String receiptId) => '/receipt/$receiptId';
+  /// The detail of a saved receipt (Geçmiş / Home → tap a receipt). With
+  /// [expenseId], the tapped side can be deleted there (Sil).
+  static String receiptDetailPath(String receiptId, {String? expenseId}) =>
+      expenseId == null
+      ? '/receipt/$receiptId'
+      : '/receipt/$receiptId?expense=${Uri.encodeQueryComponent(expenseId)}';
+
+  /// Gider Ekle in edit mode (Düzenle on a personal expense).
+  static String editExpensePath(String expenseId) => '/expense/$expenseId/edit';
 
   /// Gider Ekle on "Ortak ev" with [groupId] chosen.
   static String addSharedExpensePath(String groupId) =>

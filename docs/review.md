@@ -22,6 +22,9 @@ Edge Functions `scan-receipt` and `monthly-report`) and `docs/`.
 Summary: **Kritik 1 · Önemli 4 · Küçük 9.** No confirmed bug loses data, gets money wrong, opens
 an RLS hole or leaks private data. The one Kritik item is a demo risk (an untested release build).
 
+**Task 37 update:** Ö1, Ö2, Ö3, C1, C2 and C7 are **fixed** (marked below; not committed yet,
+0018 not run yet). Still open: K1, Ö4, C3–C6, C8, C9.
+
 Effort: S = under an hour, M = a few hours, L = a day or more.
 
 ### Kritik
@@ -46,7 +49,7 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
 
 ### Önemli
 
-**Ö1. The same bank SMS can become two suggestions when its text has no date.**
+**Ö1. The same bank SMS can become two suggestions when its text has no date.** — ✅ **Fixed (task 37):** without a date in the text the fingerprint uses the day and no bank (`sms_parser.dart`), so inbox, live and paste agree.
 - Where:
   - `mobile/lib/features/bank/data/sms_parser.dart:175` (`final when = receivedAt ?? DateTime.now()`);
   - the `fingerprint` getter at `sms_parser.dart:74` (`…|amount|yyyy-MM-ddTHH:mm`);
@@ -69,7 +72,7 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
   times.
 - Effort: **S**.
 
-**Ö2. "Today" / "this month" can go stale while the app stays open.**
+**Ö2. "Today" / "this month" can go stale while the app stays open.** — ✅ **Fixed (task 37):** `todayProvider` / `currentMonthProvider` (`core/providers/today_provider.dart`), refreshed after midnight and on resume.
 - Where:
   - `home_providers.dart:30` (`homeSummaryProvider`);
   - `expenses_provider.dart:163` (`monthlySpentProvider`);
@@ -87,7 +90,7 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
 - Effort: **S–M**.
 - Demo note: restart the app before the demo; it won't happen in a single session.
 
-**Ö3. A failed AI report still uses one of the 3 daily generations.**
+**Ö3. A failed AI report still uses one of the 3 daily generations.** — ✅ **Fixed (task 37):** the function refunds the run on `model_failed` / `model_timeout` (`refund_ai_report_run`, 0018); at most 6 attempts a day.
 - Where: `supabase/functions/monthly-report/handler.ts:75` (the claim happens before the model call,
   on purpose, against abuse).
 - What's wrong: if Gemini fails or times out three times (bad network in the room, free-tier
@@ -118,13 +121,13 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
 
 | # | Where | What | Fix | Effort |
 |---|---|---|---|---|
-| C1 | `docs/database.md:711-712` | Decision 5 still says bank messages store "card's last 4 digits, a hash for duplicates". Since 0017: no card digits, and a plain `fingerprint` (no hash). | Update the sentence. | S |
-| C2 | `supabase/functions/scan-receipt/index.ts:23` | The comment says the bucket limit is in `0007_storage.sql`; storage is `0005_storage.sql`. | Fix the comment. | S |
+| C1 ✅ fixed (task 37) | `docs/database.md:711-712` | Decision 5 still says bank messages store "card's last 4 digits, a hash for duplicates". Since 0017: no card digits, and a plain `fingerprint` (no hash). | Update the sentence. | S |
+| C2 ✅ fixed (task 37) | `supabase/functions/scan-receipt/index.ts:23` | The comment says the bucket limit is in `0007_storage.sql`; storage is `0005_storage.sql`. | Fix the comment. | S |
 | C3 | `profile_screen.dart:62` (`_NotificationsCard`), `home_screen.dart:52` (`BankPendingBanner`) | Not in `docs/design` (Profile.dc.html has a static "Bildirimler · Açık" row; Home.dc.html has no bank banner). Both were agreed in tasks 34/35. | Mention them as additions in the report, or add them to the design files. | S |
 | C4 | `features/auth/presentation/widgets/auth_scaffold.dart:151` | "Google ile devam et" and "Şifremi unuttum" only show "Yakında". | Don't tap them in the demo, or hide them for the demo. | S |
 | C5 | `supabase/migrations/0005_storage.sql:21` | Receipt photos are owner-only, so a group member opening the other member's shared receipt sees no photo (it's hidden silently, by design for privacy). | Say it if asked; optionally show "Fotoğraf yalnızca sahibine açık". | S |
 | C6 | `group_detail_screen.dart:265` | The Ortak Ev month total is the **whole group's** spending, while Home / Bütçe / Rapor show **my share**. The numbers are right and consistent; they just measure different things. | Explain it in the demo ("ev toplamı" vs "benim payım"). | – |
-| C7 | `expenses_provider.dart` (no UI) | No button to delete an expense (`remove` exists). Known, in `progress.md`. | Add a swipe or long press on Geçmiş. | M |
+| C7 ✅ fixed (task 37: detail sheet, Düzenle / Sil) | `expenses_provider.dart` (no UI) | No button to delete an expense (`remove` exists). Known, in `progress.md`. | Add a swipe or long press on Geçmiş. | M |
 | C8 | `recurring_logic.dart` | Months the app wasn't opened don't get their recurring expenses afterwards. Known. | `pg_cron` job later. | M |
 | C9 | `notification_providers.dart` (reminder sync) | No server push: another member paying a group bill cancels my reminder only when my app next starts or resumes. Known limit, documented in task 35. | FCM + a server function later. | L |
 
@@ -160,7 +163,7 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
       `npx.cmd supabase@3.4.0 functions deploy <fn> --use-api` from the repo root if needed.
 - [ ] **Gemini quota**: 30 scans a day per user (`SCAN_DAILY_LIMIT`), 3 AI reports a day per user,
       and the free-tier quota on top. Don't burn scans while rehearsing on the demo day. Generate
-      the AI report the day before (Ö3).
+      the AI report the day before (failed tries no longer count after 0018, Ö3).
 - [ ] **Test users**: two accounts, e.g. A "Majed" and B "Ayşe".
   - Display name and monthly income set.
   - A few expenses this month and last month (Rapor's comparison).
@@ -175,7 +178,8 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
 - [ ] **A real Ziraat online-payment SMS** (or the example, sent from another phone) ready for the
       bank demo. Never show an SMS with a real şifre on the projector.
 - [ ] **Internet**: Wi-Fi + mobile data as backup (Supabase, Gemini, logos).
-- [ ] **Restart the app** right before the demo (Ö2).
+- [ ] **Restart the app** right before the demo (no longer needed for dates after task 37, Ö2;
+      still a good idea).
 - [ ] **Plan B**: screenshots or a screen recording of scanning, the AI report and the two-account
       flow, in case the network or Gemini fails.
 - [ ] **Avoid** "Google ile devam et" and "Şifremi unuttum" (C4).

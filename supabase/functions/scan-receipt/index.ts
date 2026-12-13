@@ -20,7 +20,7 @@ import { createClient } from "@supabase/supabase-js";
 import { MODEL_ID, ModelError, readReceipt } from "./model.ts";
 import { toDocument } from "./bill.ts";
 
-/** Same as the receipts bucket limit (0007_storage.sql). */
+/** Same as the receipts bucket limit (0005_storage.sql). */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const DEFAULT_DAILY_LIMIT = 30;
 

@@ -246,7 +246,7 @@ Bank SMS / notifications parsed **on the device**. Only the parsed fields are st
 | `merchant_raw` | `text not null` | e.g. "KENT KART ISLETME", as the bank writes it; ≤ 60 characters, never 6+ digits in a row (0017) |
 | `amount_kurus` | `bigint not null` | `check (> 0)` |
 | `occurred_at` | `timestamptz not null` | From the SMS text, or the SMS time |
-| `fingerprint` | `text not null` | bank \| kind \| merchant \| amount \| minute, built on the device (0017; was `message_hash`). Nothing secret in it |
+| `fingerprint` | `text not null` | bank \| kind \| merchant \| amount \| minute when the SMS text has a date; kind \| merchant \| amount \| **day** when it has none (task 37), built on the device (0017; was `message_hash`). Nothing secret in it |
 | `kind` | `text not null default 'purchase'` | `purchase` or `online_otp` (an online-payment code SMS: the payment may still fail) (0017) |
 | `status` | `bank_tx_status not null default 'pending'` | |
 | `expense_id` | `uuid null` | FK → `expenses` on delete set null |
@@ -295,7 +295,7 @@ Cached "AI yorumları" for the monthly Report, generated once per month (regener
 
 ### ai_report_runs
 One row per AI report generation (migration 0016): the daily limit of 3 per user (the first
-"AI raporu oluştur" and every "Yenile" together).
+"AI raporu oluştur" and every "Yenile" together). A failed generation is refunded (0018).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -303,8 +303,9 @@ One row per AI report generation (migration 0016): the daily limit of 3 per user
 | `user_id` | `uuid not null` | FK → `profiles` on delete cascade |
 | `month` | `date not null` | The report's month, 1st of the month |
 | `created_at` | `timestamptz` | Counted from midnight in Turkey |
+| `refunded_at` | `timestamptz null` | Set by `refund_ai_report_run` when the model failed (0018): not counted |
 
-- Written only by `claim_ai_report_run`. The resets don't delete it, so resetting can't get
+- Written only by `claim_ai_report_run` and `refund_ai_report_run`. The resets don't delete it, so resetting can't get
   around the limit.
 
 ### receipt_scans
@@ -434,15 +435,32 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   amount and time), or a group expense through `add_group_expense`, and the transaction's
   `added` status + `expense_id`, in one transaction. An already `added` transaction returns its
   expense (safe to retry). Security **invoker**: RLS applies, so only your own transactions.
-- **`claim_ai_report_run(month)`** (migration 0016) → counts one AI report generation for the
-  caller, or raises `ai_report_daily_limit` when 3 were made today (Turkey time); `bad_month` for
-  a day other than the 1st or a future month. An advisory lock per user stops two parallel calls
-  from both passing. The Edge Function calls it **before** Gemini, so a failed call still counts.
-- **`save_ai_report(month, insights jsonb)`** (0016) → replaces the caller's cards of that month
-  (1–4 items `{kind, title, text}`). Refused (`ai_report_not_claimed`) without a claim for the
-  same month in the last 10 minutes. Both are security **definer** (the tables have no write
-  policies), take no user parameter and touch only `auth.uid()`'s rows; only `authenticated`
-  may run them.
+- **`claim_ai_report_run(month)`** (migration 0016, changed in 0018) → counts one AI report
+  generation for the caller, or raises `ai_report_daily_limit` when 3 unrefunded runs were made
+  today (Turkey time), or 6 attempts in total (refunded ones too, so failures can't call the
+  model without limit); `bad_month` for a day other than the 1st or a future month. An advisory
+  lock per user stops two parallel calls from both passing. The Edge Function calls it **before**
+  Gemini.
+- **`refund_ai_report_run(month)`** (0018) → boolean. Called by the Edge Function when Gemini
+  failed or timed out (`model_failed` / `model_timeout`): marks the caller's newest unrefunded
+  run for that month from the last 10 minutes as refunded, so it doesn't count toward the 3.
+  Does nothing (false) when a report was saved after that run, so a successful report can't be
+  refunded.
+- **`save_ai_report(month, insights jsonb)`** (0016, changed in 0018) → replaces the caller's
+  cards of that month (1–4 items `{kind, title, text}`). Refused (`ai_report_not_claimed`)
+  without an unrefunded claim for the same month in the last 10 minutes. All three are security
+  **definer** (the tables have no write policies), take no user parameter and touch only
+  `auth.uid()`'s rows; only `authenticated` may run them.
+- **`delete_expense(expense_id)`** (migration 0018) → `text`, a receipt photo path to delete, or
+  null. Sil in Geçmiş / the expense detail / the receipt detail. Refused: `expense_not_found`,
+  `not_expense_payer` (in a group only the payer, who created the expense, deletes),
+  `bill_expense_use_undo` (a paid bill: Faturalar's "Geri al"), `recurring_expense_cannot_delete`.
+  A receipt expense: if the receipt's other side (Ben / Ortak) still exists, only this side's
+  items go and the receipt keeps the other side's total and discount (same formula as
+  `reset_personal_data`) and its photo; otherwise the receipt goes too (items by cascade) and
+  its photo path is returned. Shares go by cascade, so balances follow. Security **invoker**: the
+  "creator deletes" / receipt owner policies still apply. Editing a personal expense is a plain
+  update through the "creator updates" policy.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
   `guard_expense_update` (owner and group never change; a group expense's amount never changes)
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`
@@ -649,7 +667,7 @@ fail for the items; the app saves the receipt first, then the items.
 | `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
 | `shopping_list_items` | Members | Any member, as yourself | Any member (tick / untick) | Any member |
 | `ai_insights` | Owner | Only through `save_ai_report` (0016) | Never | Only through `save_ai_report` / the resets |
-| `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Never | Never (account deletion only) |
+| `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Only through `refund_ai_report_run` (0018) | Never (account deletion only) |
 | Storage `receipts` | Owner's own folder | Owner's own folder | — | Owner's own folder |
 
 ## 4. Current Riverpod providers → tables
@@ -708,15 +726,21 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 3. **Split rule:** equal split between current members only. Leftover kuruş go to the payer.
    `expense_shares` already allows custom amounts later without a schema change.
 4. **Income:** a single `monthly_income_kurus` on `profiles`. No `incomes` table for now.
-5. **Bank messages:** only parsed fields are stored (amount, merchant, time, card's last 4 digits,
-   a hash for duplicates). The raw SMS text never leaves the device (privacy / KVKK).
+5. **Bank messages:** only parsed fields are stored: bank, merchant, amount, time and kind. **No
+   card digits** (`card_last4` was dropped in 0017; a merchant with 6+ digits in a row is
+   refused). Duplicates are found by a plain `fingerprint` of those fields (no hash: nothing
+   secret is in it). When the SMS text has no date, the key uses the **day** and leaves out the
+   bank, so the inbox, the live SMS and a paste give the same key (task 37). The raw SMS text
+   never leaves the device (privacy / KVKK). Details: `docs/bank-sms.md`.
 6. **Receipt photos** are kept in a private Storage bucket, visible to the owner only.
 7. **AI insights** are cached per month in `ai_insights`, not generated every time Report opens.
 8. **Recurring expenses** are still created by the app (as now). The
    `(recurring_id, recurring_month)` unique key makes duplicates impossible even if two devices
    run at the same time. A Supabase scheduled job (`pg_cron`) for months the app wasn't opened comes later.
 9. **Deletes are hard deletes.** Personal rows: the owner can delete. Group expenses: only the
-   creator can delete. Group members are the exception (soft leave via `left_at`).
+   creator (the payer) can delete. Group members are the exception (soft leave via `left_at`).
+   In the app, expenses are deleted through `delete_expense` (0018), which keeps a receipt's
+   other side; a paid bill's or a recurring item's expense isn't deleted there.
 10. **Budget limits:** one limit per category that applies every month; no history of past limits.
 11. **Bills can be shared** through `group_id` (e.g. internet split 3 ways). Paying a group bill
     creates a group expense split equally.

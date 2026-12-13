@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/expense_history.dart';
 import 'expenses_provider.dart';
+import '../../../core/providers/today_provider.dart';
 
 class HistorySearchNotifier extends Notifier<String> {
   @override
@@ -33,5 +34,5 @@ final historyGroupsProvider = Provider<List<ExpenseDayGroup>>((ref) {
     query: ref.watch(historySearchProvider),
     filter: ref.watch(historyFilterProvider),
   );
-  return groupByDay(filtered, today: DateTime.now());
+  return groupByDay(filtered, today: ref.watch(todayProvider));
 });

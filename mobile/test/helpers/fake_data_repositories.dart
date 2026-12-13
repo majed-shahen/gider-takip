@@ -40,24 +40,26 @@ mixin FakeCalls {
   }
 }
 
-Expense _withId(Expense e, String id, {int? shareKurus}) => Expense(
-  id: id,
-  title: e.title,
-  amountKurus: e.amountKurus,
-  category: e.category,
-  date: e.date,
-  owner: e.owner,
-  source: e.source,
-  note: e.note,
-  badge: e.badge,
-  billId: e.billId,
-  billType: e.billType,
-  recurringId: e.recurringId,
-  groupId: e.groupId,
-  shareKurus: shareKurus ?? e.shareKurus,
-  receiptId: e.receiptId,
-  receiptItems: e.receiptItems,
-);
+Expense _withId(Expense e, String id, {int? shareKurus, String? createdBy}) =>
+    Expense(
+      id: id,
+      title: e.title,
+      amountKurus: e.amountKurus,
+      category: e.category,
+      date: e.date,
+      owner: e.owner,
+      source: e.source,
+      note: e.note,
+      badge: e.badge,
+      billId: e.billId,
+      billType: e.billType,
+      recurringId: e.recurringId,
+      groupId: e.groupId,
+      shareKurus: shareKurus ?? e.shareKurus,
+      receiptId: e.receiptId,
+      receiptItems: e.receiptItems,
+      createdBy: createdBy ?? e.createdBy,
+    );
 
 /// A group expense in [FakeExpenseRepository]: the row and its
 /// expense_shares (user id → share).
@@ -120,7 +122,15 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
       for (final (i, g) in groupRows.indexed)
         if (g.shares.containsKey(userId) &&
             _group(g.expense.groupId!).hasCurrent(userId))
-          (i, _withId(g.expense, g.expense.id, shareKurus: g.shares[userId])),
+          (
+            i,
+            _withId(
+              g.expense,
+              g.expense.id,
+              shareKurus: g.shares[userId],
+              createdBy: g.paidBy,
+            ),
+          ),
     ];
     mine.sort((a, b) {
       final byDate = b.$2.date.compareTo(a.$2.date);
@@ -178,7 +188,12 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
     shares.forEach((id, share) {
       group.nets[id] = (group.nets[id] ?? 0) - share;
     });
-    return _withId(saved, saved.id, shareKurus: shares[userId]);
+    return _withId(
+      saved,
+      saved.id,
+      shareKurus: shares[userId],
+      createdBy: userId,
+    );
   }
 
   FakeGroup _group(String id) => groups!.groups.firstWhere((g) => g.id == id);
@@ -261,12 +276,70 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
     return recorded;
   }
 
+  /// The receipt side of delete_expense. Set by FakeBackend.
+  FakeReceiptRepository? receipts;
+
+  /// How often [delete] reached the "database".
+  int deleteCalls = 0;
+
   @override
-  Future<void> remove(String expenseId) async {
+  Future<Expense> update(String userId, Expense expense) async {
     await before();
-    for (final list in rows.values) {
-      list.removeWhere((e) => e.id == expenseId);
+    final list = of(userId);
+    final i = list.indexWhere((e) => e.id == expense.id);
+    // RLS: only my own personal row is updated.
+    if (i == -1) {
+      throw const PostgrestException(message: 'not found', code: 'PGRST116');
     }
+    return list[i] = expense;
+  }
+
+  /// Like delete_expense (0018).
+  @override
+  Future<String?> delete(String expenseId) async {
+    await before();
+    deleteCalls++;
+    final caller =
+        currentUserId() ??
+        (throw const PostgrestException(message: 'not_signed_in'));
+    final personal = of(caller).where((e) => e.id == expenseId).firstOrNull;
+    final group = groupRows
+        .where(
+          (g) =>
+              g.expense.id == expenseId &&
+              _group(g.expense.groupId!).hasCurrent(caller),
+        )
+        .firstOrNull;
+    final expense = personal ?? group?.expense;
+    if (expense == null) {
+      throw const PostgrestException(message: 'expense_not_found');
+    }
+    if (group != null && group.paidBy != caller) {
+      throw const PostgrestException(message: 'not_expense_payer');
+    }
+    if (expense.billId != null) {
+      throw const PostgrestException(message: 'bill_expense_use_undo');
+    }
+    if (expense.recurringId != null) {
+      throw const PostgrestException(
+        message: 'recurring_expense_cannot_delete',
+      );
+    }
+    if (personal != null) {
+      of(caller).remove(personal);
+    } else {
+      removeGroupExpensesWhere((e) => e.id == expenseId);
+    }
+    final receiptId = expense.receiptId;
+    if (receiptId == null) return null;
+    final otherSide =
+        of(caller).any((e) => e.receiptId == receiptId) ||
+        groupRows.any((g) => g.expense.receiptId == receiptId);
+    return receipts?.deleteSide(
+      receiptId,
+      keepShared: expense.groupId == null,
+      otherSideExists: otherSide,
+    );
   }
 }
 
@@ -648,6 +721,53 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
 
   /// receipt id → the expense id save returned.
   final savedIds = <String, String>{};
+
+  /// The receipt part of delete_expense (0018). With the other side still
+  /// there, only the deleted side's items go and the receipt keeps the
+  /// other side's total and discount (and its photo). Otherwise the receipt
+  /// goes and its photo path is returned (the app deletes the file).
+  String? deleteSide(
+    String receiptId, {
+    required bool keepShared,
+    required bool otherSideExists,
+  }) {
+    final s = saved[receiptId];
+    if (s == null) return null;
+    if (!otherSideExists) {
+      saved.remove(receiptId);
+      savedIds.remove(receiptId);
+      return s.imagePath;
+    }
+    final receipt = s.receipt;
+    final split = splitReceipt(
+      receipt.items,
+      discountKurus: receipt.discountKurus,
+    );
+    final kept = keepShared ? split.shared : split.mine;
+    final items = [
+      for (final i in receipt.items)
+        if (i.shared == keepShared) i,
+    ];
+    final itemsTotal = items.fold(0, (sum, i) => sum + i.totalKurus);
+    final keptAmount = kept?.amountKurus ?? itemsTotal;
+    saved[receiptId] = (
+      receipt: ScannedReceipt(
+        status: receipt.status,
+        merchant: receipt.merchant,
+        badge: receipt.badge,
+        purchasedAt: receipt.purchasedAt,
+        totalKurus: keptAmount,
+        discountKurus: itemsTotal - keptAmount < 0
+            ? 0
+            : itemsTotal - keptAmount,
+        items: items,
+        model: receipt.model,
+      ),
+      imagePath: s.imagePath,
+      groupId: s.groupId,
+    );
+    return null;
+  }
 
   /// Like the expenses query's embedded receipt_items: one side's items.
   static List<CategoryItem> _categoryItems(

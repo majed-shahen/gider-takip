@@ -15,8 +15,13 @@ hides a suggestion for good.
   - The database refuses a merchant with 6+ digits in a row (`bank_transactions_merchant_clean`,
     migration 0017).
   - The `card_last4` column was dropped in 0017.
-- **Duplicate SMS:** `fingerprint` = bank | kind | merchant | amount | minute. It holds nothing
+- **Duplicate SMS:** `fingerprint` = bank | kind | merchant | amount | minute when the SMS text
+  has a date and time (Ziraat). When it has none, the time comes from the phone, and the inbox,
+  the live SMS and a paste can differ by seconds or minutes (a pasted SMS has no sender, so its
+  bank is "Banka"). So then it is kind | merchant | amount | **day** (task 37). It holds nothing
   secret. `unique (user_id, fingerprint)` makes the same SMS count once, even after Yoksay.
+  Trade-off: two identical purchases on the same day from such a bank become one suggestion; the
+  second has to be added in Gider Ekle.
 - **Pasted SMS** ("SMS yapıştır") follow the same rules, and the text field is cleared right after
   reading.
 

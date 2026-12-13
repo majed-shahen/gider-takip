@@ -14,6 +14,7 @@ import '../../../core/widgets/amount_input_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/labeled_section.dart';
+import '../../../core/widgets/large_amount_dialog.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
 import '../../budget/data/budget_progress.dart';
@@ -30,19 +31,37 @@ import 'widgets/entry_mode_tabs.dart';
 ///
 /// With [groupId] (opened from a group's "Ortak gider ekle") the form starts
 /// on "Ortak ev" with that group chosen.
+///
+/// With [editExpenseId] it is "Gideri düzenle" (Düzenle on a personal manual
+/// or bank expense): the form starts with the expense's amount, category,
+/// title and date; the tabs and "Bu gider kime ait?" are hidden.
 class AddExpenseScreen extends ConsumerStatefulWidget {
-  const AddExpenseScreen({super.key, this.groupId});
+  const AddExpenseScreen({super.key, this.groupId, this.editExpenseId});
 
   final String? groupId;
+  final String? editExpenseId;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
 class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
-  int _amountKurus = 0;
-  ExpenseCategory? _category;
-  DateTime _date = _today();
+  /// The expense being edited (found in the loaded list), or null.
+  late final Expense? _editing = widget.editExpenseId == null
+      ? null
+      : ref
+            .read(loadedExpensesProvider)
+            .where((e) => e.id == widget.editExpenseId)
+            .firstOrNull;
+
+  bool get _isEdit => widget.editExpenseId != null;
+
+  late int _amountKurus = _editing?.amountKurus ?? 0;
+  late ExpenseCategory? _category = _editing?.category;
+  late DateTime _date = _editing == null ? _today() : _dayOf(_editing.date);
+
+  /// Edit mode keeps the original time unless another day is picked.
+  bool _dateChanged = false;
   bool _saving = false;
   String? _error;
 
@@ -53,7 +72,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   /// The group picked for a shared expense (see [_sharedGroup]).
   late String? _groupId = widget.groupId;
 
-  final _noteController = TextEditingController();
+  late final _noteController = TextEditingController(text: _editing?.title);
   late final _dateController = TextEditingController(text: formatTrDate(_date));
 
   /// My groups, or none while they load / after an error. (Read here; the
@@ -71,12 +90,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   bool get _canSave =>
       _amountKurus > 0 &&
       _category != null &&
-      (!_isShared || _sharedGroup != null);
+      (_isEdit || !_isShared || _sharedGroup != null);
 
-  static DateTime _today() {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
-  }
+  static DateTime _today() => _dayOf(DateTime.now());
+
+  static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
   @override
   void dispose() {
@@ -95,15 +113,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   Future<void> _pickDate() async {
     final today = _today();
+    final twoYearsAgo = DateTime(today.year - 2, today.month, today.day);
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(today.year - 2, today.month, today.day),
-      lastDate: today,
+      // An older expense being edited keeps its own day pickable.
+      firstDate: _date.isBefore(twoYearsAgo) ? _date : twoYearsAgo,
+      lastDate: _date.isAfter(today) ? _date : today,
     );
     if (picked == null) return;
     setState(() {
       _date = picked;
+      _dateChanged = true;
       _dateController.text = formatTrDate(picked);
     });
   }
@@ -111,6 +132,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   /// Saves to public.expenses; the form closes only once it's saved.
   Future<void> _save() async {
     if (_saving) return;
+    if (!await confirmLargeAmount(context, _amountKurus) || !mounted) return;
+    final editing = _editing;
+    if (editing != null) return _saveEdit(editing);
     final category = _category!;
     final note = _noteController.text.trim();
 
@@ -175,8 +199,53 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     _close();
   }
 
+  /// Düzenle: saves the changed fields of [editing].
+  Future<void> _saveEdit(Expense editing) async {
+    final category = _category!;
+    final text = _noteController.text.trim();
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final before = budgetFor(ref.read(budgetProgressProvider), category);
+    final updated = editing.copyWith(
+      title: text.isNotEmpty ? text : category.label,
+      amountKurus: _amountKurus,
+      category: category,
+      date: _dateChanged ? _date : editing.date,
+      // A manual expense's title is its note (like Gider Ekle); a bank
+      // expense keeps its own note.
+      note: editing.source == ExpenseSource.manual
+          ? (text.isNotEmpty ? text : null)
+          : editing.note,
+    );
+    try {
+      await ref.read(expensesProvider.notifier).edit(updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = saveErrorMessageFor(error);
+      });
+      return;
+    }
+    if (!mounted) return;
+    final after = budgetFor(ref.read(budgetProgressProvider), category);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            limitCrossedMessage(before, after) ?? 'Gider güncellendi',
+          ),
+        ),
+      );
+    _close();
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isEdit && _editing == null) return _buildMissing();
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -194,14 +263,17 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   children: [
                     _buildHeader(),
                     const SizedBox(height: AppSpacing.sectionGap),
-                    EntryModeTabs(
-                      // Replace this form so Back returns to the tab the
-                      // user came from.
-                      onScan: () => context.pushReplacement(AppRoutes.scan),
-                      onBills: () => context.pushReplacement(AppRoutes.bills),
-                    ),
-                    const SizedBox(height: AppSpacing.sectionGap),
+                    if (!_isEdit) ...[
+                      EntryModeTabs(
+                        // Replace this form so Back returns to the tab the
+                        // user came from.
+                        onScan: () => context.pushReplacement(AppRoutes.scan),
+                        onBills: () => context.pushReplacement(AppRoutes.bills),
+                      ),
+                      const SizedBox(height: AppSpacing.sectionGap),
+                    ],
                     AmountInputCard(
+                      initialKurus: _amountKurus,
                       onChanged: (kurus) =>
                           setState(() => _amountKurus = kurus),
                     ),
@@ -209,8 +281,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                     _buildCategories(),
                     const SizedBox(height: AppSpacing.sectionGap),
                     _buildDateAndNote(),
-                    const SizedBox(height: AppSpacing.sectionGap),
-                    _buildOwner(),
+                    if (!_isEdit) ...[
+                      const SizedBox(height: AppSpacing.sectionGap),
+                      _buildOwner(),
+                    ],
                   ],
                 ),
               ),
@@ -234,13 +308,38 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
   }
 
+  /// Düzenle on an expense that is no longer in the list (e.g. deleted on
+  /// another phone).
+  Widget _buildMissing() {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenPaddingH,
+            AppSpacing.screenPaddingTop,
+            AppSpacing.screenPaddingH,
+            AppSpacing.screenPaddingBottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(),
+              const SizedBox(height: AppSpacing.sectionGap),
+              Text('Bu gider bulunamadı.', style: AppTextStyles.body),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader() {
     return Row(
       children: [
         AppIconButton(icon: Icons.close, semanticLabel: 'Kapat', onTap: _close),
         Expanded(
           child: Text(
-            'Gider ekle',
+            _isEdit ? 'Gideri düzenle' : 'Gider ekle',
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -258,7 +357,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final category in ExpenseCategory.manualEntryChoices)
+          for (final category in [
+            // An edited expense's category even if Gider Ekle doesn't offer
+            // it (e.g. a bank expense under Fatura).
+            if (_editing != null &&
+                !ExpenseCategory.manualEntryChoices.contains(_editing.category))
+              _editing.category,
+            ...ExpenseCategory.manualEntryChoices,
+          ])
             CategoryChip(
               label: category.label,
               selected: category == _category,
@@ -292,7 +398,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: LabeledSection(
-            label: 'Not',
+            label: _isEdit ? 'Başlık' : 'Not',
             gap: 6,
             child: TextField(
               controller: _noteController,

@@ -55,6 +55,7 @@ final class BankPurchase extends SmsParse {
     required this.occurredAt,
     required this.kind,
     required this.verified,
+    this.timeFromText = true,
   });
 
   /// "Ziraat Bankası", "Garanti BBVA", or "Banka" when unknown.
@@ -69,11 +70,23 @@ final class BankPurchase extends SmsParse {
   /// True when the rule was checked against a real message of that bank.
   final bool verified;
 
+  /// True when the date (and time) was read from the message itself. False
+  /// when the SMS has no date and [occurredAt] is when the phone got it.
+  final bool timeFromText;
+
   /// The key that makes the same SMS count once (bank_transactions
   /// .fingerprint): only these non-secret fields.
-  String get fingerprint =>
-      '${trFold(bank)}|${kind.dbValue}|$merchant|$amountKurus|'
-      '${occurredAt.toIso8601String().substring(0, 16)}';
+  ///
+  /// With the minute when the time is in the text (the same in every
+  /// source). Otherwise only the day and no bank: the inbox time, the live
+  /// broadcast's time and a paste a minute later can differ, and a pasted
+  /// SMS has no sender (bank "Banka"), yet all must give the same key. So
+  /// two identical purchases on the same day from such a bank count once.
+  String get fingerprint => timeFromText
+      ? '${trFold(bank)}|${kind.dbValue}|$merchant|$amountKurus|'
+            '${occurredAt.toIso8601String().substring(0, 16)}'
+      : '${kind.dbValue}|$merchant|$amountKurus|'
+            '${occurredAt.toIso8601String().substring(0, 10)}';
 
   @override
   String toString() =>
@@ -209,6 +222,7 @@ SmsParse parseBankSms(String body, {String? sender, DateTime? receivedAt}) {
         merchant: _original(source, folded, m, merchantGroup),
         amountText: m.group(amountGroup)!,
         occurredAt: _dateIn(folded) ?? when,
+        timeFromText: _dateIn(folded) != null,
         bank: bank,
         kind: _codeWords.hasMatch(folded)
             ? BankTxKind.onlineOtp
@@ -248,6 +262,7 @@ BankPurchase? _purchase({
   required String bank,
   required BankTxKind kind,
   required bool verified,
+  bool timeFromText = true,
 }) {
   final amount = parseTurkishAmount(amountText);
   final name = cleanMerchant(merchant);
@@ -259,6 +274,7 @@ BankPurchase? _purchase({
     occurredAt: occurredAt,
     kind: kind,
     verified: verified,
+    timeFromText: timeFromText,
   );
 }
 

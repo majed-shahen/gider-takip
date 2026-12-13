@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers/today_provider.dart';
 import '../../../core/router/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -247,7 +248,7 @@ class _GroupBody extends ConsumerWidget {
 }
 
 /// "Toplamda sana borçlular ₺415,00" and this month's spending.
-class _HeroCard extends StatelessWidget {
+class _HeroCard extends ConsumerWidget {
   const _HeroCard({required this.details, required this.myNet});
 
   final GroupDetails details;
@@ -256,7 +257,7 @@ class _HeroCard extends StatelessWidget {
   static const double _padding = 18;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final title = switch (myNet) {
       > 0 => 'Toplamda sana borçlular',
       < 0 => 'Toplamda borcun',
@@ -266,7 +267,7 @@ class _HeroCard extends StatelessWidget {
     final people = details.currentMembers.length;
     // Rounded to whole lira, like the mockup's "kişi başı ₺3.647".
     final perPerson = people == 0 ? 0 : _roundToLira(total, people);
-    final month = trMonthName(DateTime.now());
+    final month = trMonthName(ref.watch(currentMonthProvider));
     final faded = AppTextStyles.labelRegular.copyWith(
       color: AppColors.surface.withValues(alpha: 0.85),
     );

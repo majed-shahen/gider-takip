@@ -14,6 +14,10 @@ import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/merchant_logo.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../expenses/data/expense_actions.dart';
+import '../../expenses/presentation/expense_delete.dart';
+import '../../expenses/presentation/widgets/expense_detail_sheet.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/receipt_math.dart';
 import '../data/saved_receipt.dart';
@@ -27,13 +31,29 @@ import 'widgets/receipt_photo_viewer.dart';
 /// discount, the total, the Ben / Ortak split and what it adds to each of
 /// my budget categories. Read-only.
 class ReceiptDetailScreen extends ConsumerWidget {
-  const ReceiptDetailScreen({super.key, required this.receiptId});
+  const ReceiptDetailScreen({
+    super.key,
+    required this.receiptId,
+    this.expenseId,
+  });
 
   final String receiptId;
+
+  /// The expense row that opened it: its side can be deleted (Sil) when
+  /// allowed (my receipt expense, or the group side I paid).
+  final String? expenseId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(savedReceiptProvider(receiptId));
+    final expense = ref
+        .watch(loadedExpensesProvider)
+        .where((e) => e.id == expenseId)
+        .firstOrNull;
+    final canDelete =
+        expense != null &&
+        expenseActions(expense, ref.watch(authProvider)?.id) ==
+            ExpenseActions.delete;
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -60,7 +80,26 @@ class ReceiptDetailScreen extends ConsumerWidget {
                     style: AppTextStyles.sectionTitle,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.minTouch),
+                if (canDelete)
+                  AppIconButton(
+                    icon: Icons.delete_outline,
+                    semanticLabel: 'Sil',
+                    onTap: () async {
+                      final router = GoRouter.of(context);
+                      final deleted = await confirmAndDeleteExpense(
+                        context,
+                        ref,
+                        expense,
+                      );
+                      // Back to the list (the receipt may be gone).
+                      if (!deleted || !context.mounted) return;
+                      router.canPop()
+                          ? router.pop()
+                          : router.go(AppRoutes.history);
+                    },
+                  )
+                else
+                  const SizedBox(width: AppSpacing.minTouch),
               ],
             ),
             const SizedBox(height: AppSpacing.sectionGap),
@@ -373,9 +412,12 @@ Map<ExpenseCategory, int> _myCategoryParts(WidgetRef ref, String receiptId) {
 }
 
 /// The tap action of an expense row: a receipt expense opens its receipt
-/// detail; other rows do nothing (null).
-VoidCallback? openReceiptAction(BuildContext context, Expense expense) {
+/// detail (where the tapped side can be deleted); any other row opens the
+/// expense detail sheet (Düzenle / Sil).
+VoidCallback openExpenseAction(BuildContext context, Expense expense) {
   final receiptId = expense.receiptId;
-  if (receiptId == null) return null;
-  return () => context.push(AppRoutes.receiptDetailPath(receiptId));
+  if (receiptId == null) return () => showExpenseDetailSheet(context, expense);
+  return () => context.push(
+    AppRoutes.receiptDetailPath(receiptId, expenseId: expense.id),
+  );
 }

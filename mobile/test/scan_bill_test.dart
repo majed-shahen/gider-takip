@@ -330,4 +330,30 @@ void main() {
     expect(backend.receipts.photos, isEmpty);
     expect(backend.receipts.deleted, hasLength(1));
   });
+
+  testWidgets('a bill over ₺20.000 asks first', (tester) async {
+    final now = DateTime.now();
+    final backend = await _scan(
+      tester,
+      bill: ScannedBill(
+        type: BillType.elektrik,
+        company: 'CK Enerji',
+        amountKurus: 4123000,
+        dueDate: DateTime(now.year, now.month, now.day + 8),
+        periodMonth: DateTime(2026, 11),
+      ),
+    );
+    await _tapVisible(tester, _saveButton());
+    expect(find.text('Tutarı kontrol et'), findsOneWidget);
+    await tester.tap(find.text('Düzelt'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BillResultScreen), findsOneWidget);
+    expect(_myBills(backend), isEmpty);
+
+    await _tapVisible(tester, _saveButton());
+    await tester.tap(find.widgetWithText(TextButton, 'Kaydet'));
+    await tester.pumpAndSettle();
+    await _afterClose(tester);
+    expect(_myBills(backend).single.amountKurus, 4123000);
+  });
 }

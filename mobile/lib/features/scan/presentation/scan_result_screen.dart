@@ -31,6 +31,7 @@ import 'widgets/receipt_item_sheet.dart';
 import 'widgets/receipt_photo_viewer.dart';
 import 'widgets/scan_photo_thumbnail.dart';
 import 'widgets/switch_document_button.dart';
+import '../../../core/widgets/large_amount_dialog.dart';
 
 /// Tarama Sonucu, "Fişi kontrol et" (ScanResult.dc.html): what the AI read,
 /// for the user to check, fix and save. A correct scan saves with one tap.
@@ -162,6 +163,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 
   Future<void> _save(ReceiptDraft draft) async {
     if (_saving) return;
+    if (!await confirmLargeAmount(context, draft.paidKurus) || !mounted) {
+      return;
+    }
     final group = _sharedGroup(draft);
     setState(() {
       _saving = true;

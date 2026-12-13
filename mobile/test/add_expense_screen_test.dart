@@ -188,4 +188,42 @@ void main() {
       expect(backend.groups.groups[1].nets[testUserId], -7000);
     });
   });
+
+  group('large amount (Tutarı kontrol et)', () {
+    testWidgets('over ₺20.000: Düzelt saves nothing, Kaydet saves', (
+      tester,
+    ) async {
+      await openAddExpense(tester);
+      await enterAmount(tester, '25000');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tutarı kontrol et'), findsOneWidget);
+      expect(find.text('₺25.000,00 girdin. Doğru mu?'), findsOneWidget);
+
+      await tester.tap(find.text('Düzelt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gider ekle'), findsOneWidget);
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Son harcamalar'), findsOneWidget);
+      expect(find.text('-₺25.000,00'), findsOneWidget);
+    });
+
+    testWidgets('exactly ₺20.000 saves without asking', (tester) async {
+      await openAddExpense(tester);
+      await enterAmount(tester, '20000');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tutarı kontrol et'), findsNothing);
+      expect(find.text('Son harcamalar'), findsOneWidget);
+    });
+  });
 }

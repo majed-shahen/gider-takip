@@ -39,7 +39,15 @@ abstract class ExpenseRepository {
   /// skipped. Returns how many were recorded.
   Future<int> recordGroupRecurring();
 
-  Future<void> remove(String expenseId);
+  /// Saves the changed title, amount, category, date and note of my
+  /// personal [expense] and returns it as saved.
+  Future<Expense> update(String userId, Expense expense);
+
+  /// delete_expense (0018): deletes the expense with the app's rules (only
+  /// the payer of a group expense; never a paid bill's or a recurring
+  /// item's; a receipt's other side is kept). Returns the receipt photo to
+  /// delete from Storage, or null.
+  Future<String?> delete(String expenseId);
 }
 
 /// public.expenses via PostgREST. RLS (0004/0007) lets a user see and write
@@ -57,7 +65,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   /// A receipt expense also brings its receipt's items with their
   /// categories (for the per-item category totals, task 30).
   static const _columns =
-      'id, title, amount_kurus, spent_at, note, badge, source, group_id, '
+      'id, user_id, title, amount_kurus, spent_at, note, badge, source, group_id, '
       'bill_id, recurring_id, receipt_id, categories(key), bills(type), '
       'receipts(receipt_items(total_kurus, is_shared, categories(key)))';
 
@@ -150,9 +158,30 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   );
 
   @override
-  Future<void> remove(String expenseId) => logErrors(
-    'ExpenseRepository.remove',
-    () => _db.from(_table).delete().eq('id', expenseId),
+  Future<Expense> update(String userId, Expense expense) =>
+      logErrors('ExpenseRepository.update', () async {
+        final row = await _db
+            .from(_table)
+            .update({
+              'title': expense.title,
+              'amount_kurus': expense.amountKurus,
+              'category_id': await _categories.idFor(expense.category),
+              'spent_at': expense.date.toUtc().toIso8601String(),
+              'note': expense.note,
+            })
+            .eq('id', expense.id)
+            .eq('user_id', userId)
+            .select(_columns)
+            .single();
+        return expenseFromRow(row);
+      });
+
+  @override
+  Future<String?> delete(String expenseId) => logErrors(
+    'ExpenseRepository.delete',
+    () async =>
+        await _db.rpc('delete_expense', params: {'p_expense_id': expenseId})
+            as String?,
   );
 
   Future<Map<String, Object?>> _toRow(String userId, Expense expense) async =>
@@ -206,6 +235,7 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     shareKurus: myShare,
     receiptId: row['receipt_id'] as String?,
     receiptItems: items,
+    createdBy: row['user_id'] as String?,
   );
 }
 

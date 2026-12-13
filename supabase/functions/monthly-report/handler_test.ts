@@ -5,8 +5,10 @@ import { ModelError, type ModelReport } from "./schema.ts";
 
 const NOW = new Date("2026-12-12T09:00:00Z");
 
-function fakeDb(options: { runsLeft?: number; total?: number; user?: string | null } = {}) {
-  const calls = { claims: 0, saved: null as Insight[] | null };
+function fakeDb(
+  options: { runsLeft?: number; total?: number; user?: string | null; refundFails?: boolean } = {},
+) {
+  const calls = { claims: 0, refunds: 0, saved: null as Insight[] | null };
   let runsLeft = options.runsLeft ?? 3;
   const db: ReportDb = {
     userId: () => Promise.resolve(options.user === undefined ? "user-a" : options.user),
@@ -23,6 +25,12 @@ function fakeDb(options: { runsLeft?: number; total?: number; user?: string | nu
       if (runsLeft === 0) return Promise.resolve(false);
       runsLeft--;
       return Promise.resolve(true);
+    },
+    refundRun: () => {
+      calls.refunds++;
+      runsLeft++;
+      if (options.refundFails) return Promise.reject(new Error("db_refund"));
+      return Promise.resolve();
     },
     save: (_month, insights) => {
       calls.saved = insights;
@@ -124,13 +132,59 @@ Deno.test("a failed retry keeps the first answer's valid card", async () => {
   assertEquals(calls.saved?.map((i) => i.text), ["Market harcaman ₺500 düştü."]);
 });
 
-Deno.test("a model failure: 502, nothing saved, the run still counted", async () => {
+Deno.test("a model failure: 502, nothing saved, the run is refunded", async () => {
   const { db, calls } = fakeDb();
   const model = fakeModel(new ModelError("model_failed", "api_500"));
   const { status } = await call(post({ month: "2026-11-01" }), db, model.generate);
   assertEquals(status, 502);
   assertEquals(calls.claims, 1);
+  assertEquals(calls.refunds, 1);
   assertEquals(calls.saved, null);
+});
+
+Deno.test("a model timeout: 504 and the run is refunded", async () => {
+  const { db, calls } = fakeDb();
+  const model = fakeModel(new ModelError("model_timeout", "timeout"));
+  const { status, body } = await call(post({ month: "2026-11-01" }), db, model.generate);
+  assertEquals([status, body.error], [504, "model_timeout"]);
+  assertEquals(calls.refunds, 1);
+});
+
+Deno.test("no card survives the check: 502 model_failed and the run is refunded", async () => {
+  const { db, calls } = fakeDb();
+  const none: ModelReport = { insights: [{ kind: "trend", title: "Uydurma.", text: "Günde ₺81 harcadın." }] };
+  const model = fakeModel(none, none);
+  const { status, body } = await call(post({ month: "2026-11-01" }), db, model.generate);
+  assertEquals([status, body.error], [502, "model_failed"]);
+  assertEquals(calls.refunds, 1);
+  assertEquals(calls.saved, null);
+});
+
+Deno.test("failed reports don't use up the 3 a day", async () => {
+  const { db } = fakeDb({ runsLeft: 3 });
+  const statuses = [];
+  for (const answer of [new ModelError("model_failed", "api_500"), GOOD, GOOD, GOOD, GOOD]) {
+    statuses.push((await call(post({ month: "2026-11-01" }), db, fakeModel(answer).generate)).status);
+  }
+  assertEquals(statuses, [502, 200, 200, 200, 429]);
+});
+
+Deno.test("a failing refund still answers 502, not 500", async () => {
+  const { db, calls } = fakeDb({ refundFails: true });
+  const model = fakeModel(new ModelError("model_failed", "api_500"));
+  const { status } = await call(post({ month: "2026-11-01" }), db, model.generate);
+  assertEquals(status, 502);
+  assertEquals(calls.refunds, 1);
+});
+
+Deno.test("no refund on success, no_data or daily_limit", async () => {
+  const ok = fakeDb();
+  await call(post({ month: "2026-11-01" }), ok.db, fakeModel(GOOD).generate);
+  const empty = fakeDb({ total: 0 });
+  await call(post({ month: "2026-11-01" }), empty.db, fakeModel(GOOD).generate);
+  const limited = fakeDb({ runsLeft: 0 });
+  await call(post({ month: "2026-11-01" }), limited.db, fakeModel(GOOD).generate);
+  assertEquals([ok.calls.refunds, empty.calls.refunds, limited.calls.refunds], [0, 0, 0]);
 });
 
 Deno.test("auth and request checks", async () => {

@@ -436,4 +436,33 @@ void main() {
       expect(find.textContaining('toplam payın'), findsNothing);
     });
   });
+
+  testWidgets('a total over ₺20.000 asks first; Düzelt saves nothing', (
+    tester,
+  ) async {
+    final backend = await _openResult(
+      tester,
+      receipt: _designReceipt(
+        items: const [
+          ScannedItem(
+            name: 'Laptop',
+            totalKurus: 3500000,
+            category: ExpenseCategory.diger,
+          ),
+        ],
+      ),
+    );
+    await _tapText(tester, 'Kaydet');
+    expect(find.text('Tutarı kontrol et'), findsOneWidget);
+    await tester.tap(find.text('Düzelt'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanResultScreen), findsOneWidget);
+    expect(backend.receipts.saved, isEmpty);
+
+    await _tapText(tester, 'Kaydet');
+    await tester.tap(find.widgetWithText(TextButton, 'Kaydet'));
+    await tester.pumpAndSettle();
+    await _afterClose(tester);
+    expect(backend.receipts.saved, hasLength(1));
+  });
 }

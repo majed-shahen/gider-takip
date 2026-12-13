@@ -145,6 +145,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             AddExpenseScreen(groupId: state.uri.queryParameters['group']),
       ),
       GoRoute(
+        path: AppRoutes.editExpense,
+        builder: (context, state) =>
+            AddExpenseScreen(editExpenseId: state.pathParameters['expenseId']),
+      ),
+      GoRoute(
         path: AppRoutes.scan,
         builder: (context, state) => const ScanScreen(),
         routes: [
@@ -157,8 +162,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.receiptDetail,
-        builder: (context, state) =>
-            ReceiptDetailScreen(receiptId: state.pathParameters['receiptId']!),
+        builder: (context, state) => ReceiptDetailScreen(
+          receiptId: state.pathParameters['receiptId']!,
+          expenseId: state.uri.queryParameters['expense'],
+        ),
       ),
       GoRoute(
         path: AppRoutes.bills,

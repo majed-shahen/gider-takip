@@ -15,6 +15,7 @@ import '../../scan/presentation/receipt_detail_screen.dart';
 import '../data/expense_history.dart';
 import '../providers/expenses_provider.dart';
 import '../providers/history_providers.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Geçmiş — docs/design/screens/History.dc.html
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -93,7 +94,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         Expanded(child: Text('Geçmiş', style: AppTextStyles.screenTitle)),
         Text.rich(
           TextSpan(
-            text: '${trMonthName(DateTime.now())}: ',
+            text: '${trMonthName(ref.watch(currentMonthProvider))}: ',
             style: labelStyle,
             children: [
               TextSpan(
@@ -158,7 +159,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   e,
                   subtitle: _subtitle(e),
                   showDivider: i < group.expenses.length - 1,
-                  onTap: openReceiptAction(context, e),
+                  onTap: openExpenseAction(context, e),
                 ),
             ],
           ),

@@ -8,6 +8,7 @@ import '../../expenses/providers/expenses_provider.dart';
 import '../data/budget_limit.dart';
 import '../data/budget_progress.dart';
 import '../data/budget_repository.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Where the limits are stored. Tests override this with a fake.
 final budgetRepositoryProvider = Provider<BudgetRepository>(
@@ -71,10 +72,11 @@ final budgetProgressProvider = Provider<List<CategoryBudget>>(
   (ref) => computeBudgetProgress(
     ref.watch(loadedBudgetLimitsProvider),
     ref.watch(loadedExpensesProvider),
-    DateTime.now(),
+    ref.watch(todayProvider),
   ),
 );
 
 final budgetAlertProvider = Provider<BudgetAlert?>(
-  (ref) => budgetAlert(ref.watch(budgetProgressProvider), DateTime.now()),
+  (ref) =>
+      budgetAlert(ref.watch(budgetProgressProvider), ref.watch(todayProvider)),
 );
