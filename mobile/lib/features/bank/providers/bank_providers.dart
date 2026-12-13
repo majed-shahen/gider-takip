@@ -113,16 +113,19 @@ class BankTransactionsNotifier extends AsyncNotifier<List<BankTransaction>> {
     return added;
   }
 
-  /// Kaydet. Throws if it couldn't be saved (the card stays).
+  /// Kaydet. Throws if it couldn't be saved (the card stays). [spentAt]:
+  /// another date than the SMS's (task 41).
   Future<void> save(
     BankTransaction tx, {
     required ExpenseCategory category,
     String? groupId,
+    DateTime? spentAt,
   }) async {
     final expenseId = await _repo.save(
       tx,
       category: category,
       groupId: groupId,
+      spentAt: spentAt,
     );
     _drop(tx.id);
     if (groupId == null) {
@@ -134,7 +137,7 @@ class BankTransactionsNotifier extends AsyncNotifier<List<BankTransaction>> {
               title: tx.title,
               amountKurus: tx.amountKurus,
               category: category,
-              date: tx.occurredAt,
+              date: spentAt ?? tx.occurredAt,
               owner: ExpenseOwner.me,
               source: ExpenseSource.bank,
             ),

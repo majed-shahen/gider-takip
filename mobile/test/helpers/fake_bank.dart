@@ -128,6 +128,7 @@ class FakeBankRepository with FakeCalls implements BankRepository {
     BankTransaction tx, {
     required ExpenseCategory category,
     String? groupId,
+    DateTime? spentAt,
   }) async {
     await before();
     final row = _row(tx.id);
@@ -138,7 +139,7 @@ class FakeBankRepository with FakeCalls implements BankRepository {
       title: tx.title,
       amountKurus: tx.amountKurus,
       category: category,
-      date: tx.occurredAt,
+      date: spentAt ?? tx.occurredAt,
       owner: ExpenseOwner.me,
       source: ExpenseSource.bank,
     );

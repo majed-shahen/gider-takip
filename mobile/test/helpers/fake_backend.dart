@@ -321,7 +321,7 @@ class FakeDataResetRepository implements DataResetRepository {
     _backend.bank.rows.removeWhere((r) => r.userId == userId);
     final receipts = _backend.receipts;
     for (final entry in receipts.saved.entries.toList()) {
-      final (:receipt, :imagePath, :groupId) = entry.value;
+      final (:receipt, :imagePath, :groupId, :countedAt) = entry.value;
       if (!imagePath.startsWith('$userId/')) continue;
       final shared = splitReceipt(
         receipt.items,
@@ -347,6 +347,7 @@ class FakeDataResetRepository implements DataResetRepository {
           ),
           imagePath: imagePath,
           groupId: groupId,
+          countedAt: countedAt,
         );
       } else {
         receipts.saved.remove(entry.key);

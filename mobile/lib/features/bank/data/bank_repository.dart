@@ -19,11 +19,13 @@ abstract class BankRepository {
 
   /// Kaydet: the expense (personal, or a group expense of [groupId]) and the
   /// 'added' status in one transaction (save_bank_expense, 0017). Safe to
-  /// retry. Returns the expense id.
+  /// retry. Returns the expense id. [spentAt] (task 41): count it on that
+  /// date instead of the SMS's.
   Future<String> save(
     BankTransaction tx, {
     required ExpenseCategory category,
     String? groupId,
+    DateTime? spentAt,
   });
 
   /// "Aynı harcama, birleştir": no new expense; linked to [expenseId].
@@ -86,7 +88,18 @@ class SupabaseBankRepository implements BankRepository {
     BankTransaction tx, {
     required ExpenseCategory category,
     String? groupId,
+    DateTime? spentAt,
   }) => logErrors('BankRepository.save', () async {
+    // Task 41: another date ("Bu aya kaydet", "Tarihi değiştir") goes on
+    // the transaction first (RLS: my own row); save_bank_expense dates the
+    // expense from it. The fingerprint is a separate column, so the same
+    // SMS is still recognised.
+    if (spentAt != null) {
+      await _db
+          .from(_table)
+          .update({'occurred_at': spentAt.toUtc().toIso8601String()})
+          .eq('id', tx.id);
+    }
     final id = await _db.rpc<String>(
       'save_bank_expense',
       params: {

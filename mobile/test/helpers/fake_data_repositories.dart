@@ -698,7 +698,15 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   final deleted = <String>[];
   final scanned = <String>[];
   final saved =
-      <String, ({ScannedReceipt receipt, String imagePath, String? groupId})>{};
+      <
+        String,
+        ({
+          ScannedReceipt receipt,
+          String imagePath,
+          String? groupId,
+          DateTime? countedAt,
+        })
+      >{};
   int _nextId = 1;
 
   @override
@@ -738,9 +746,12 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     required ScannedReceipt receipt,
     required String imagePath,
     String? groupId,
+    DateTime? countedAt,
   }) async {
     await before();
     final userId = imagePath.split('/').first;
+    // Like save_receipt + the receipt's own date (task 41).
+    final expenseDate = countedAt ?? receipt.purchasedAt ?? DateTime.now();
     final id = 'expense-$receiptId';
     // Like save_receipt: the same id again changes nothing.
     if (saved.containsKey(receiptId)) return savedIds[receiptId]!;
@@ -763,7 +774,7 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
           title: receipt.merchant,
           amountKurus: shared.amountKurus,
           category: shared.category,
-          date: receipt.purchasedAt ?? DateTime.now(),
+          date: expenseDate,
           owner: ExpenseOwner.shared,
           source: ExpenseSource.receipt,
           badge: receipt.badge,
@@ -777,6 +788,7 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
       receipt: receipt,
       imagePath: imagePath,
       groupId: groupId,
+      countedAt: countedAt,
     );
     final mine = split.mine;
     if (mine != null) {
@@ -789,7 +801,7 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
               title: receipt.merchant,
               amountKurus: mine.amountKurus,
               category: mine.category,
-              date: receipt.purchasedAt ?? DateTime.now(),
+              date: expenseDate,
               owner: ExpenseOwner.me,
               source: ExpenseSource.receipt,
               badge: receipt.badge,
@@ -847,6 +859,7 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
       ),
       imagePath: s.imagePath,
       groupId: s.groupId,
+      countedAt: s.countedAt,
     );
     return null;
   }

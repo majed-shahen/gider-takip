@@ -35,13 +35,21 @@ ScannedReceipt _designReceipt({List<ScannedItem>? items}) => ScannedReceipt(
   model: 'gemini-3.5-flash-lite',
 );
 
+/// "Now" in these tests: the design receipt (16 Nov 2026) is in this
+/// month, so Kaydet doesn't ask about a past month (task 41).
+DateTime _now() => DateTime(2026, 11, 20, 12);
+
 /// Home → Fiş tara → a photo is read → Tarama Sonucu.
 Future<FakeBackend> _openResult(
   WidgetTester tester, {
   ScannedReceipt? receipt,
   FakeBackend? backend,
+  DateTime Function() clock = _now,
 }) async {
-  backend = await pumpApp(tester, backend: backend);
+  backend = await pumpApp(
+    tester,
+    backend: (backend ?? FakeBackend())..clock = clock,
+  );
   await tester.tap(find.text('Fiş tara'));
   await tester.pumpAndSettle();
 
@@ -287,7 +295,10 @@ void main() {
         items: designItems(),
       ),
     );
-    expect(find.text('Tarih okunamadı · 6 ürün'), findsOneWidget);
+    expect(
+      find.text('Tarih okunamadı · bugün (20 Kasım) kullanılacak · 6 ürün'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('ŞOK Market'));
     await tester.pumpAndSettle();
@@ -298,8 +309,62 @@ void main() {
     await tester.tap(find.text('Kaydet').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Tarih okunamadı · 6 ürün'), findsNothing);
+    expect(find.textContaining('Tarih okunamadı'), findsNothing);
     expect(find.textContaining(' · 6 ürün'), findsOneWidget);
+  });
+
+  group('a receipt from a past month asks first (task 41)', () {
+    DateTime december() => DateTime(2026, 12, 13, 15);
+
+    testWidgets('Tarihi değiştir edits; Bu aya kaydet counts it today', (
+      tester,
+    ) async {
+      final backend = await _openResult(tester, clock: december);
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bu fiş 16 Kasım tarihli.'), findsOneWidget);
+      await tester.tap(find.text('Tarihi değiştir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fiş bilgileri'), findsOneWidget);
+      expect(backend.receipts.saved, isEmpty);
+      await tester.tap(find.text('Kaydet').last); // the sheet, unchanged
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bu aya kaydet'));
+      await tester.pumpAndSettle();
+      await _afterClose(tester);
+
+      final saved = backend.receipts.saved.values.single;
+      expect(saved.countedAt, december());
+      // The receipt keeps its printed date; the expense counts today.
+      expect(saved.receipt.purchasedAt, DateTime(2026, 11, 16, 14, 32));
+      expect(backend.expenses.of(testUserId).first.date, december());
+    });
+
+    testWidgets('another year names it; O tarihe kaydet keeps the date', (
+      tester,
+    ) async {
+      final backend = await _openResult(
+        tester,
+        clock: () => DateTime(2027, 1, 5, 10),
+      );
+
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bu fiş 16 Kasım 2026 tarihli.'), findsOneWidget);
+      await tester.tap(find.text('O tarihe kaydet'));
+      await tester.pumpAndSettle();
+      await _afterClose(tester);
+
+      expect(backend.receipts.saved.values.single.countedAt, isNull);
+      expect(
+        backend.expenses.of(testUserId).first.date,
+        DateTime(2026, 11, 16, 14, 32),
+      );
+    });
   });
 
   testWidgets('back with edits asks; Çık deletes the photo', (tester) async {

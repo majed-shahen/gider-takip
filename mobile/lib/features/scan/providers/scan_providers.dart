@@ -225,7 +225,13 @@ class ScanController extends Notifier<ScanState> {
   /// expenses so Home shows it. The "Ortak" items go to [groupId] (needed
   /// when there are any). Throws if it couldn't be saved; the state then
   /// stays [ScanFound] and Kaydet can be tapped again.
-  Future<void> save(ReceiptDraft draft, {String? groupId}) async {
+  ///
+  /// [countedAt]: "Bu aya kaydet" (task 41), see ReceiptRepository.save.
+  Future<void> save(
+    ReceiptDraft draft, {
+    String? groupId,
+    DateTime? countedAt,
+  }) async {
     final found = state;
     if (found is! ScanFound) return;
     final shared = draft.hasShared;
@@ -234,6 +240,7 @@ class ScanController extends Notifier<ScanState> {
       receipt: draft.toReceipt(),
       imagePath: found.imagePath,
       groupId: shared ? groupId : null,
+      countedAt: countedAt,
     );
     if (!ref.mounted) return;
     state = ScanSaved(

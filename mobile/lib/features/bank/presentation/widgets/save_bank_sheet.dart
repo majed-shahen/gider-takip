@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/error_messages.dart';
 import '../../../../core/models/expense.dart';
 import '../../../../core/models/expense_category.dart';
+import '../../../../core/providers/today_provider.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/owner_toggle.dart';
+import '../../../../core/widgets/past_month_dialog.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../../groups/data/group.dart';
 import '../../../groups/presentation/widgets/group_picker.dart';
@@ -75,6 +77,42 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
       setState(() => _error = 'Ortak harcama için bir grup seç.');
       return;
     }
+    // Task 41: an SMS from a past month is counted there unless the user
+    // says otherwise.
+    DateTime? spentAt;
+    final date = widget.tx.occurredAt;
+    final now = ref.read(clockProvider)();
+    if (isPastMonth(date, now)) {
+      final choice = await showPastMonthDialog(
+        context,
+        noun: 'harcama',
+        date: date,
+        now: now,
+      );
+      if (!mounted || choice == null) return;
+      switch (choice) {
+        case PastMonthChoice.original:
+          break;
+        case PastMonthChoice.thisMonth:
+          spentAt = now;
+        case PastMonthChoice.change:
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: date,
+            firstDate: DateTime(2000),
+            lastDate: now,
+          );
+          if (!mounted || picked == null) return;
+          // The SMS's time of day on the picked day.
+          spentAt = DateTime(
+            picked.year,
+            picked.month,
+            picked.day,
+            date.hour,
+            date.minute,
+          );
+      }
+    }
     if (!await confirmLargeAmount(context, widget.tx.amountKurus) || !mounted) {
       return;
     }
@@ -85,7 +123,12 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
     try {
       await ref
           .read(bankTransactionsProvider.notifier)
-          .save(widget.tx, category: _category, groupId: _group?.group.id);
+          .save(
+            widget.tx,
+            category: _category,
+            groupId: _group?.group.id,
+            spentAt: spentAt,
+          );
       if (mounted) Navigator.of(context).pop(_category);
     } on Object catch (error) {
       if (mounted) {

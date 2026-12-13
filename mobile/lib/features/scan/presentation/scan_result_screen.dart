@@ -34,6 +34,8 @@ import 'widgets/receipt_photo_viewer.dart';
 import 'widgets/scan_photo_thumbnail.dart';
 import 'widgets/switch_document_button.dart';
 import '../../../core/widgets/large_amount_dialog.dart';
+import '../../../core/widgets/past_month_dialog.dart';
+import '../../../core/providers/today_provider.dart';
 
 /// Tarama Sonucu, "Fişi kontrol et" (ScanResult.dc.html): what the AI read,
 /// for the user to check, fix and save. A correct scan saves with one tap.
@@ -199,6 +201,31 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 
   Future<void> _save(ReceiptDraft draft) async {
     if (_saving) return;
+    // Task 41: a receipt from a past month is counted there unless the
+    // user says otherwise.
+    DateTime? countedAt;
+    final date = draft.purchasedAt;
+    final now = ref.read(clockProvider)();
+    if (date != null && isPastMonth(date, now)) {
+      final choice = await showPastMonthDialog(
+        context,
+        noun: 'fiş',
+        date: date,
+        now: now,
+      );
+      if (!mounted || choice == null) return;
+      switch (choice) {
+        case PastMonthChoice.original:
+          break;
+        case PastMonthChoice.thisMonth:
+          countedAt = now;
+        case PastMonthChoice.change:
+          // Kaydet asks again if the new date is still in a past month.
+          await _editInfo(draft);
+          return;
+      }
+    }
+    if (!mounted) return;
     if (!await confirmLargeAmount(context, draft.paidKurus) || !mounted) {
       return;
     }
@@ -210,7 +237,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     try {
       await ref
           .read(scanControllerProvider.notifier)
-          .save(draft, groupId: group?.group.id);
+          .save(draft, groupId: group?.group.id, countedAt: countedAt);
     } catch (error) {
       // Logged by the repository; the review stays so nothing is lost.
       if (!mounted) return;
@@ -274,7 +301,11 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                     children: [
                       _header(scan),
                       const SizedBox(height: _gap),
-                      _ReceiptCard(draft: draft, onTap: () => _editInfo(draft)),
+                      _ReceiptCard(
+                        draft: draft,
+                        today: ref.watch(todayProvider),
+                        onTap: () => _editInfo(draft),
+                      ),
                       const SizedBox(height: _gap),
                       _CheckBanner(draft: draft),
                       SwitchDocumentButton(
@@ -471,9 +502,16 @@ int myReceiptShare(ReceiptDraft draft, GroupDetails group, String? me) {
 
 /// Badge · shop · date and item count · total. Tap to edit shop and date.
 class _ReceiptCard extends StatelessWidget {
-  const _ReceiptCard({required this.draft, required this.onTap});
+  const _ReceiptCard({
+    required this.draft,
+    required this.today,
+    required this.onTap,
+  });
 
   final ReceiptDraft draft;
+
+  /// Used when the date wasn't read (shown on the card).
+  final DateTime today;
   final VoidCallback onTap;
 
   static const double _badgeSize = 48;
@@ -538,7 +576,10 @@ class _ReceiptCard extends StatelessWidget {
                     ),
                     Text(
                       date == null
-                          ? 'Tarih okunamadı · $count'
+                          // Task 41: say which date is used instead.
+                          ? 'Tarih okunamadı · bugün '
+                                '(${formatTrDayMonth(today)}) kullanılacak · '
+                                '$count'
                           : '${formatTrDate(date)} · $count',
                       style: AppTextStyles.labelRegular.copyWith(
                         color: date == null ? AppColors.warningText : null,

@@ -25,7 +25,9 @@ void main() {
   /// Reading is on and allowed; the inbox has the user's two Ziraat
   /// messages, the OTP one twice.
   FakeBackend readingBackend() {
-    final backend = FakeBackend();
+    // December 2026, the SMS's month: Kaydet doesn't ask about a past
+    // month (task 41) whatever day the tests run.
+    final backend = FakeBackend()..clock = () => DateTime(2026, 12, 13, 12);
     backend.profiles.rows[testUserId] = backend.profiles.rows[testUserId]!
         .copyWith(bankReadingEnabled: true);
     backend.sms.permission = SmsPermission.granted;
@@ -122,6 +124,28 @@ void main() {
     expect(saved.category, ExpenseCategory.ulasim);
     expect(saved.date, DateTime(2026, 12, 8, 15, 58));
     expect(backend.bank.of(testUserId).single.status, 'added');
+  });
+
+  testWidgets('an SMS from a past month asks; Bu aya kaydet counts today', (
+    tester,
+  ) async {
+    final backend = readingBackend()..clock = () => DateTime(2027, 1, 4, 9);
+    await pumpApp(tester, backend: backend);
+    await openFromHome(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Kaydet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Kaydet').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Bu harcama 8 Aralık 2026 tarihli.'), findsOneWidget);
+    await tester.tap(find.text('Bu aya kaydet'));
+    await tester.pumpAndSettle();
+
+    final saved = backend.expenses
+        .of(testUserId)
+        .where((e) => e.title == 'Kent Kart Isletme')
+        .single;
+    expect(saved.date, DateTime(2027, 1, 4, 9));
   });
 
   testWidgets('Kaydet as Ortak → a group expense', (tester) async {

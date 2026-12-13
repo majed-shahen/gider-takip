@@ -33,11 +33,15 @@ abstract class ReceiptRepository {
   /// in one transaction (save_receipt, 0011). Returns the personal expense
   /// id, or the group one when every item is Ortak. Saving the same
   /// [receiptId] again returns the same expense (safe to retry).
+  ///
+  /// [countedAt] ("Bu aya kaydet", task 41): the expenses get this date
+  /// instead of the printed one, which stays on the receipt itself.
   Future<String> save({
     required String receiptId,
     required ScannedReceipt receipt,
     required String imagePath,
     String? groupId,
+    DateTime? countedAt,
   });
 
   /// A saved receipt with its items, for the receipt detail. Also works for
@@ -118,6 +122,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
     required ScannedReceipt receipt,
     required String imagePath,
     String? groupId,
+    DateTime? countedAt,
   }) => logErrors('ReceiptRepository.save', () async {
     final id = await _db.rpc(
       'save_receipt',
@@ -126,8 +131,20 @@ class SupabaseReceiptRepository implements ReceiptRepository {
         receipt: receipt,
         imagePath: imagePath,
         groupId: groupId,
+        countedAt: countedAt,
       ),
     );
+    // save_receipt dates the receipt and its expenses alike; the receipt
+    // gets its printed date back (RLS "receipts: update own"). Two calls,
+    // not one transaction: if this one fails, everything is saved and only
+    // Fiş detail shows the counted date.
+    final printed = receipt.purchasedAt;
+    if (countedAt != null && printed != null) {
+      await _db
+          .from('receipts')
+          .update({'purchased_at': printed.toUtc().toIso8601String()})
+          .eq('id', receiptId);
+    }
     return id as String;
   });
 
@@ -186,12 +203,16 @@ Map<String, Object?> saveReceiptParams({
   required ScannedReceipt receipt,
   required String imagePath,
   String? groupId,
+  DateTime? countedAt,
 }) => {
   'p_id': receiptId,
   'p_merchant': receipt.merchant,
   'p_badge': receipt.badge,
   // Null → the database uses the save time (ScanWarning.dateMissing).
-  'p_purchased_at': receipt.purchasedAt?.toUtc().toIso8601String(),
+  // countedAt: "Bu aya kaydet" (task 41), the expenses count on that day.
+  'p_purchased_at': (countedAt ?? receipt.purchasedAt)
+      ?.toUtc()
+      .toIso8601String(),
   'p_total_kurus': receipt.totalKurus,
   'p_discount_kurus': receipt.discountKurus,
   'p_image_path': imagePath,
