@@ -103,8 +103,9 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const result = await readReceipt(apiKey, image, mimeType);
-    const document = toDocument(result.answer, MODEL_ID, new Date());
+    const now = new Date();
+    const result = await readReceipt(apiKey, image, mimeType, now);
+    const document = toDocument(result.answer, MODEL_ID, now);
     await log({
       status: document.status,
       input_tokens: result.inputTokens,

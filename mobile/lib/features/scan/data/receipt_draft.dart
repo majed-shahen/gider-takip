@@ -13,6 +13,7 @@ class ReceiptDraft {
     required this.printedTotalKurus,
     required this.discountKurus,
     required this.totalMissing,
+    this.yearCorrected = false,
     this.model,
     this.edited = false,
   });
@@ -25,6 +26,7 @@ class ReceiptDraft {
     printedTotalKurus: receipt.totalKurus,
     discountKurus: receipt.discountKurus,
     totalMissing: receipt.warnings.contains(ScanWarning.totalMissing),
+    yearCorrected: receipt.warnings.contains(ScanWarning.yearCorrected),
     model: receipt.model,
   );
 
@@ -47,6 +49,10 @@ class ReceiptDraft {
   /// No readable "TOPLAM": nothing to compare the items with.
   final bool totalMissing;
 
+  /// The server changed the read year to this year: shown as a small
+  /// "Yıl düzeltildi" note until the user picks a date.
+  final bool yearCorrected;
+
   final String? model;
 
   /// The user changed something (closing then asks for confirmation).
@@ -59,6 +65,7 @@ class ReceiptDraft {
     String? badge,
     DateTime? purchasedAt,
     List<ScannedItem>? items,
+    bool? yearCorrected,
   }) => ReceiptDraft(
     merchant: merchant ?? this.merchant,
     badge: badge ?? this.badge,
@@ -67,6 +74,7 @@ class ReceiptDraft {
     printedTotalKurus: printedTotalKurus,
     discountKurus: discountKurus,
     totalMissing: totalMissing,
+    yearCorrected: yearCorrected ?? this.yearCorrected,
     model: model,
     edited: true,
   );
@@ -107,7 +115,8 @@ class ReceiptDraft {
     return _copy(merchant: trimmed, badge: badgeFor(trimmed) ?? '');
   }
 
-  ReceiptDraft withDate(DateTime date) => _copy(purchasedAt: date);
+  ReceiptDraft withDate(DateTime date) =>
+      _copy(purchasedAt: date, yearCorrected: false);
 
   /// Sum of the items − discount vs. the printed total.
   ReceiptCheck get check => checkReceipt(

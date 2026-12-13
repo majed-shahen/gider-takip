@@ -25,6 +25,9 @@ enum ScanWarning {
 
   /// No readable "TOPLAM".
   totalMissing,
+
+  /// The server moved a "last year" date into this year (task 43).
+  yearCorrected,
 }
 
 const _warningKeys = {
@@ -32,6 +35,7 @@ const _warningKeys = {
   'quantity_mismatch': ScanWarning.quantityMismatch,
   'date_missing': ScanWarning.dateMissing,
   'total_missing': ScanWarning.totalMissing,
+  'year_corrected': ScanWarning.yearCorrected,
 };
 
 /// One product line of a scanned receipt, as the user is reviewing it.

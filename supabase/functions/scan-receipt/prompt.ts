@@ -99,8 +99,24 @@ WHOLE RECEIPT
   "BİM", "MİGROS TİCARET A.Ş." → "Migros", "A101 YENİ MAĞAZACILIK" → "A101".
 - badge: at most 4 letters for an icon: "ŞOK", "BİM", "A101", "MİG".
 - date: the purchase date as printed near the top ("TARİH: 16.11.2026",
-  "11.05.2024 19:01" → "16.11.2026", "11.05.2024"), else "". Any year, also
-  old receipts. time: "14:32", else "". Not the card slip's date further down.
+  "11.05.2024 19:01" → "16.11.2026", "11.05.2024"), else "". Copy the year's
+  digits as printed (a 2-digit year "26" stays "26"). Receipts are usually
+  recent (see today's date in the message): if a year digit is faded or
+  unclear, don't fall back to an older year. A clearly printed old year is
+  kept. time: "14:32", else "". Not the card slip's date further down.
 - total: the TOPLAM amount (what was paid), else "".
 - discount: a discount on the whole receipt (not under one product), else "".
 `.trim();
+
+
+/**
+ * The line sent with every photo, so the model knows the current year:
+ * "Bugün 13.12.2026; ..." (Europe/Istanbul, UTC+3 all year).
+ */
+export function todayNote(now: Date): string {
+  const local = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${pad(local.getUTCDate())}.${pad(local.getUTCMonth() + 1)}.${local.getUTCFullYear()}`;
+  const yy = pad(local.getUTCFullYear() % 100);
+  return `Bugün ${today}; fişler genelde yenidir; 2 haneli yıl ${yy} = ${local.getUTCFullYear()}.`;
+}

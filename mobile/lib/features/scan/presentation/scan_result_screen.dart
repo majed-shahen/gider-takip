@@ -613,6 +613,13 @@ class _ReceiptCard extends StatelessWidget {
                         color: date == null ? AppColors.warningText : null,
                       ),
                     ),
+                    if (date != null && draft.yearCorrected)
+                      Text(
+                        'Yıl düzeltildi',
+                        style: AppTextStyles.labelRegular.copyWith(
+                          color: AppColors.warningText,
+                        ),
+                      ),
                   ],
                 ),
               ),

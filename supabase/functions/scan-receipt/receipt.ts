@@ -51,7 +51,8 @@ export type Warning =
   | "price_missing"
   | "quantity_mismatch"
   | "date_missing"
-  | "total_missing";
+  | "total_missing"
+  | "year_corrected";
 
 export interface ContractItem {
   raw_name: string | null;
@@ -102,8 +103,13 @@ export function toContract(
   const warnings = new Set<Warning>();
   for (const item of items) if (item.warning) warnings.add(item.warning);
 
-  const purchasedAt = parseReceiptDate(answer.date, answer.time, now);
+  let purchasedAt = parseReceiptDate(answer.date, answer.time, now);
   if (purchasedAt === null) warnings.add("date_missing");
+  const corrected = purchasedAt === null ? null : correctReceiptYear(purchasedAt, now);
+  if (corrected !== null) {
+    purchasedAt = corrected;
+    warnings.add("year_corrected");
+  }
 
   let total = parseTurkishAmount(answer.total);
   if (total === null) {
@@ -259,6 +265,37 @@ export function parseReceiptDate(
 
   if (parsed.getTime() > now.getTime() + DAY_MS) return null;
   return result;
+}
+
+/** How far back a "last year" date may be moved into this year (task 43). */
+export const YEAR_FIX_DAYS = 60;
+
+/**
+ * The model sometimes reads a recent receipt as last year ("12.12.2025" on
+ * 13.12.2026). [purchasedAt] (from parseReceiptDate) is moved to the current
+ * year when it is in the previous year AND the same day/month this year is
+ * not in the future and at most [YEAR_FIX_DAYS] days ago. Returns the
+ * corrected value, or null when nothing changes (real old receipts stay).
+ * Years and days are Turkish time (UTC+3).
+ */
+export function correctReceiptYear(purchasedAt: string, now: Date): string | null {
+  const m = purchasedAt.match(/^(\d{4})-(\d{2})-(\d{2})(T.*)$/);
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+
+  const local = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  const thisYear = local.getUTCFullYear();
+  if (year !== thisYear - 1) return null;
+
+  // Calendar days only (no time of day): today vs. the same day this year.
+  const today = Date.UTC(thisYear, local.getUTCMonth(), local.getUTCDate());
+  const candidate = Date.UTC(thisYear, month - 1, day);
+  // 29.02 doesn't exist this year (Date.UTC rolled it to 01.03).
+  if (new Date(candidate).getUTCDate() !== day) return null;
+  const daysAgo = (today - candidate) / DAY_MS;
+  if (daysAgo < 0 || daysAgo > YEAR_FIX_DAYS) return null;
+
+  return `${thisYear}-${m[2]}-${m[3]}${m[4]}`;
 }
 
 /**

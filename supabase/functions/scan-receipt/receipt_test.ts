@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   type ContractReceipt,
+  correctReceiptYear,
   makeBadge,
   type ModelItem,
   type ModelReceipt,
@@ -9,6 +10,7 @@ import {
   toContract,
   UNKNOWN_MERCHANT,
 } from "./receipt.ts";
+import { todayNote } from "./prompt.ts";
 
 const NOW = new Date("2026-11-20T10:00:00+03:00");
 const MODEL = "test-model";
@@ -252,4 +254,55 @@ Deno.test("dates: label, time in the same field, ISO", () => {
 Deno.test("a date near midnight keeps its day (Turkey time)", () => {
   assert.equal(parseReceiptDate("16.11.2026", "00:10", NOW), "2026-11-16T00:10:00+03:00");
   assert.equal(parseReceiptDate("16.11.2026", "23:50", NOW), "2026-11-16T23:50:00+03:00");
+});
+
+// Task 43: this month's receipts were read as last year.
+const DEC_13 = new Date("2026-12-13T10:00:00+03:00");
+
+Deno.test("year fix: last year within 60 days → this year + year_corrected", () => {
+  const result = ok(toContract(receipt({ date: "12.12.2025", time: "18:40" }), MODEL, DEC_13));
+  assert.equal(result.purchased_at, "2026-12-12T18:40:00+03:00");
+  assert.deepEqual(result.warnings, ["year_corrected"]);
+  // 60 days back is the limit (14.10 → 13.12 = 60 days).
+  assert.equal(correctReceiptYear("2025-10-14T12:00:00+03:00", DEC_13), "2026-10-14T12:00:00+03:00");
+});
+
+Deno.test("year fix: a 2-digit year", () => {
+  // "26" is read as 2026: nothing to fix.
+  const read = ok(toContract(receipt({ date: "12.12.26" }), MODEL, DEC_13));
+  assert.equal(read.purchased_at, "2026-12-12T14:32:00+03:00");
+  assert.deepEqual(read.warnings, []);
+  // "25" for a receipt from yesterday is corrected like 2025.
+  const fixed = ok(toContract(receipt({ date: "12.12.25" }), MODEL, DEC_13));
+  assert.equal(fixed.purchased_at, "2026-12-12T14:32:00+03:00");
+  assert.deepEqual(fixed.warnings, ["year_corrected"]);
+});
+
+Deno.test("year fix: a real old receipt is kept", () => {
+  // 61 days back, two years back, and an older 2-digit year.
+  const old = ok(toContract(receipt({ date: "13.10.2025" }), MODEL, DEC_13));
+  assert.equal(old.purchased_at, "2025-10-13T14:32:00+03:00");
+  assert.deepEqual(old.warnings, []);
+  assert.equal(correctReceiptYear("2024-12-12T12:00:00+03:00", DEC_13), null);
+  assert.equal(correctReceiptYear("2026-12-12T12:00:00+03:00", DEC_13), null);
+});
+
+Deno.test("year fix: never moves a date into the future", () => {
+  // 14.12 this year is tomorrow: the 2025 date stays.
+  const result = ok(toContract(receipt({ date: "14.12.2025" }), MODEL, DEC_13));
+  assert.equal(result.purchased_at, "2025-12-14T14:32:00+03:00");
+  assert.deepEqual(result.warnings, []);
+  // Early January: 28.12 of the old year must not become 28.12 of this year.
+  const jan = new Date("2027-01-05T10:00:00+03:00");
+  assert.equal(correctReceiptYear("2026-12-28T12:00:00+03:00", jan), null);
+  // Today itself is fine, also late at night Turkish time (UTC is still 12.12).
+  const lateNight = new Date("2026-12-13T00:30:00+03:00");
+  assert.equal(correctReceiptYear("2025-12-13T00:10:00+03:00", lateNight), "2026-12-13T00:10:00+03:00");
+});
+
+Deno.test("the prompt note carries today's date in Turkish time", () => {
+  assert.equal(
+    todayNote(new Date("2026-12-12T22:30:00Z")), // 01:30 on 13.12 in Istanbul
+    "Bugün 13.12.2026; fişler genelde yenidir; 2 haneli yıl 26 = 2026.",
+  );
 });

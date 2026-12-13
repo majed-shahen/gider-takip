@@ -3,7 +3,7 @@
 
 import { ApiError, GoogleGenAI } from "@google/genai";
 import type { ModelAnswer } from "./bill.ts";
-import { RECEIPT_PROMPT } from "./prompt.ts";
+import { RECEIPT_PROMPT, todayNote } from "./prompt.ts";
 import { isModelAnswer, RECEIPT_SCHEMA } from "./schema.ts";
 import { MODEL_ID } from "../_shared/gemini.ts";
 
@@ -30,6 +30,7 @@ export async function readReceipt(
   apiKey: string,
   image: Uint8Array,
   mimeType: string,
+  now: Date,
 ): Promise<ModelResult> {
   const ai = new GoogleGenAI({
     apiKey,
@@ -50,7 +51,7 @@ export async function readReceipt(
         role: "user",
         parts: [
           { inlineData: { mimeType, data: toBase64(image) } },
-          { text: "Read this document." },
+          { text: `${todayNote(now)}\nRead this document.` },
         ],
       }],
       config: {
