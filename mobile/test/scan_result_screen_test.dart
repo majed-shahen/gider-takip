@@ -10,6 +10,7 @@ import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:mobile/features/scan/presentation/scan_result_screen.dart';
 import 'package:mobile/features/scan/presentation/scan_screen.dart';
 import 'package:mobile/features/scan/presentation/widgets/mini_owner_toggle.dart';
+import 'package:mobile/features/scan/presentation/widgets/payer_picker.dart';
 import 'package:mobile/features/scan/presentation/widgets/receipt_item_sheet.dart';
 import 'package:mobile/features/scan/presentation/widgets/receipt_photo_viewer.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
@@ -568,6 +569,42 @@ void main() {
     await _afterClose(tester);
     final saved = backend.receipts.saved.values.single;
     expect(saved.receipt.items.first.sharedWith, ['user-ahmet']);
+  });
+
+  testWidgets('"Ödeyen": another member paid (task 44)', (tester) async {
+    final backend = await _openResult(tester);
+    await _tapText(tester, 'Sen');
+    // Grouped by room; picking Ahmet also picks Kuzeykent Evi.
+    expect(find.text('Kim ödedi?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, 'Ahmet').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(PayerButton),
+        matching: find.text('Ahmet'),
+      ),
+      findsOneWidget,
+    );
+    // Every item is Ortak; the first segment is the payer's.
+    expect(
+      find.descendant(
+        of: find.byType(MiniOwnerToggle),
+        matching: find.text('Ahmet'),
+      ),
+      findsWidgets,
+    );
+    expect(find.textContaining('(ödedi)'), findsOneWidget);
+
+    await _tapText(tester, 'Kaydet ve böl');
+    await _afterClose(tester);
+    final id = backend.receipts.saved.keys.single;
+    expect(backend.receipts.paidBy[id], 'user-ahmet');
+    expect(backend.receipts.saved[id]!.groupId, 'group-kuzeykent');
+    expect(
+      backend.receipts.saved[id]!.receipt.items.every((i) => i.shared),
+      isTrue,
+    );
   });
 
   testWidgets('a total over ₺20.000 asks first; Düzelt saves nothing', (

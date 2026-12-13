@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0022). The last statement shows a table:
+-- run it once (after migrations 0001–0023). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -43,6 +43,8 @@ declare
   v_item   uuid;     -- its item (RETURNING tests the items read policy too)
   v_bill   uuid;     -- A's test bill (0009 payment functions)
   v_r2     uuid := gen_random_uuid();  -- A's scanned receipt (0010 save_receipt)
+  v_rpay   uuid := gen_random_uuid();  -- 0023: A's receipt paid by B
+  v_epay   uuid;     -- its group expense
   v_e2     uuid;     -- its personal expense
   v_items  jsonb;    -- its items, as the app sends them
   v_g2     uuid;     -- second test group (0011 app flows)
@@ -2305,6 +2307,74 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'Ledger: a receipt''s lines add up to the share (B lines|sum|C lines|sum)',
       '3|6322|1|972', coalesce(v, 'NULL')));
+
+    -- ---- 13b. Receipt paid by another member (0023) -----------------------
+    -- A scans, B paid. Peynir is B's own ("Ben" = the payer's item),
+    -- Deterjan Ortak (A|B|C 1000 each, leftover 1 to B), Kalem only A.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_epay := public.save_receipt(v_rpay, 'TEST Ödeyen B', null, now(), 7001, 0, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Peynir', 'total_kurus', 3000,
+                             'category_key', 'market', 'is_shared', false),
+          jsonb_build_object('position', 2, 'name', 'Deterjan', 'total_kurus', 3001,
+                             'category_key', 'temizlik', 'is_shared', true),
+          jsonb_build_object('position', 3, 'name', 'Kalem', 'total_kurus', 1000,
+                             'category_key', 'diger', 'is_shared', true,
+                             'shared_with', jsonb_build_array(v_a))),
+        v_g7, p_paid_by => v_b);
+      select (select count(*) from public.expenses e where e.receipt_id = v_rpay and e.group_id is null)::text
+          || '|' || (e.user_id = v_b)::text || '|' || (e.created_by = v_a)::text
+          || '|' || e.amount_kurus::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_epay and s.user_id = v_a)::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_epay and s.user_id = v_b)::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_epay and s.user_id = v_c)::text
+      into v
+      from public.expenses e where e.id = v_epay;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Receipt paid by B: one group expense, payer B, creator A (personal|payer|creator|amount|A|B|C)',
+      '0|true|true|7001|2000|4001|1000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(gen_random_uuid(), 'TEST yabancı', null, now(), 1000, 0, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Kalem', 'total_kurus', 1000,
+                             'category_key', 'diger', 'is_shared', true)),
+        v_g7, p_paid_by => gen_random_uuid());
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The payer must be a current member', 'error: payer_not_in_group', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.delete_expense(v_epay);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'C (neither payer nor creator) can''t delete it', 'error: not_expense_payer', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v := coalesce(public.delete_expense(v_epay), 'null');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    begin
+      select v || '|' || count(*)::text into v from public.expenses e where e.id = v_epay;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The payer (B) deletes it; A''s receipt photo isn''t returned to B (photo|left)',
+      'null|0', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

@@ -712,6 +712,9 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   /// receipt id → the "Ortak kısım adı" save got (task 42).
   final sharedLabels = <String, String>{};
 
+  /// receipt id → the other member save was told paid (task 44).
+  final paidBy = <String, String>{};
+
   @override
   Future<String> uploadPhoto(
     String userId,
@@ -751,9 +754,11 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     String? groupId,
     DateTime? countedAt,
     String? sharedLabel,
+    String? paidBy,
   }) async {
     await before();
     if (sharedLabel != null) sharedLabels[receiptId] = sharedLabel;
+    if (paidBy != null) this.paidBy[receiptId] = paidBy;
     final userId = imagePath.split('/').first;
     // Like save_receipt + the receipt's own date (task 41).
     final expenseDate = countedAt ?? receipt.purchasedAt ?? DateTime.now();

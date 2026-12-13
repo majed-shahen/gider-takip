@@ -133,4 +133,62 @@ void main() {
     expect(label(items[0]), 'Muhammed');
     expect(label(items[1]), 'Sen, Muhammed');
   });
+
+  // Task 44: the receipt of rls_check.sql 13b (same numbers as 0023):
+  // A scans, B paid. Peynir is B's own ("Ben"), Deterjan Ortak, Kalem A's.
+  group('another member paid (task 44)', () {
+    final paidByB = [
+      const ScannedItem(
+        name: 'Peynir',
+        totalKurus: 3000,
+        category: ExpenseCategory.market,
+      ),
+      const ScannedItem(
+        name: 'Deterjan',
+        totalKurus: 3001,
+        category: ExpenseCategory.temizlik,
+        shared: true,
+      ),
+      const ScannedItem(
+        name: 'Kalem',
+        totalKurus: 1000,
+        category: ExpenseCategory.diger,
+        shared: true,
+        sharedWith: [a],
+      ),
+    ];
+
+    test('a "Ben" item becomes the payer\'s own; others stay', () {
+      final mapped = itemsForPayer(paidByB, b);
+      expect(mapped[0].shared, isTrue);
+      expect(mapped[0].sharedWith, [b]);
+      expect(mapped[1].sharedWith, isNull);
+      expect(mapped[2].sharedWith, [a]);
+    });
+
+    test('per-person totals match save_receipt (leftover to the payer)', () {
+      final totals = receiptPersonTotals(
+        itemsForPayer(paidByB, b),
+        discountKurus: 0,
+        payerId: b,
+        memberIds: members,
+      );
+      expect(totals, {a: 2000, b: 4001, c: 1000});
+      // Nothing is personal: it all goes to the group expense.
+      expect(
+        splitReceipt(itemsForPayer(paidByB, b), discountKurus: 0).mineKurus,
+        0,
+      );
+    });
+
+    test('a discount is spread over everyone and still adds up', () {
+      final totals = receiptPersonTotals(
+        itemsForPayer(paidByB, b),
+        discountKurus: 701,
+        payerId: b,
+        memberIds: members,
+      );
+      expect(totals.values.fold(0, (x, y) => x + y), 7001 - 701);
+    });
+  });
 }

@@ -104,6 +104,11 @@ class ReceiptDraft {
         )
       : this;
 
+  /// Task 44: another member paid: every item starts as "Ortak" (also
+  /// drops "Kişi…" people picked in another group).
+  ReceiptDraft allShared() =>
+      _copy(items: [for (final i in items) i.withShared(true)]);
+
   ReceiptDraft removeItem(int index) =>
       _copy(items: [...items]..removeAt(index));
 

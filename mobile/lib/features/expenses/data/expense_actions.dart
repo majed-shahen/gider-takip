@@ -5,7 +5,8 @@ enum ExpenseActions {
   /// My personal manual or bank expense: Düzenle and Sil.
   editAndDelete,
 
-  /// My personal receipt expense, or a group expense I paid: Sil only.
+  /// My personal receipt expense, or a group expense I paid or entered:
+  /// Sil only.
   delete,
 
   /// A paid bill's expense: undone in Faturalar ([billExpenseInfo]).
@@ -14,7 +15,8 @@ enum ExpenseActions {
   /// A recurring item's expense ([recurringExpenseInfo]).
   recurringInfo,
 
-  /// A group expense someone else paid: nothing (only the payer deletes).
+  /// A group expense someone else paid and entered: nothing (only the
+  /// payer or the creator deletes).
   none,
 }
 
@@ -22,16 +24,15 @@ const billExpenseInfo = "Faturalar'dan 'Geri al' ile geri alabilirsin.";
 const recurringExpenseInfo =
     'Tekrarlanan gider. Durdurmak için Faturalar > Her ay otomatik.';
 
-/// The same rules as delete_expense (0018), so the app never offers what
-/// the server refuses.
+/// The same rules as delete_expense (0018, 0023), so the app never offers
+/// what the server refuses.
 ExpenseActions expenseActions(Expense expense, String? myId) {
   if (expense.billId != null) return ExpenseActions.billInfo;
   if (expense.recurringId != null) return ExpenseActions.recurringInfo;
   if (expense.groupId != null) {
-    final payer = expense.createdBy;
-    return payer != null && payer == myId
-        ? ExpenseActions.delete
-        : ExpenseActions.none;
+    final mine =
+        myId != null && (expense.paidBy == myId || expense.createdBy == myId);
+    return mine ? ExpenseActions.delete : ExpenseActions.none;
   }
   // A receipt expense is its receipt's items: deleted, not edited.
   if (expense.source == ExpenseSource.receipt) return ExpenseActions.delete;

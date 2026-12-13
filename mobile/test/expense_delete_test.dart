@@ -26,6 +26,7 @@ Expense _expense({
   ExpenseSource source = ExpenseSource.manual,
   String? groupId,
   String? createdBy,
+  String? paidBy,
   String? billId,
   String? recurringId,
   String? receiptId,
@@ -39,6 +40,7 @@ Expense _expense({
   source: source,
   groupId: groupId,
   createdBy: createdBy,
+  paidBy: paidBy,
   billId: billId,
   recurringId: recurringId,
   receiptId: receiptId,
@@ -121,6 +123,32 @@ void main() {
         ExpenseActions.none,
       );
       expect(expenseActions(_expense(groupId: 'g'), 'me'), ExpenseActions.none);
+    });
+
+    test('group: the payer or the creator deletes (task 44)', () {
+      // I scanned it, another member paid.
+      expect(
+        expenseActions(
+          _expense(groupId: 'g', createdBy: 'me', paidBy: 'other'),
+          'me',
+        ),
+        ExpenseActions.delete,
+      );
+      // Another member scanned it, I paid.
+      expect(
+        expenseActions(
+          _expense(groupId: 'g', createdBy: 'other', paidBy: 'me'),
+          'me',
+        ),
+        ExpenseActions.delete,
+      );
+      expect(
+        expenseActions(
+          _expense(groupId: 'g', createdBy: 'other', paidBy: 'other'),
+          'me',
+        ),
+        ExpenseActions.none,
+      );
     });
 
     test('bill and recurring: an info text instead', () {

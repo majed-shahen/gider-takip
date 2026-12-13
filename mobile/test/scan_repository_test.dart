@@ -156,6 +156,19 @@ void main() {
         groupId: 'g1',
       );
       expect(params['p_group_id'], 'g1');
+      // I paid (default).
+      expect(params['p_paid_by'], isNull);
+    });
+
+    test('another payer goes along (p_paid_by, 0023)', () {
+      final params = saveReceiptParams(
+        receiptId: 'r1',
+        receipt: parseScanAnswer(okAnswer()),
+        imagePath: 'u1/r1.jpg',
+        groupId: 'g1',
+        paidBy: 'u2',
+      );
+      expect(params['p_paid_by'], 'u2');
     });
 
     test('no date on the receipt → null (the database uses the save time)', () {

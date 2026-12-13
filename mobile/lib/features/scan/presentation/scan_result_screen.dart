@@ -27,6 +27,7 @@ import '../data/scanned_receipt.dart';
 import '../providers/scan_providers.dart';
 import 'widgets/category_tag.dart';
 import 'widgets/mini_owner_toggle.dart';
+import 'widgets/payer_picker.dart';
 import 'widgets/person_totals.dart';
 import 'widgets/receipt_info_sheet.dart';
 import 'widgets/receipt_item_sheet.dart';
@@ -55,6 +56,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   /// The group picked for the "Ortak" items (see [_sharedGroup]).
   String? _groupId;
 
+  /// Task 44: another member of [_groupId] who paid; null = I paid.
+  String? _payerId;
+
   /// "Ortak kısım adı" (task 42): optional name of the Ortak part, shown
   /// in the Hesap defteri as "BİM (name)".
   final _sharedLabel = TextEditingController();
@@ -74,9 +78,50 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       ref.read(myGroupsProvider).value ?? const [];
 
   /// Where the "Ortak" items go: the picked group, or the only one. Null
-  /// when no item is "Ortak" or no group is picked yet.
+  /// when no item is "Ortak" (and I paid) or no group is picked yet.
   GroupDetails? _sharedGroup(ReceiptDraft draft) =>
-      draft.hasShared ? chosenGroup(_groups, _groupId) : null;
+      draft.hasShared || _payerId != null
+      ? chosenGroup(_groups, _groupId)
+      : null;
+
+  /// The payer's first name for the item toggle, or "Ben" when I paid.
+  String _ownLabel() {
+    final payer = _payerId;
+    if (payer == null) return 'Ben';
+    final name = chosenGroup(_groups, _groupId)?.memberOf(payer)?.displayName;
+    return name == null ? 'Ödeyen' : name.split(' ').first;
+  }
+
+  /// "Ödeyen: …" tapped: pick the payer, which also picks the group.
+  Future<void> _pickPayer() async {
+    final me = ref.read(authProvider)?.id;
+    if (me == null) return;
+    final group = chosenGroup(_groups, _groupId);
+    final picked = await showPayerPickerSheet(
+      context,
+      groups: _groups,
+      me: me,
+      selected: group == null
+          ? null
+          : (groupId: group.group.id, userId: _payerId ?? me),
+    );
+    if (!mounted || picked == null) return;
+    final other = picked.userId == me ? null : picked.userId;
+    final groupChanged = picked.groupId != group?.group.id;
+    setState(() {
+      final draft = _draft!;
+      if (other != null && (other != _payerId || groupChanged)) {
+        // Another payer: every item starts as Ortak.
+        _draft = draft.allShared();
+      } else if (groupChanged) {
+        // The picked people belong to the old group.
+        _draft = draft.clearPeople();
+      }
+      _payerId = other;
+      _groupId = picked.groupId;
+      _saveError = null;
+    });
+  }
 
   /// Why Kaydet can't save yet, or null.
   String? _blockReason(ReceiptDraft draft) {
@@ -167,7 +212,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (!mounted || picked == null) return;
     final draft = _draft!;
     _update(
-      picked.length == 1 && picked.single == me
+      // Only the payer (me, or the member who paid) → their own item.
+      picked.length == 1 && picked.single == (_payerId ?? me)
           ? draft.setShared(index, false)
           : picked.length == group.currentMembers.length
           ? draft.setShared(index, true)
@@ -255,15 +301,18 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
             groupId: group?.group.id,
             countedAt: countedAt,
             sharedLabel: _sharedLabel.text,
+            paidBy: _payerId,
           );
     } catch (error) {
       // Logged by the repository; the review stays so nothing is lost.
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _saveError = groupErrorCode(error) == 'not_a_member'
-            ? 'Artık bu grubun üyesi değilsin.'
-            : saveErrorMessageFor(error);
+        _saveError = switch (groupErrorCode(error)) {
+          'not_a_member' => 'Artık bu grubun üyesi değilsin.',
+          'payer_not_in_group' => 'Ödeyen artık bu grubun üyesi değil.',
+          _ => saveErrorMessageFor(error),
+        };
       });
       return;
     }
@@ -277,7 +326,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         SnackBar(
           content: Text(
             'Fiş kaydedildi · ${draft.items.length} ürün · '
-            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id))}'}',
+            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id, payerId: _payerId))}'}',
           ),
         ),
       );
@@ -324,6 +373,13 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                         today: ref.watch(todayProvider),
                         onTap: () => _editInfo(draft),
                       ),
+                      if (_groups.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        PayerButton(
+                          name: _payerId == null ? 'Sen' : _payerName(),
+                          onTap: _pickPayer,
+                        ),
+                      ],
                       const SizedBox(height: _gap),
                       _CheckBanner(draft: draft),
                       SwitchDocumentButton(
@@ -343,7 +399,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       _itemList(draft),
                       const SizedBox(height: _gap),
                       _summary(draft),
-                      if (draft.hasShared) _groupSection(draft),
+                      if (draft.hasShared || _payerId != null)
+                        _groupSection(draft),
                     ],
                   ),
                 ),
@@ -361,7 +418,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       : null,
                   saving: _saving,
                   errorText: _saveError ?? _blockReason(draft),
-                  label: draft.hasShared ? 'Kaydet ve böl' : 'Kaydet',
+                  label: draft.hasShared || _payerId != null
+                      ? 'Kaydet ve böl'
+                      : 'Kaydet',
                 ),
               ),
             ],
@@ -406,20 +465,30 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     final me = ref.read(authProvider)?.id;
     if (group == null || me == null) return _SplitSummary(draft: draft);
     final members = group.currentMembers;
+    final payer = _payerId ?? me;
     final totals = receiptPersonTotals(
-      draft.items,
+      payer == me ? draft.items : itemsForPayer(draft.items, payer),
       discountKurus: draft.discountKurus,
-      payerId: me,
+      payerId: payer,
       memberIds: [for (final m in members) m.userId],
     );
+    // Another payer: their row says so ("Mohammed (ödedi)").
+    String label(String name, String id) =>
+        id == _payerId ? '$name (ödedi)' : name;
     return PersonTotals(
       rows: [
         ('Sen', totals[me] ?? 0),
         for (final m in members)
-          if (m.userId != me) (m.displayName, totals[m.userId] ?? 0),
+          if (m.userId != me)
+            (label(m.displayName, m.userId), totals[m.userId] ?? 0),
       ],
     );
   }
+
+  /// The payer's full name ("Ödeyen" if they're no longer in the group).
+  String _payerName() =>
+      chosenGroup(_groups, _groupId)?.memberOf(_payerId)?.displayName ??
+      'Ödeyen';
 
   /// The "Kişi…" chip of [item]: one person's first name ("Sen" for me),
   /// or "2 kişi". Null when the item isn't "Kişi…".
@@ -443,7 +512,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (groups.length > 1) ...[
+          // Another payer fixes the group (picked with them).
+          if (groups.length > 1 && _payerId == null) ...[
             GroupPicker(
               groups: groups,
               selected: group,
@@ -459,7 +529,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
           if (group != null)
             Text(
               '${group.group.name} · ${group.currentMembers.length} kişi · '
-              'toplam payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id))}',
+              'toplam payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id, payerId: _payerId))}',
               style: AppTextStyles.small,
             ),
           const SizedBox(height: 8),
@@ -499,6 +569,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
               onPeople: () => _pickPeople(i),
               peopleLabel: _peopleLabel(item),
               onSharedDisabledTap: _explainShared,
+              ownLabel: _ownLabel(),
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.divider),
           ],
@@ -517,12 +588,19 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 /// What this receipt costs me: the "Ben" part plus my share of the group
 /// part: split equally in [group] (leftover kuruş to me as the payer, like
 /// add_group_expense), or with "Kişi…" items by customReceiptShares.
-int myReceiptShare(ReceiptDraft draft, GroupDetails group, String? me) {
+/// [payerId]: another member paid (task 44); then it is my share only.
+int myReceiptShare(
+  ReceiptDraft draft,
+  GroupDetails group,
+  String? me, {
+  String? payerId,
+}) {
   if (me == null) return draft.split.mineKurus;
+  final payer = payerId ?? me;
   return receiptPersonTotals(
-        draft.items,
+        payer == me ? draft.items : itemsForPayer(draft.items, payer),
         discountKurus: draft.discountKurus,
-        payerId: me,
+        payerId: payer,
         memberIds: [for (final m in group.currentMembers) m.userId],
       )[me] ??
       0;
@@ -708,9 +786,13 @@ class _ItemRow extends StatelessWidget {
     required this.onPeople,
     required this.peopleLabel,
     required this.onSharedDisabledTap,
+    required this.ownLabel,
   });
 
   final ScannedItem item;
+
+  /// "Ben", or the payer's name (task 44).
+  final String ownLabel;
   final VoidCallback onTap;
   final VoidCallback onPeople;
   final String? peopleLabel;
@@ -766,6 +848,7 @@ class _ItemRow extends StatelessWidget {
                 onChanged: onSharedChanged,
                 onPeople: onPeople,
                 onDisabledTap: onSharedDisabledTap,
+                ownLabel: ownLabel,
               ),
             ],
           ),

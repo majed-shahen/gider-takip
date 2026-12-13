@@ -19,7 +19,12 @@ class MiniOwnerToggle extends StatelessWidget {
     required this.onDisabledTap,
     this.peopleLabel,
     this.onPeople,
+    this.ownLabel = 'Ben',
   });
+
+  /// The first segment: "Ben", or the payer's name when another member
+  /// paid (task 44: the item is the payer's own).
+  final String ownLabel;
 
   /// The item is "Ortak" or "Kişi…".
   final bool shared;
@@ -56,7 +61,7 @@ class MiniOwnerToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _segment(
-            'Ben',
+            ownLabel,
             selected: !shared,
             fill: AppColors.textPrimary,
             onTap: onChanged == null ? null : () => onChanged(false),

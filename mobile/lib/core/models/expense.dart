@@ -41,6 +41,7 @@ class Expense {
     this.receiptItems = const [],
     this.receiptItemsAreMine = false,
     this.createdBy,
+    this.paidBy,
   });
 
   final String id;
@@ -93,9 +94,13 @@ class Expense {
   /// my share in [categoryParts].
   final bool receiptItemsAreMine;
 
-  /// Who created it (expenses.user_id): for a group expense, the payer, the
-  /// only one who can delete it. Null when unknown (e.g. not saved yet).
+  /// Who entered it (expenses.created_by, 0023). Null when unknown (e.g.
+  /// not saved yet).
   final String? createdBy;
+
+  /// Who paid it (expenses.user_id). Differs from [createdBy] for a receipt
+  /// another member paid (task 44). Null when unknown.
+  final String? paidBy;
 
   static const _keep = Object();
 
@@ -125,6 +130,7 @@ class Expense {
     receiptItems: receiptItems,
     receiptItemsAreMine: receiptItemsAreMine,
     createdBy: createdBy,
+    paidBy: paidBy,
   );
 
   /// What this expense adds to each category for me (Bütçe, budget alerts):

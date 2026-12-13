@@ -37,7 +37,9 @@ abstract class ReceiptRepository {
   /// [countedAt] ("Bu aya kaydet", task 41): the expenses get this date
   /// instead of the printed one, which stays on the receipt itself.
   /// [sharedLabel] ("Ortak kısım adı", task 42) names the Ortak part in
-  /// the Hesap defteri.
+  /// the Hesap defteri. [paidBy] ("Ödeyen", task 44): another member of
+  /// [groupId] who paid; then every item goes into one group expense paid
+  /// by them, and nothing is personal.
   Future<String> save({
     required String receiptId,
     required ScannedReceipt receipt,
@@ -45,6 +47,7 @@ abstract class ReceiptRepository {
     String? groupId,
     DateTime? countedAt,
     String? sharedLabel,
+    String? paidBy,
   });
 
   /// A saved receipt with its items, for the receipt detail. Also works for
@@ -127,6 +130,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
     String? groupId,
     DateTime? countedAt,
     String? sharedLabel,
+    String? paidBy,
   }) => logErrors('ReceiptRepository.save', () async {
     final id = await _db.rpc(
       'save_receipt',
@@ -137,6 +141,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
         groupId: groupId,
         countedAt: countedAt,
         sharedLabel: sharedLabel,
+        paidBy: paidBy,
       ),
     );
     // save_receipt dates the receipt and its expenses alike; the receipt
@@ -210,6 +215,7 @@ Map<String, Object?> saveReceiptParams({
   String? groupId,
   DateTime? countedAt,
   String? sharedLabel,
+  String? paidBy,
 }) => {
   'p_id': receiptId,
   'p_merchant': receipt.merchant,
@@ -230,4 +236,6 @@ Map<String, Object?> saveReceiptParams({
   'p_shared_label': sharedLabel == null || sharedLabel.trim().isEmpty
       ? null
       : sharedLabel.trim(),
+  // "Ödeyen" (0023); null = I paid.
+  'p_paid_by': paidBy,
 };

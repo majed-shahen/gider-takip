@@ -70,7 +70,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   /// A receipt expense also brings its receipt's items with their
   /// categories (for the per-item category totals, task 30).
   static const _columns =
-      'id, user_id, title, amount_kurus, spent_at, note, badge, source, group_id, '
+      'id, user_id, created_by, title, amount_kurus, spent_at, note, badge, source, group_id, '
       'bill_id, recurring_id, receipt_id, $categoryEmbed, bills(type), '
       'receipts(receipt_items(total_kurus, is_shared, shared_with, $categoryEmbed))';
 
@@ -267,7 +267,9 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     receiptId: row['receipt_id'] as String?,
     receiptItems: items,
     receiptItemsAreMine: custom,
-    createdBy: row['user_id'] as String?,
+    // Rows from before 0023 have no creator: the payer entered them.
+    createdBy: (row['created_by'] ?? row['user_id']) as String?,
+    paidBy: row['user_id'] as String?,
   );
 }
 

@@ -227,16 +227,19 @@ class ScanController extends Notifier<ScanState> {
   /// stays [ScanFound] and Kaydet can be tapped again.
   ///
   /// [countedAt]: "Bu aya kaydet" (task 41), [sharedLabel]: "Ortak kısım
-  /// adı" (task 42), see ReceiptRepository.save.
+  /// adı" (task 42), [paidBy]: another member of [groupId] paid (task 44),
+  /// see ReceiptRepository.save.
   Future<void> save(
     ReceiptDraft draft, {
     String? groupId,
     DateTime? countedAt,
     String? sharedLabel,
+    String? paidBy,
   }) async {
     final found = state;
     if (found is! ScanFound) return;
-    final shared = draft.hasShared;
+    // Another payer: the whole receipt goes to the group.
+    final shared = draft.hasShared || paidBy != null;
     await _repo.save(
       receiptId: found.receiptId,
       receipt: draft.toReceipt(),
@@ -244,6 +247,7 @@ class ScanController extends Notifier<ScanState> {
       groupId: shared ? groupId : null,
       countedAt: countedAt,
       sharedLabel: shared ? sharedLabel : null,
+      paidBy: paidBy,
     );
     if (!ref.mounted) return;
     state = ScanSaved(

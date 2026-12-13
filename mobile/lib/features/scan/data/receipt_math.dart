@@ -209,6 +209,14 @@ Map<String, int> receiptPersonTotals(
   return totals;
 }
 
+/// Task 44: the items as save_receipt (0023) counts them when another
+/// member ([payerId]) paid: a "Ben" item is the payer's own, shared with
+/// only them. Pass the result to [receiptPersonTotals] with that payer.
+List<ScannedItem> itemsForPayer(List<ScannedItem> items, String payerId) => [
+  for (final item in items)
+    item.shared ? item : item.withShared(true, people: [payerId]),
+];
+
 /// The items as `save_receipt` (0010) expects them in its `p_items` jsonb.
 List<Map<String, Object?>> receiptItemRows(List<ScannedItem> items) => [
   for (final (i, item) in items.indexed)
