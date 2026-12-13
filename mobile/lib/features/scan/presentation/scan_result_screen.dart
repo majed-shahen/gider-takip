@@ -55,6 +55,19 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   /// The group picked for the "Ortak" items (see [_sharedGroup]).
   String? _groupId;
 
+  /// "Ortak kısım adı" (task 42): optional name of the Ortak part, shown
+  /// in the Hesap defteri as "BİM (name)".
+  final _sharedLabel = TextEditingController();
+
+  /// The longest name receipts.shared_label takes (0022).
+  static const _maxSharedLabel = 40;
+
+  @override
+  void dispose() {
+    _sharedLabel.dispose();
+    super.dispose();
+  }
+
   /// My groups, or none while they load / after an error. (Read here; the
   /// build watches myGroupsProvider.)
   List<GroupDetails> get _groups =>
@@ -237,7 +250,12 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     try {
       await ref
           .read(scanControllerProvider.notifier)
-          .save(draft, groupId: group?.group.id, countedAt: countedAt);
+          .save(
+            draft,
+            groupId: group?.group.id,
+            countedAt: countedAt,
+            sharedLabel: _sharedLabel.text,
+          );
     } catch (error) {
       // Logged by the repository; the review stays so nothing is lost.
       if (!mounted) return;
@@ -444,6 +462,16 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
               'toplam payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id))}',
               style: AppTextStyles.small,
             ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _sharedLabel,
+            maxLength: _maxSharedLabel,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Ortak kısım adı (isteğe bağlı)',
+              hintText: 'Örn. akşam yemeği',
+            ),
+          ),
         ],
       ),
     );

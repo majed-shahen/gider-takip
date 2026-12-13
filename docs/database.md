@@ -120,6 +120,7 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `discount_kurus` | `bigint not null default 0` | `check (>= 0)`. Discount on the whole receipt (0010); a discount under one item is already in that item's total |
 | `image_path` | `text null` | Path in the private `receipts` Storage bucket |
 | `ai_model` | `text null` | Which model read it (for the report / debugging) |
+| `shared_label` | `text null` | "Ortak kısım adı" (0022), 1–40 chars, only when there are Ortak items. Hesap defteri shows "BİM (label)" |
 | `created_at` | `timestamptz` | |
 
 - Index: `(user_id, purchased_at desc)`.
@@ -249,6 +250,29 @@ One limit = one amount for one or more categories.
 | `created_at` | `timestamptz` | |
 
 - Check: `from_user_id <> to_user_id`. Index: `(group_id)`.
+- Line links (0022, Hesap defteri): `expense_id` (FK → expenses **on delete cascade**) +
+  `line_part` (`'all'` | `'ortak'` | a receipt item id), or `ledger_entry_id` (FK →
+  ledger_entries on delete restrict). A linked settlement = "this line is paid"; it is made and
+  removed only by `set_line_paid` (the insert policy allows only unlinked rows). Unique:
+  `(expense_id, line_part, from_user_id)` and `(ledger_entry_id)`. Old unlinked rows show as
+  "Ödeme" lines.
+
+### ledger_entries (0022)
+Manual Hesap defteri lines ("+ Satır ekle") between two members.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `group_id` | `uuid not null` | FK → `groups` on delete cascade |
+| `created_by` | `uuid not null` | One of the two people |
+| `creditor_id` / `debtor_id` | `uuid not null` | Who is owed / who owes; different |
+| `amount_kurus` | `bigint not null` | `check (> 0)` |
+| `note` | `text not null` | ≤ 200 chars, any language |
+| `entry_date` | `date not null` | |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+- RLS: group members read; writes only through `save_ledger_entry` / `delete_ledger_entry`
+  (creator only, while unpaid).
 
 ### bank_transactions
 Bank SMS / notifications parsed **on the device**. Only the parsed fields are stored, never the raw message.
@@ -347,12 +371,13 @@ user**. Used for the daily scan limit and for the report's numbers (success rate
 
 ### Views
 - **`group_balances`** — one row per (group, member):
-  `net = paid − owed + settlements sent − settlements received`, where
+  `net = paid − owed + settlements sent − settlements received + ledger lent − ledger borrowed`
+  (ledger_entries from 0022), where
   `paid` = sum of `amount_kurus` of the group's expenses the member paid,
   `owed` = sum of the member's `share_kurus`.
   Positive = others owe this member ("Sana borçlu ₺415"); negative = this member owes.
-  The sum of `net` over a group is always 0. Turning nets into "Ahmet → sana ₺275" pairs
-  (the fewest payments) is done in Dart, as a pure function with tests.
+  The sum of `net` over a group is always 0. Since 0022 the app shows pair balances per
+  member (`my_pair_balances`) instead of simplified transfers.
 - **`monthly_category_totals`** — the caller's totals per (month, category), used by Report and Budget.
   Months are counted in Turkey time (`Europe/Istanbul`), so an expense at 01:00 on the 1st belongs to the new month.
   - Personal expenses count in full.
@@ -481,6 +506,19 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`
   can only be yourself), and `guard_recurring_update` (0012: creator and group never change).
 - **`set_updated_at()`** trigger → keeps `updated_at` current.
+- **Hesap defteri (0022):**
+  - `group_ledger(group_id, other)` (invoker): every line between me and `other`. One line per
+    non-receipt group expense (`e:<id>:all`); a receipt gives an `ortak` line and one line per
+    "Kişi…" item. The amounts split the stored share (`floor(share × w / W)`, leftover to the
+    largest part) so they add up exactly. Also manual lines (`m:<id>`) and old settlements
+    (`p:<id>`, "Ödeme"). `paid` = a linked settlement exists.
+  - `my_pair_balances(group_id)`: per other member, + they owe me / − I owe them. The sum equals
+    my `group_balances` net.
+  - `set_line_paid(group_id, other, line_key, paid)` (definer): only the line's creditor
+    (`not_creditor`); inserts or deletes the linked settlement.
+  - `save_ledger_entry(...)` / `delete_ledger_entry(id)` (definer): `not_entry_creator`,
+    `line_paid`, `member_not_in_group`.
+  - `save_receipt` gets `p_shared_label`.
 
 ## 2. ER diagram
 

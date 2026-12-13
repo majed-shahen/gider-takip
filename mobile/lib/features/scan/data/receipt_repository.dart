@@ -36,12 +36,15 @@ abstract class ReceiptRepository {
   ///
   /// [countedAt] ("Bu aya kaydet", task 41): the expenses get this date
   /// instead of the printed one, which stays on the receipt itself.
+  /// [sharedLabel] ("Ortak kısım adı", task 42) names the Ortak part in
+  /// the Hesap defteri.
   Future<String> save({
     required String receiptId,
     required ScannedReceipt receipt,
     required String imagePath,
     String? groupId,
     DateTime? countedAt,
+    String? sharedLabel,
   });
 
   /// A saved receipt with its items, for the receipt detail. Also works for
@@ -123,6 +126,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
     required String imagePath,
     String? groupId,
     DateTime? countedAt,
+    String? sharedLabel,
   }) => logErrors('ReceiptRepository.save', () async {
     final id = await _db.rpc(
       'save_receipt',
@@ -132,6 +136,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
         imagePath: imagePath,
         groupId: groupId,
         countedAt: countedAt,
+        sharedLabel: sharedLabel,
       ),
     );
     // save_receipt dates the receipt and its expenses alike; the receipt
@@ -204,6 +209,7 @@ Map<String, Object?> saveReceiptParams({
   required String imagePath,
   String? groupId,
   DateTime? countedAt,
+  String? sharedLabel,
 }) => {
   'p_id': receiptId,
   'p_merchant': receipt.merchant,
@@ -220,4 +226,8 @@ Map<String, Object?> saveReceiptParams({
   'p_items': receiptItemRows(receipt.items),
   // The group the "Ortak" items go to; null when every item is "Ben".
   'p_group_id': groupId,
+  // "Ortak kısım adı" (0022); empty → none.
+  'p_shared_label': sharedLabel == null || sharedLabel.trim().isEmpty
+      ? null
+      : sharedLabel.trim(),
 };

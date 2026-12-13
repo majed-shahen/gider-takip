@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../data/group.dart';
+import '../data/ledger.dart';
 import '../data/groups_repository.dart';
 import '../../../core/providers/today_provider.dart';
 
@@ -59,25 +60,6 @@ class MyGroupsNotifier extends AsyncNotifier<List<GroupDetails>> {
     return (group, already ? JoinResult.alreadyMember : JoinResult.joined);
   }
 
-  /// "Ödendi": [fromUserId] paid me [amountKurus] in [groupId]. Only the
-  /// receiver records it (the screen offers it only on "… → sana" rows).
-  Future<void> settle({
-    required String groupId,
-    required String fromUserId,
-    required int amountKurus,
-  }) async {
-    final me = ref.read(authProvider)?.id;
-    if (me == null) return;
-    await _repo.addSettlement(
-      groupId: groupId,
-      fromUserId: fromUserId,
-      toUserId: me,
-      amountKurus: amountKurus,
-      createdBy: me,
-    );
-    await _reload();
-  }
-
   /// Leaves [groupId]. Refused here already while my balance isn't 0 (the
   /// database refuses it too, from migration 0011 on).
   Future<void> leave(String groupId) async {
@@ -114,3 +96,71 @@ final myGroupsProvider =
     AsyncNotifierProvider<MyGroupsNotifier, List<GroupDetails>>(
       MyGroupsNotifier.new,
     );
+
+/// Hesap defteri (task 42): what each other member owes me (+) or I owe
+/// them (−) in a group. Reloads with the groups (a new expense, a ✓).
+final pairBalancesProvider = FutureProvider.autoDispose
+    .family<Map<String, int>, String>((ref, groupId) {
+      ref.watch(myGroupsProvider);
+      return ref.read(groupsRepositoryProvider).fetchPairBalances(groupId);
+    });
+
+/// The two people of one Hesap defteri.
+typedef LedgerKey = ({String groupId, String otherId});
+
+/// The lines between me and [LedgerKey.otherId]. Reloads with the groups.
+final ledgerProvider = FutureProvider.autoDispose
+    .family<List<LedgerLine>, LedgerKey>((ref, key) {
+      ref.watch(myGroupsProvider);
+      return ref
+          .read(groupsRepositoryProvider)
+          .fetchLedger(key.groupId, key.otherId);
+    });
+
+/// ✓ on [line]. The groups reload, and with them the balances and the
+/// ledger. Throws if it couldn't be saved.
+Future<void> setLedgerLinePaid(
+  WidgetRef ref,
+  LedgerKey key,
+  LedgerLine line, {
+  required bool paid,
+}) async {
+  await ref
+      .read(groupsRepositoryProvider)
+      .setLinePaid(
+        groupId: key.groupId,
+        otherId: key.otherId,
+        lineKey: line.key,
+        paid: paid,
+      );
+  ref.invalidate(myGroupsProvider);
+}
+
+/// Saves (or, with [delete], removes) a manual line, then reloads.
+Future<void> saveLedgerEntry(
+  WidgetRef ref,
+  LedgerKey key, {
+  String? id,
+  required bool iAmCreditor,
+  required int amountKurus,
+  required String note,
+  required DateTime date,
+}) async {
+  await ref
+      .read(groupsRepositoryProvider)
+      .saveLedgerEntry(
+        id: id,
+        groupId: key.groupId,
+        otherId: key.otherId,
+        iAmCreditor: iAmCreditor,
+        amountKurus: amountKurus,
+        note: note,
+        date: date,
+      );
+  ref.invalidate(myGroupsProvider);
+}
+
+Future<void> deleteLedgerEntry(WidgetRef ref, String id) async {
+  await ref.read(groupsRepositoryProvider).deleteLedgerEntry(id);
+  ref.invalidate(myGroupsProvider);
+}

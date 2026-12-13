@@ -22,8 +22,6 @@ void main() {
     return fake;
   }
 
-  Finder rich(String text) => find.text(text, findRichText: true);
-
   /// Scrolls until [finder] is built, then fully on screen (so a tap hits).
   Future<void> scrollTo(WidgetTester tester, Finder finder) async {
     await tester.scrollUntilVisible(
@@ -35,7 +33,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows the mockup: balance, settle-up rows, who paid', (
+  testWidgets('shows the mockup: balance, one row per member, who paid', (
     tester,
   ) async {
     await openGroup(tester, 'Kuzeykent Evi');
@@ -47,9 +45,8 @@ void main() {
       find.text('$month ortak harcama: ₺10.940 · senin payın ₺3.646,67'),
       findsOneWidget,
     );
-    expect(rich('Ahmet → sana ₺275'), findsOneWidget);
-    expect(rich('Yusuf → sana ₺140'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Ödendi'), findsNWidgets(2));
+    expect(find.text('sana ₺275'), findsOneWidget); // Ahmet
+    expect(find.text('sana ₺140'), findsOneWidget); // Yusuf
 
     expect(find.text('Kim ne kadar ödedi?'), findsOneWidget);
     expect(find.text('₺4.062'), findsOneWidget);
@@ -57,49 +54,12 @@ void main() {
     expect(find.text('₺3.506'), findsOneWidget);
   });
 
-  testWidgets('"Ödendi" records the payment and updates the balances', (
-    tester,
-  ) async {
-    final fake = await openGroup(tester, 'Kuzeykent Evi');
-
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Ödendi').first);
-    await tester.pumpAndSettle();
-    expect(find.text("Ahmet sana ₺275 ödedi mi?"), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Ödendi'));
-    await tester.pumpAndSettle();
-
-    expect(fake.groups.settlements.single, (
-      groupId: 'group-kuzeykent',
-      from: 'user-ahmet',
-      to: testUserId,
-      amount: 27500,
-    ));
-    expect(find.text('Ahmet ile hesaplaştınız: ₺275'), findsOneWidget);
-    expect(rich('Ahmet → sana ₺275'), findsNothing);
-    expect(find.text('₺140,00'), findsOneWidget);
-  });
-
-  testWidgets('"Vazgeç" records nothing', (tester) async {
-    final fake = await openGroup(tester, 'Kuzeykent Evi');
-
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Ödendi').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Vazgeç'));
-    await tester.pumpAndSettle();
-
-    expect(fake.groups.settlements, isEmpty);
-    expect(rich('Ahmet → sana ₺275'), findsOneWidget);
-  });
-
-  testWidgets('what I owe: no "Ödendi" for me, the receiver confirms it', (
-    tester,
-  ) async {
+  testWidgets('what I owe shows in red as "senden"', (tester) async {
     await openGroup(tester, 'Yurt · Oda 204');
 
     expect(find.text('Toplamda borcun'), findsOneWidget);
     expect(find.text('₺120,00'), findsOneWidget);
-    expect(rich('Sen → Elif ₺120'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Ödendi'), findsNothing);
+    expect(find.text('senden ₺120'), findsOneWidget);
   });
 
   testWidgets('leaving with a balance: told to settle first, nothing sent', (
@@ -121,10 +81,11 @@ void main() {
     final backend = FakeBackend();
     final kuzeykent = backend.groups.groups.first;
     kuzeykent.nets.updateAll((_, _) => 0);
+    kuzeykent.ledger.clear();
     await openGroup(tester, 'Kuzeykent Evi', backend: backend);
 
     expect(find.text('Hesaplar denk'), findsOneWidget);
-    expect(find.text('Herkes denk, ödenecek borç yok.'), findsOneWidget);
+    expect(find.text('Hesap kapandı'), findsNWidgets(2));
 
     await scrollTo(tester, find.text('Gruptan ayrıl'));
     await tester.tap(find.text('Gruptan ayrıl'));
@@ -143,10 +104,10 @@ void main() {
     expect(kuzeykent.members[1].isOwner, isTrue); // Ahmet
   });
 
-  testWidgets('the owner removes a member; their debt stays and can be paid', (
+  testWidgets('the owner removes a member; their debt row stays', (
     tester,
   ) async {
-    final fake = await openGroup(tester, 'Kuzeykent Evi');
+    await openGroup(tester, 'Kuzeykent Evi');
 
     final remove = find.byTooltip('Yusuf adlı üyeyi çıkar');
     await scrollTo(tester, remove);
@@ -159,26 +120,11 @@ void main() {
     expect(find.text('Yusuf gruptan çıkarıldı.'), findsOneWidget);
     expect(remove, findsNothing);
     await tester.scrollUntilVisible(
-      rich('Yusuf (ayrıldı) → sana ₺140'),
+      find.text('Yusuf (ayrıldı)'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    // 0011: a payment with a member who left is accepted, so Yusuf's row
-    // keeps its "Ödendi" (next to Ahmet's).
-    final paid = find.widgetWithText(OutlinedButton, 'Ödendi');
-    expect(paid, findsNWidgets(2));
-    await tester.tap(paid.last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Ödendi'));
-    await tester.pumpAndSettle();
-
-    expect(fake.groups.settlements.single, (
-      groupId: 'group-kuzeykent',
-      from: 'user-yusuf',
-      to: testUserId,
-      amount: 14000,
-    ));
-    expect(rich('Yusuf (ayrıldı) → sana ₺140'), findsNothing);
+    expect(find.text('sana ₺140'), findsOneWidget);
   });
 
   testWidgets('a member who is not the owner cannot remove anyone', (

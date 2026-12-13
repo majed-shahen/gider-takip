@@ -1,4 +1,5 @@
 import 'package:mobile/features/groups/data/group.dart';
+import 'package:mobile/features/groups/data/ledger.dart';
 
 import 'fake_groups_repository.dart';
 
@@ -31,6 +32,10 @@ List<FakeGroup> buildSampleGroups(String userId) => [
     monthPaid: {userId: 406200, 'user-ahmet': 337200, 'user-yusuf': 350600},
     // ₺10.940 split equally, the leftover kuruş to the payers.
     monthOwed: {userId: 364667, 'user-ahmet': 364667, 'user-yusuf': 364666},
+    ledger: [
+      sampleLine('l-migros', 'Migros', 27500, userId, 'user-ahmet'),
+      sampleLine('l-elektrik', 'Elektrik', 14000, userId, 'user-yusuf'),
+    ],
   ),
   FakeGroup(
     id: 'group-yurt',
@@ -46,6 +51,7 @@ List<FakeGroup> buildSampleGroups(String userId) => [
     ],
     nets: {'user-elif': 12000, userId: -12000},
     monthPaid: {'user-elif': 78000, userId: 60000},
+    ledger: [sampleLine('l-kira', 'Kira', 12000, 'user-elif', userId)],
   ),
   FakeGroup(
     id: 'group-merkez',
@@ -59,3 +65,27 @@ List<FakeGroup> buildSampleGroups(String userId) => [
 
 /// Invite code of "Merkez Yurdu", which the test user is not in yet.
 const sampleJoinCode = 'H3NB8W';
+
+/// An unpaid expense line of the Hesap defteri, dated today: [debtorId]
+/// owes [creditorId] [amountKurus] for [label].
+LedgerLine sampleLine(
+  String id,
+  String label,
+  int amountKurus,
+  String creditorId,
+  String debtorId, {
+  DateTime? date,
+  String part = 'all',
+}) => LedgerLine(
+  key: 'e:$id:$part',
+  kind: LedgerKind.expense,
+  date: date ?? DateTime.now(),
+  label: label,
+  amountKurus: amountKurus,
+  creditorId: creditorId,
+  debtorId: debtorId,
+  paid: false,
+  expenseId: id,
+  part: part,
+  createdBy: creditorId,
+);

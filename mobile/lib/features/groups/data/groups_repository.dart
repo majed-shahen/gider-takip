@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/debug_log.dart';
 import 'group.dart';
+import 'ledger.dart';
 
 /// Reads and changes the signed-in user's groups. The app uses
 /// [SupabaseGroupsRepository]; tests use a fake. Methods throw on error.
@@ -21,15 +22,35 @@ abstract class GroupsRepository {
   /// group you are already in changes nothing and returns its id too.
   Future<String> joinGroup(String inviteCode);
 
-  /// Records that [fromUserId] paid [toUserId] [amountKurus] ("Ödendi"), as
-  /// [createdBy] (who must be one of the two; RLS, 0004).
-  Future<void> addSettlement({
+  /// Hesap defteri (task 42, 0022): what each other member of [groupId]
+  /// owes me (+) or I owe them (−), by user id (my_pair_balances).
+  Future<Map<String, int>> fetchPairBalances(String groupId);
+
+  /// Every line between me and [otherId] in [groupId] (group_ledger).
+  Future<List<LedgerLine>> fetchLedger(String groupId, String otherId);
+
+  /// ✓ on a line; only the person who is owed (set_line_paid).
+  Future<void> setLinePaid({
     required String groupId,
-    required String fromUserId,
-    required String toUserId,
-    required int amountKurus,
-    required String createdBy,
+    required String otherId,
+    required String lineKey,
+    required bool paid,
   });
+
+  /// "+ Satır ekle" (new when [id] is null) or an edit of my unpaid manual
+  /// line (save_ledger_entry). Returns its id.
+  Future<String> saveLedgerEntry({
+    String? id,
+    required String groupId,
+    required String otherId,
+    required bool iAmCreditor,
+    required int amountKurus,
+    required String note,
+    required DateTime date,
+  });
+
+  /// Deletes my unpaid manual line (delete_ledger_entry).
+  Future<void> deleteLedgerEntry(String id);
 
   /// The caller leaves the group (leave_group). From migration 0011 on the
   /// database refuses while their balance isn't 0 (settle_before_leaving).
@@ -90,21 +111,82 @@ class SupabaseGroupsRepository implements GroupsRepository {
   );
 
   @override
-  Future<void> addSettlement({
+  Future<Map<String, int>> fetchPairBalances(String groupId) =>
+      logErrors('GroupsRepository.fetchPairBalances', () async {
+        final rows = await _db.rpc(
+          'my_pair_balances',
+          params: {'p_group_id': groupId},
+        );
+        return {
+          for (final r in (rows as List).cast<Map<String, dynamic>>())
+            r['user_id'] as String: r['balance_kurus'] as int,
+        };
+      });
+
+  @override
+  Future<List<LedgerLine>> fetchLedger(String groupId, String otherId) =>
+      logErrors('GroupsRepository.fetchLedger', () async {
+        final rows = await _db.rpc(
+          'group_ledger',
+          params: {'p_group_id': groupId, 'p_other': otherId},
+        );
+        return [
+          for (final r in (rows as List).cast<Map<String, dynamic>>())
+            ledgerLineFromRow(r),
+        ];
+      });
+
+  @override
+  Future<void> setLinePaid({
     required String groupId,
-    required String fromUserId,
-    required String toUserId,
-    required int amountKurus,
-    required String createdBy,
+    required String otherId,
+    required String lineKey,
+    required bool paid,
   }) => logErrors(
-    'GroupsRepository.addSettlement',
-    () => _db.from('settlements').insert({
-      'group_id': groupId,
-      'from_user_id': fromUserId,
-      'to_user_id': toUserId,
-      'amount_kurus': amountKurus,
-      'created_by': createdBy,
-    }),
+    'GroupsRepository.setLinePaid',
+    () => _db.rpc(
+      'set_line_paid',
+      params: {
+        'p_group_id': groupId,
+        'p_other': otherId,
+        'p_line_key': lineKey,
+        'p_paid': paid,
+      },
+    ),
+  );
+
+  @override
+  Future<String> saveLedgerEntry({
+    String? id,
+    required String groupId,
+    required String otherId,
+    required bool iAmCreditor,
+    required int amountKurus,
+    required String note,
+    required DateTime date,
+  }) => logErrors(
+    'GroupsRepository.saveLedgerEntry',
+    () async => await _db.rpc(
+      'save_ledger_entry',
+      params: {
+        'p_id': id,
+        'p_group_id': groupId,
+        'p_other': otherId,
+        'p_i_am_creditor': iAmCreditor,
+        'p_amount_kurus': amountKurus,
+        'p_note': note,
+        // A plain date ("2026-12-13"), no time zone.
+        'p_entry_date':
+            '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+            '${date.day.toString().padLeft(2, '0')}',
+      },
+    ) as String,
+  );
+
+  @override
+  Future<void> deleteLedgerEntry(String id) => logErrors(
+    'GroupsRepository.deleteLedgerEntry',
+    () => _db.rpc('delete_ledger_entry', params: {'p_id': id}),
   );
 
   @override
@@ -254,6 +336,11 @@ String groupErrorMessage(Object error) => error is SettleBeforeLeaving
         'settle_before_leaving' => settleBeforeLeavingMessage,
         'only_owner_can_remove' => 'Üyeleri yalnızca grubu kuran çıkarabilir.',
         'only_payer_can_undo' => 'Bu faturayı yalnızca ödeyen geri alabilir.',
+        // Hesap defteri (0022).
+        'not_creditor' => 'Bu satırı yalnızca alacaklı olan işaretleyebilir.',
+        'line_paid' => 'Ödenmiş satır değiştirilemez.',
+        'not_entry_creator' => 'Bu satırı yalnızca ekleyen değiştirebilir.',
+        'member_not_in_group' => 'Bu kişi artık grubun üyesi değil.',
         'only_owner_edits_recurring' =>
           'Ortak tekrarlanan gideri yalnızca grup kurucusu değiştirebilir; '
               'ödeyen de grupta olmalı.',

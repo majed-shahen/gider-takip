@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'package:mobile/features/groups/data/group.dart';
 import 'package:mobile/features/groups/data/groups_repository.dart';
+import 'package:mobile/features/groups/data/ledger.dart';
 
 import 'fake_data_repositories.dart' show FakeCalls;
 
@@ -15,7 +16,9 @@ class FakeGroup {
     Map<String, int>? nets,
     Map<String, int>? monthPaid,
     Map<String, int>? monthOwed,
+    List<LedgerLine>? ledger,
   }) : members = List.of(members), // growable: joins add to it
+       ledger = ledger ?? [],
        nets = nets ?? {},
        monthPaid = monthPaid ?? {},
        monthOwed = monthOwed ?? {};
@@ -33,6 +36,10 @@ class FakeGroup {
 
   /// user id → this month's shares of group expenses.
   final Map<String, int> monthOwed;
+
+  /// Hesap defteri lines between any two members (group_ledger, 0022).
+  /// Tests keep them consistent with [nets].
+  final List<LedgerLine> ledger;
 
   bool hasCurrent(String userId) =>
       members.any((m) => m.userId == userId && m.isCurrent);
@@ -132,29 +139,121 @@ class FakeGroupsRepository with FakeCalls implements GroupsRepository {
     return group.id;
   }
 
-  /// Settlements recorded by [addSettlement], in order.
-  final settlements =
-      <({String groupId, String from, String to, int amount})>[];
+  int _nextEntry = 1;
+
+  List<LedgerLine> _between(FakeGroup g, String me, String other) => [
+    for (final l in g.ledger)
+      if ({l.creditorId, l.debtorId}.containsAll([me, other])) l,
+  ];
 
   @override
-  Future<void> addSettlement({
+  Future<Map<String, int>> fetchPairBalances(String groupId) async {
+    await before();
+    final me = _caller();
+    final group = _group(groupId);
+    return {
+      for (final m in group.members)
+        if (m.userId != me)
+          m.userId: pairBalance(_between(group, me, m.userId), me),
+    };
+  }
+
+  @override
+  Future<List<LedgerLine>> fetchLedger(String groupId, String otherId) async {
+    await before();
+    return _between(_group(groupId), _caller(), otherId);
+  }
+
+  @override
+  Future<void> setLinePaid({
     required String groupId,
-    required String fromUserId,
-    required String toUserId,
-    required int amountKurus,
-    required String createdBy,
+    required String otherId,
+    required String lineKey,
+    required bool paid,
   }) async {
     await before();
+    final me = _caller();
     final group = _group(groupId);
-    settlements.add((
-      groupId: groupId,
-      from: fromUserId,
-      to: toUserId,
-      amount: amountKurus,
-    ));
-    // Like group_balances: sent counts +, received counts −.
-    group.nets[fromUserId] = (group.nets[fromUserId] ?? 0) + amountKurus;
-    group.nets[toUserId] = (group.nets[toUserId] ?? 0) - amountKurus;
+    final i = group.ledger.indexWhere((l) => l.key == lineKey);
+    if (i < 0) throw const PostgrestException(message: 'line_not_found');
+    final line = group.ledger[i];
+    if (line.creditorId != me || line.kind == LedgerKind.payment) {
+      throw const PostgrestException(message: 'not_creditor');
+    }
+    if (line.paid == paid) return;
+    group.ledger[i] = line.copyWith(paid: paid);
+    // Like a linked settlement in group_balances (debtor sent, I received).
+    final amount = paid ? line.amountKurus : -line.amountKurus;
+    group.nets[line.debtorId] = (group.nets[line.debtorId] ?? 0) + amount;
+    group.nets[me] = (group.nets[me] ?? 0) - amount;
+  }
+
+  @override
+  Future<String> saveLedgerEntry({
+    String? id,
+    required String groupId,
+    required String otherId,
+    required bool iAmCreditor,
+    required int amountKurus,
+    required String note,
+    required DateTime date,
+  }) async {
+    await before();
+    final me = _caller();
+    final group = _group(groupId);
+    var key = 'm:entry-${_nextEntry++}';
+    if (id != null) {
+      final old = group.ledger.firstWhere((l) => l.entryId == id);
+      if (old.createdBy != me) {
+        throw const PostgrestException(message: 'not_entry_creator');
+      }
+      if (old.paid) throw const PostgrestException(message: 'line_paid');
+      _removeEntry(group, old);
+      key = old.key;
+    }
+    final line = LedgerLine(
+      key: key,
+      kind: LedgerKind.manual,
+      date: date,
+      label: note.trim(),
+      amountKurus: amountKurus,
+      creditorId: iAmCreditor ? me : otherId,
+      debtorId: iAmCreditor ? otherId : me,
+      paid: false,
+      entryId: key.substring(2),
+      createdBy: me,
+    );
+    group.ledger.add(line);
+    group.nets[line.creditorId] =
+        (group.nets[line.creditorId] ?? 0) + amountKurus;
+    group.nets[line.debtorId] = (group.nets[line.debtorId] ?? 0) - amountKurus;
+    return line.entryId!;
+  }
+
+  @override
+  Future<void> deleteLedgerEntry(String id) async {
+    await before();
+    final me = _caller();
+    for (final group in groups) {
+      for (final l in group.ledger) {
+        if (l.entryId != id) continue;
+        if (l.createdBy != me) {
+          throw const PostgrestException(message: 'not_entry_creator');
+        }
+        if (l.paid) throw const PostgrestException(message: 'line_paid');
+        _removeEntry(group, l);
+        return;
+      }
+    }
+    throw const PostgrestException(message: 'entry_not_found');
+  }
+
+  void _removeEntry(FakeGroup group, LedgerLine line) {
+    group.ledger.remove(line);
+    group.nets[line.creditorId] =
+        (group.nets[line.creditorId] ?? 0) - line.amountKurus;
+    group.nets[line.debtorId] =
+        (group.nets[line.debtorId] ?? 0) + line.amountKurus;
   }
 
   @override

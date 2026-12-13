@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0021). The last statement shows a table:
+-- run it once (after migrations 0001–0022). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -89,6 +89,10 @@ declare
   v_r9     uuid := gen_random_uuid();  -- 0018: personal-only receipt
   v_g7     uuid;     -- 0019: "TEST Ev 7" (A owner, B, C)
   v_code7  text;
+  v_g8     uuid;     -- 0022: "TEST Ev 8" (A owner, B)
+  v_code8  text;
+  v_e10    uuid;     -- 0022: A's group expense there
+  v_le     uuid;     -- 0022: B's manual ledger line
   v_e7     uuid;     -- 0019: A's custom receipt's group expense
   v_r10    uuid := gen_random_uuid();  -- 0019: receipt with "Kişi…" items
   v_r11    uuid := gen_random_uuid();  -- 0019: picks a non-member
@@ -2156,6 +2160,152 @@ begin
       'Bad reminder times refused (empty|4 times|duplicate|09:07)', 'refused|refused|refused|refused',
       coalesce(v, 'NULL')));
 
+    -- ---- 13o. Hesap defteri (0022) ---------------------------------------
+    -- "TEST Ev 8": A (owner) and B; C is an outsider. A pays "TEST Elektrik"
+    -- ₺10 split equally: B owes A ₺5 (one 'all' line).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g8 := public.create_group('TEST Ev 8');
+      select g.invite_code into v_code8 from public.groups g where g.id = v_g8;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code8);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      v_e10 := public.add_group_expense(v_g8, 'TEST Elektrik', 1000, v_market);
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select string_agg(l.kind || '|' || l.label || '|' || l.amount_kurus || '|'
+                        || (l.creditor_id = v_a)::text || '|' || l.paid::text, ',')
+      into v
+      from public.group_ledger(v_g8, v_a) l;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: B sees the line with A (kind|label|amount|A is owed|paid)',
+      'expense|TEST Elektrik|500|true|false', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.group_ledger(v_g8, v_a);
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: an outsider sees no lines', 'error: not_a_member', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.set_line_paid(v_g8, v_a, 'e:' || v_e10 || ':all', true);
+      v := 'marked';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: the debtor can''t mark their line paid', 'error: not_creditor', coalesce(v, 'NULL')));
+
+    -- Paid: B's net 0 and A's pair balance with B 0; unpaid again: −500.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.set_line_paid(v_g8, v_b, 'e:' || v_e10 || ':all', true);
+      select (select l.paid from public.group_ledger(v_g8, v_b) l)::text || '|'
+          || (select gb.net_kurus from public.group_balances gb where gb.group_id = v_g8 and gb.user_id = v_b)::text || '|'
+          || (select p.balance_kurus from public.my_pair_balances(v_g8) p where p.user_id = v_b)::text
+      into v;
+      perform public.set_line_paid(v_g8, v_b, 'e:' || v_e10 || ':all', false);
+      select v || '|'
+          || (select l.paid from public.group_ledger(v_g8, v_b) l)::text || '|'
+          || (select gb.net_kurus from public.group_balances gb where gb.group_id = v_g8 and gb.user_id = v_b)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: the creditor marks paid then unpaid (paid|B net|pair|paid|B net)',
+      'true|0|0|false|-500', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.settlements
+        (group_id, from_user_id, to_user_id, amount_kurus, created_by, expense_id, line_part)
+      values (v_g8, v_b, v_a, 500, v_b, v_e10, 'all');
+      v := 'inserted';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: a linked settlement can''t be inserted directly', 'error: row-level security', coalesce(v, 'NULL')));
+
+    -- B writes "Ben ona borçluyum ₺3"; A can't edit it. A's attempt has its
+    -- own inner block: a PL/pgSQL exception rolls back everything done in
+    -- the block that catches it, so with one block B's insert was undone
+    -- too and checks 146–147 found no entry.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_le := public.save_ledger_entry(null, v_g8, v_a, false, 300, 'TEST ödünç', current_date);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      begin
+        perform public.save_ledger_entry(v_le, v_g8, v_b, true, 999, 'TEST hack', current_date);
+        v := 'edited';
+      exception when others then v := 'ERROR: ' || sqlerrm;
+      end;
+    exception when others then v := 'ERROR (B''s save): ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: only the creator edits a manual line', 'error: not_entry_creator', coalesce(v, 'NULL')));
+
+    -- B owes A 500 (expense) + 300 (entry); B's pairs add up to B's net.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select gb.net_kurus from public.group_balances gb where gb.group_id = v_g8 and gb.user_id = v_b)::text || '|'
+          || (select sum(p.balance_kurus) from public.my_pair_balances(v_g8) p)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: a manual line moves the balance (B net|sum of B''s pairs)', '-800|-800', coalesce(v, 'NULL')));
+
+    -- A (owed) marks it paid; then B can neither edit nor delete it.
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.set_line_paid(v_g8, v_b, 'm:' || v_le, true);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      begin
+        perform public.save_ledger_entry(v_le, v_g8, v_a, false, 100, 'TEST', current_date);
+        out := out || 'edited'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        perform public.delete_ledger_entry(v_le);
+        out := out || 'deleted'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: a paid manual line can''t be edited or deleted', 'line_paid|line_paid', coalesce(v, 'NULL')));
+
+    -- The 0019 Kişi… receipt (TEST Ev 7): B's 3 lines (Ortak, Şampuan,
+    -- Pizza) add up to B's share 6322; C has only the Ortak line, 972.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text || '|' || sum(l.amount_kurus)::text into v
+      from public.group_ledger(v_g7, v_a) l where l.expense_id = v_e7;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      select v || '|' || count(*)::text || '|' || sum(l.amount_kurus)::text into v
+      from public.group_ledger(v_g7, v_a) l where l.expense_id = v_e7;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Ledger: a receipt''s lines add up to the share (B lines|sum|C lines|sum)',
+      '3|6322|1|972', coalesce(v, 'NULL')));
+
     -- ---- 14. Admin checks -----------------------------------------------
     begin
       reset role;
@@ -2166,7 +2316,7 @@ begin
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'RLS is on for every public table (on/total)', '18/18', coalesce(v, 'NULL')));
+      'RLS is on for every public table (on/total)', '19/19', coalesce(v, 'NULL')));
 
     begin
       reset role;

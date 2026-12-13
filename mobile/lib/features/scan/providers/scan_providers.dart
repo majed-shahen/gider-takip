@@ -226,11 +226,13 @@ class ScanController extends Notifier<ScanState> {
   /// when there are any). Throws if it couldn't be saved; the state then
   /// stays [ScanFound] and Kaydet can be tapped again.
   ///
-  /// [countedAt]: "Bu aya kaydet" (task 41), see ReceiptRepository.save.
+  /// [countedAt]: "Bu aya kaydet" (task 41), [sharedLabel]: "Ortak kısım
+  /// adı" (task 42), see ReceiptRepository.save.
   Future<void> save(
     ReceiptDraft draft, {
     String? groupId,
     DateTime? countedAt,
+    String? sharedLabel,
   }) async {
     final found = state;
     if (found is! ScanFound) return;
@@ -241,6 +243,7 @@ class ScanController extends Notifier<ScanState> {
       imagePath: found.imagePath,
       groupId: shared ? groupId : null,
       countedAt: countedAt,
+      sharedLabel: shared ? sharedLabel : null,
     );
     if (!ref.mounted) return;
     state = ScanSaved(

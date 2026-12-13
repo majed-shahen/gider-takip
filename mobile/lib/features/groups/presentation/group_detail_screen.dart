@@ -19,9 +19,9 @@ import '../../bills/providers/bills_providers.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/group.dart';
 import '../data/groups_repository.dart';
-import '../data/settle_up.dart';
 import '../providers/groups_providers.dart';
 import 'widgets/invite_code_card.dart';
+import 'widgets/ledger_format.dart';
 import 'widgets/member_avatars.dart';
 
 /// Grup detayı — docs/design/screens/GroupDetail.dc.html
@@ -159,9 +159,6 @@ class _GroupBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = details.currentMembers;
-    final transfers = simplifyDebts({
-      for (final b in details.balances) b.userId: b.netKurus,
-    });
     final isOwner = current.any((m) => m.userId == me && m.isOwner);
 
     return Column(
@@ -182,7 +179,7 @@ class _GroupBody extends ConsumerWidget {
         const SizedBox(height: _gap),
         _label('Hesaplaşma'),
         const SizedBox(height: _gap),
-        _TransfersCard(details: details, transfers: transfers, me: me),
+        _BalancesCard(details: details, me: me),
         const SizedBox(height: _gap),
         _label('Kim ne kadar ödedi?'),
         const SizedBox(height: _gap),
@@ -310,28 +307,33 @@ class _HeroCard extends ConsumerWidget {
   }
 }
 
-/// "Ahmet → sana ₺275 [Ödendi]" rows.
-class _TransfersCard extends ConsumerWidget {
-  const _TransfersCard({
-    required this.details,
-    required this.transfers,
-    required this.me,
-  });
+/// "Hesaplaşma" (task 42): every other member with the balance between us,
+/// person to person (no simplification): green "sana ₺X" (they owe me),
+/// red "senden ₺X" (I owe them), or "Hesap kapandı". A member who left is
+/// listed only while something is open. Tap: their Hesap defteri.
+class _BalancesCard extends ConsumerWidget {
+  const _BalancesCard({required this.details, required this.me});
 
   final GroupDetails details;
-  final List<Transfer> transfers;
   final String me;
 
   static const double _avatarSize = 36;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (transfers.isEmpty) {
+    final balancesState = ref.watch(pairBalancesProvider(details.group.id));
+    final balances = balancesState.value;
+    final others = [
+      for (final m in details.members)
+        if (m.userId != me && (m.isCurrent || (balances?[m.userId] ?? 0) != 0))
+          m,
+    ];
+    if (others.isEmpty) {
       return _Card(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Text(
-            'Herkes denk, ödenecek borç yok.',
+            'Henüz başka üye yok.',
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
         ),
@@ -340,8 +342,13 @@ class _TransfersCard extends ConsumerWidget {
     return _Card(
       child: Column(
         children: [
-          for (final (i, t) in transfers.indexed)
-            _row(context, ref, t, showDivider: i < transfers.length - 1),
+          for (final (i, m) in others.indexed)
+            _row(
+              context,
+              m,
+              balances?[m.userId],
+              showDivider: i < others.length - 1,
+            ),
         ],
       ),
     );
@@ -349,100 +356,53 @@ class _TransfersCard extends ConsumerWidget {
 
   Widget _row(
     BuildContext context,
-    WidgetRef ref,
-    Transfer t, {
+    GroupMember member,
+    int? balance, {
     required bool showDivider,
   }) {
-    final from = _memberName(details, t.fromUserId);
-    final fromIsMe = t.fromUserId == me;
-    final toIsMe = t.toUserId == me;
-    final bold = AppTextStyles.control.copyWith(fontWeight: FontWeight.w700);
-    // Only the receiver confirms a payment. The debtor may have left the
-    // group: 0011 accepts a payment with a former member.
-    final canConfirm = toIsMe && _isCurrent(details, me);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: showDivider
-          ? const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.divider)),
-            )
-          : null,
-      child: Row(
-        children: [
-          MemberAvatar(
-            name: fromIsMe ? _memberName(details, me) : from,
-            color: _colorOf(details, t.fromUserId),
-            size: _avatarSize,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
+    final settled = balance == 0;
+    final name = _memberName(details, member.userId);
+    return InkWell(
+      onTap: () =>
+          context.push(AppRoutes.ledgerPath(details.group.id, member.userId)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: showDivider
+            ? const BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.divider)),
+              )
+            : null,
+        child: Row(
+          children: [
+            MemberAvatar(
+              name: member.displayName,
+              color: _colorOf(details, member.userId),
+              size: _avatarSize,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                name,
                 style: AppTextStyles.control.copyWith(
-                  fontWeight: FontWeight.w400,
+                  fontWeight: FontWeight.w700,
+                  color: settled ? AppColors.primary : null,
                 ),
-                children: [
-                  TextSpan(text: fromIsMe ? 'Sen' : from, style: bold),
-                  TextSpan(
-                    text: toIsMe
-                        ? ' → sana '
-                        : ' → ${_memberName(details, t.toUserId)} ',
-                  ),
-                  TextSpan(
-                    text: formatKurusCompact(t.amountKurus),
-                    style: bold,
-                  ),
-                ],
               ),
             ),
-          ),
-          if (canConfirm)
-            OutlinedButton(
-              onPressed: () => _confirmPaid(context, ref, t, from),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, _avatarSize),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.segmentRadius),
+            if (balance != null)
+              Text(
+                pairBalanceText(balance),
+                style: AppTextStyles.control.copyWith(
+                  fontWeight: settled ? FontWeight.w400 : FontWeight.w700,
+                  color: pairBalanceColor(balance),
                 ),
-                side: const BorderSide(color: AppColors.primary, width: 1.5),
-                textStyle: AppTextStyles.label,
               ),
-              child: const Text('Ödendi'),
-            ),
-        ],
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+          ],
+        ),
       ),
     );
-  }
-
-  Future<void> _confirmPaid(
-    BuildContext context,
-    WidgetRef ref,
-    Transfer t,
-    String from,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final amount = formatKurusCompact(t.amountKurus);
-    final confirmed = await showConfirmDialog(
-      context,
-      title: '$from sana $amount ödedi mi?',
-      message: 'Ödeme kaydedilir ve bakiyeler güncellenir.',
-      action: 'Ödendi',
-    );
-    if (!confirmed) return;
-    try {
-      await ref
-          .read(myGroupsProvider.notifier)
-          .settle(
-            groupId: details.group.id,
-            fromUserId: t.fromUserId,
-            amountKurus: t.amountKurus,
-          );
-      _showMessage(messenger, '$from ile hesaplaştınız: $amount');
-    } catch (error) {
-      _showMessage(messenger, groupErrorMessage(error));
-    }
   }
 }
 
@@ -645,9 +605,6 @@ String _memberName(GroupDetails details, String userId) {
   }
   return 'Ayrılan üye';
 }
-
-bool _isCurrent(GroupDetails details, String userId) =>
-    details.currentMembers.any((m) => m.userId == userId);
 
 /// The same color as on the member's avatar elsewhere (by position among the
 /// current members); grey for someone who left.

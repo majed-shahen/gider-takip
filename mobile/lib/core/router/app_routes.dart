@@ -25,6 +25,10 @@ abstract final class AppRoutes {
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
 
+  /// Hesap defteri with [userId] in [groupId] (task 42).
+  static String ledgerPath(String groupId, String userId) =>
+      '/groups/$groupId/ledger/$userId';
+
   /// The detail of a saved receipt (Geçmiş / Home → tap a receipt). With
   /// [expenseId], the tapped side can be deleted there (Sil).
   static String receiptDetailPath(String receiptId, {String? expenseId}) =>

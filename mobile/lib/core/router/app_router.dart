@@ -13,6 +13,7 @@ import '../../features/categories/presentation/categories_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/groups/presentation/group_detail_screen.dart';
+import '../../features/groups/presentation/ledger_screen.dart';
 import '../../features/groups/presentation/groups_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
@@ -123,6 +124,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => GroupDetailScreen(
                       groupId: state.pathParameters['groupId']!,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'ledger/:userId',
+                        builder: (context, state) => LedgerScreen(
+                          groupId: state.pathParameters['groupId']!,
+                          otherId: state.pathParameters['userId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

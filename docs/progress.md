@@ -248,6 +248,14 @@ the app's camera takes full-size photos. No more prompt changes for now.
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 
+0000. Task 42 (after 0021): run 0022 in the SQL editor, then `rls_check.sql` (expected
+   **151 / 151**; the "RLS is on" check now expects 19 tables). No function redeploy. Build and
+   install the APK. Phone test with 2 accounts in one house: scan a receipt with an "Ortak kısım
+   adı" and one "Kişi…" item → Ortak Ev shows "sana / senden" per member on both phones → tap a
+   member → the Hesap defteri lists "BİM (name)" and the item line. Only the creditor can tick ✓;
+   the balance drops and the line dims. "+ Satır ekle" (Ben ona borçluyum) appears on both phones.
+   "Gruptan ayrıl" is still refused until the balance is 0.
+
 000. Task 40 (after 0020): run 0021 in the SQL editor, then `rls_check.sql` (expected 142 / 142).
    No function redeploy. Build and install the APK. Phone test: Profil → turn "Son ödeme günü
    hatırlat" off and on → notification permission → Android's battery dialog → (Xiaomi, Samsung…)
