@@ -1,4 +1,5 @@
 import '../../../core/models/expense_category.dart';
+import 'receipt_math.dart';
 import 'scanned_receipt.dart';
 
 /// A receipt that is already saved (public.receipts + its items), for the
@@ -9,7 +10,8 @@ class SavedReceipt {
     required this.receipt,
     this.imagePath,
     this.groupId,
-    this.groupMemberIds = const {},
+    this.payerId,
+    this.groupShares = const {},
   });
 
   final ScannedReceipt receipt;
@@ -17,9 +19,30 @@ class SavedReceipt {
   /// The group of the receipt's group expense, if it has one.
   final String? groupId;
 
-  /// Everyone with a share in that group expense: the members when it was
-  /// saved. A "Kişi…" item for all of them is shown as "Ortak".
-  final Set<String> groupMemberIds;
+  /// Who paid the receipt (the group expense's creator); null without a
+  /// group expense.
+  final String? payerId;
+
+  /// The group expense's saved shares (user id → kuruş): every member when
+  /// it was saved, 0 for those on no item.
+  final Map<String, int> groupShares;
+
+  /// Everyone with a share row. A "Kişi…" item for all of them is shown as
+  /// "Ortak".
+  Set<String> get groupMemberIds => groupShares.keys.toSet();
+
+  /// What each person pays for this receipt, as saved: their group share,
+  /// plus the Ben part (after its discount) for the payer. Empty without a
+  /// group expense.
+  Map<String, int> get personTotals {
+    final payer = payerId;
+    if (payer == null) return const {};
+    final mine = splitReceipt(
+      receipt.items,
+      discountKurus: receipt.discountKurus,
+    ).mineKurus;
+    return {...groupShares, payer: (groupShares[payer] ?? 0) + mine};
+  }
 
   /// The photo in the private receipts bucket, if one was kept.
   final String? imagePath;
@@ -42,9 +65,11 @@ SavedReceipt savedReceiptFromRow(Map<String, dynamic> row) {
   return SavedReceipt(
     imagePath: row['image_path'] as String?,
     groupId: groupExpense?['group_id'] as String?,
-    groupMemberIds: {
+    payerId: groupExpense?['user_id'] as String?,
+    groupShares: {
       for (final s in groupExpense?['expense_shares'] as List<dynamic>? ?? [])
-        (s as Map<String, dynamic>)['user_id'] as String,
+        (s as Map<String, dynamic>)['user_id'] as String:
+            s['share_kurus'] as int,
     },
     receipt: ScannedReceipt(
       status: ScanStatus.ok,

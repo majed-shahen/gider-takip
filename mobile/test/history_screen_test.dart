@@ -135,16 +135,18 @@ void main() {
       expect(find.text('Fiş indirimi'), findsOneWidget);
       expect(find.text('−₺6,00'), findsOneWidget);
       expect(find.text('Toplam'), findsOneWidget);
-      // The discount (₺6) splits 2 : 4 between Ben and Ortak.
-      expect(_amountLine('Sadece bana', '₺28,00'), findsOneWidget);
-      expect(_amountLine('Ortak', '₺56,00'), findsOneWidget);
-      // ₺28,00 + my third of ₺56,00 (₺18,66, +2 kuruş leftover as payer).
-      expect(_amountLine('Toplam payın', '₺46,68'), findsOneWidget);
+      // The discount (₺6) splits 2 : 4 between Ben (₺28) and Ortak (₺56).
+      // Per person: me ₺28,00 + my third of ₺56,00 (₺18,66, +2 kuruş
+      // leftover as payer); Ahmet and Yusuf ₺18,66 each.
+      expect(_amountLine('Sen', '₺46,68'), findsOneWidget);
+      expect(_amountLine('Ahmet', '₺18,66'), findsOneWidget);
+      expect(_amountLine('Yusuf', '₺18,66'), findsOneWidget);
+      expect(find.text('Sadece bana'), findsNothing);
       expect(find.text('Benim payım'), findsNothing);
       await tester.ensureVisible(find.text('Bütçene etkisi'));
       expect(find.text('Bütçene etkisi'), findsOneWidget);
-      // Bütçene etkisi adds up to Toplam payın: Market ₺28,00, Temizlik ₺18,68.
-      expect(find.text('₺28,00'), findsNWidgets(2));
+      // Bütçene etkisi adds up to my ₺46,68: Market ₺28,00, Temizlik ₺18,68.
+      expect(find.text('₺28,00'), findsOneWidget);
       expect(find.text('₺18,68'), findsOneWidget);
 
       // No signed link (the fake answers null): the photo just hides.
@@ -180,9 +182,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_amountLine('Toplam', '₺30,00'), findsOneWidget);
-      expect(find.text('Sadece bana'), findsNothing);
+      expect(find.text('Sen'), findsNothing);
       expect(find.text('Ortak'), findsNothing);
-      expect(find.text('Toplam payın'), findsNothing);
     });
 
     testWidgets('a row without a saved receipt opens nothing', (tester) async {
@@ -203,7 +204,6 @@ Finder _amountLine(String label, String amount) => find.ancestor(
   matching: find.byWidgetPredicate(
     (w) =>
         w is Row &&
-        w.children.length == 2 &&
         w.children.last is Text &&
         (w.children.last as Text).data == amount,
   ),

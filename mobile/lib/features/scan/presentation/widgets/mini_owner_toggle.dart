@@ -6,7 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 /// The compact "Ben | Ortak | Kişi…" switch on each Tarama Sonucu row
 /// (ScanResult.dc.html): the selected side is filled, dark for "Ben",
 /// green for "Ortak" and dark green for "Kişi…" (task 38: chosen members,
-/// shown as "2 kişi").
+/// shown as "Ahmet" or "2 kişi").
 ///
 /// "Ortak" and "Kişi…" items need a group (docs/database.md, decision 2).
 /// Without [onChanged] (no group) both are dimmed and tapping them calls
@@ -17,15 +17,16 @@ class MiniOwnerToggle extends StatelessWidget {
     required this.shared,
     required this.onChanged,
     required this.onDisabledTap,
-    this.peopleCount,
+    this.peopleLabel,
     this.onPeople,
   });
 
   /// The item is "Ortak" or "Kişi…".
   final bool shared;
 
-  /// "Kişi…": how many people the item is for. Null for Ben / Ortak.
-  final int? peopleCount;
+  /// "Kişi…": who the item is for ("Ahmet", "2 kişi"). Null for Ben /
+  /// Ortak.
+  final String? peopleLabel;
 
   /// Called with the new value; null when "Ortak" can't be chosen.
   final ValueChanged<bool>? onChanged;
@@ -37,6 +38,10 @@ class MiniOwnerToggle extends StatelessWidget {
   static const double _trackRadius = 10;
   static const double _segmentRadius = 8;
   static const double _disabledOpacity = 0.5;
+
+  /// The "Kişi…" segment's text width: the same for "Kişi…", "Ahmet" or
+  /// "Abdurrahman" (cut with …), so the toggle never changes size.
+  static const double peopleLabelWidth = 56;
 
   @override
   Widget build(BuildContext context) {
@@ -58,17 +63,18 @@ class MiniOwnerToggle extends StatelessWidget {
           ),
           _segment(
             'Ortak',
-            selected: shared && peopleCount == null,
+            selected: shared && peopleLabel == null,
             fill: AppColors.primary,
             enabled: onChanged != null,
             onTap: onChanged == null ? onDisabledTap : () => onChanged(true),
           ),
           _segment(
-            peopleCount == null ? 'Kişi…' : '$peopleCount kişi',
-            selected: peopleCount != null,
+            peopleLabel ?? 'Kişi…',
+            selected: peopleLabel != null,
             fill: AppColors.primaryDark,
             enabled: onChanged != null,
             onTap: onChanged == null ? onDisabledTap : onPeople,
+            width: peopleLabelWidth,
           ),
         ],
       ),
@@ -81,9 +87,14 @@ class MiniOwnerToggle extends StatelessWidget {
     required Color fill,
     bool enabled = true,
     VoidCallback? onTap,
+    double? width,
   }) {
-    final text = Text(
+    final Widget text = Text(
       label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
       style: AppTextStyles.small.copyWith(
         fontWeight: selected ? FontWeight.w700 : null,
         color: selected ? AppColors.surface : null,
@@ -106,7 +117,7 @@ class MiniOwnerToggle extends StatelessWidget {
                     borderRadius: BorderRadius.circular(_segmentRadius),
                   )
                 : null,
-            child: text,
+            child: width == null ? text : SizedBox(width: width, child: text),
           ),
         ),
       ),

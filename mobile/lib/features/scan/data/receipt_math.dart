@@ -1,5 +1,6 @@
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/money_format.dart';
+import '../../groups/data/equal_split.dart';
 import 'scanned_receipt.dart';
 
 /// Do the items add up to the printed "TOPLAM"?
@@ -173,6 +174,39 @@ Map<String, int> customReceiptShares(
   final given = shares.values.fold(0, (a, b) => a + b);
   shares[payerId] = (shares[payerId] ?? 0) + groupKurus - given;
   return shares;
+}
+
+/// What each member pays for this receipt, in [memberIds] order: the
+/// payer ([payerId]) the Ben part plus their share of the group part, the
+/// others their share (0 when on no item). The same numbers save_receipt
+/// saves: an equal split (0011, leftover to the payer) or, with "Kişi…"
+/// items, [customReceiptShares] (0019). Adds up to what the receipt costs.
+Map<String, int> receiptPersonTotals(
+  List<ScannedItem> items, {
+  required int discountKurus,
+  required String payerId,
+  required List<String> memberIds,
+}) {
+  final split = splitReceipt(items, discountKurus: discountKurus);
+  final totals = {for (final id in memberIds) id: 0};
+  void add(String id, int kurus) => totals[id] = (totals[id] ?? 0) + kurus;
+  if (split.sharedKurus > 0 && memberIds.isNotEmpty) {
+    if (items.any((i) => i.sharedWith != null)) {
+      customReceiptShares(
+        items,
+        discountKurus: discountKurus,
+        payerId: payerId,
+        memberIds: memberIds,
+      ).forEach(add);
+    } else {
+      final equal = equalSplit(split.sharedKurus, memberIds.length);
+      for (final id in memberIds) {
+        add(id, id == payerId ? equal.payer : equal.each);
+      }
+    }
+  }
+  add(payerId, split.mineKurus);
+  return totals;
 }
 
 /// The items as `save_receipt` (0010) expects them in its `p_items` jsonb.

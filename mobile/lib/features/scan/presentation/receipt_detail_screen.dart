@@ -21,11 +21,11 @@ import '../../expenses/presentation/widgets/expense_detail_sheet.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/data/group.dart';
 import '../../groups/providers/groups_providers.dart';
-import '../data/receipt_math.dart';
 import '../data/saved_receipt.dart';
 import '../data/scanned_receipt.dart';
 import '../providers/scan_providers.dart';
 import 'widgets/category_tag.dart';
+import 'widgets/person_totals.dart';
 import 'widgets/receipt_photo_viewer.dart';
 
 /// Everything about a saved receipt (Geçmiş or Home → tap a receipt row):
@@ -127,14 +127,9 @@ class _Content extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final receipt = saved.receipt;
-    final split = splitReceipt(
-      receipt.items,
-      discountKurus: receipt.discountKurus,
-    );
-    final hasShared = receipt.items.any((i) => i.shared);
     final imagePath = saved.imagePath;
     final parts = _myCategoryParts(ref, receiptId);
-    final myTotal = parts.values.fold(0, (sum, kurus) => sum + kurus);
+    final persons = saved.personTotals;
     final me = ref.watch(authProvider)?.id;
     final group = groupById(
       ref.watch(myGroupsProvider).value ?? const [],
@@ -172,20 +167,23 @@ class _Content extends ConsumerWidget {
           amount: formatKurus(receipt.totalKurus),
           strong: true,
         ),
-        // With Ortak items: what is only mine, the shared part, and my
-        // whole share (only mine + my share of Ortak = Bütçene etkisi).
-        if (hasShared) ...[
-          _AmountLine(
-            label: 'Sadece bana',
-            amount: formatKurus(split.mineKurus),
+        // With a group side (task 38): what each person pays, as saved,
+        // me first. "Toplam" is right above, so no second one.
+        if (persons.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          PersonTotals(
+            showTotal: false,
+            rows: [
+              if (persons[me] case final mine?) ('Sen', mine),
+              // In the group's member order; unknown ids (I left) last.
+              for (final m in group?.members ?? const <GroupMember>[])
+                if (m.userId != me && persons.containsKey(m.userId))
+                  (m.displayName, persons[m.userId]!),
+              for (final e in persons.entries)
+                if (e.key != me && group?.memberOf(e.key) == null)
+                  ('Üye', e.value),
+            ],
           ),
-          _AmountLine(label: 'Ortak', amount: formatKurus(split.sharedKurus)),
-          if (parts.isNotEmpty)
-            _AmountLine(
-              label: 'Toplam payın',
-              amount: formatKurus(myTotal),
-              strong: true,
-            ),
         ],
         _CategoryParts(parts: parts),
       ],

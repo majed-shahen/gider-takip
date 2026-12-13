@@ -802,7 +802,18 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
     if (s == null) {
       throw const PostgrestException(message: 'not found', code: 'PGRST116');
     }
-    return SavedReceipt(receipt: s.receipt, imagePath: s.imagePath);
+    // The group expense of this receipt, like the embedded
+    // expenses(group_id, user_id, expense_shares(...)).
+    final group = _expenses.groupRows
+        .where((g) => g.expense.receiptId == receiptId)
+        .firstOrNull;
+    return SavedReceipt(
+      receipt: s.receipt,
+      imagePath: s.imagePath,
+      groupId: group?.expense.groupId,
+      payerId: group?.paidBy,
+      groupShares: group == null ? const {} : Map.of(group.shares),
+    );
   }
 
   @override

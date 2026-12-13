@@ -9,6 +9,7 @@ import 'package:mobile/core/widgets/owner_toggle.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
 import 'package:mobile/features/scan/presentation/scan_result_screen.dart';
 import 'package:mobile/features/scan/presentation/scan_screen.dart';
+import 'package:mobile/features/scan/presentation/widgets/mini_owner_toggle.dart';
 import 'package:mobile/features/scan/presentation/widgets/receipt_item_sheet.dart';
 import 'package:mobile/features/scan/presentation/widgets/receipt_photo_viewer.dart';
 import 'package:mobile/features/scan/providers/scan_providers.dart';
@@ -60,6 +61,17 @@ Future<void> _tapText(WidgetTester tester, String text) async {
   await tester.tap(find.text(text));
   await tester.pumpAndSettle();
 }
+
+/// A PersonTotals row: [label] and [amount] side by side.
+Finder _personLine(String label, String amount) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w is Row &&
+        w.children.last is Text &&
+        (w.children.last as Text).data == amount,
+  ),
+);
 
 /// Taps Geri (scrolled into view first: the header scrolls with the list).
 Future<void> _back(WidgetTester tester) async {
@@ -441,6 +453,18 @@ void main() {
     tester,
   ) async {
     final backend = await _openResult(tester);
+    // The chip on the item row, and the checkbox in the picker ("Ahmet"
+    // is also a person row under the items).
+    final ahmetChip = find.descendant(
+      of: find.byType(MiniOwnerToggle),
+      matching: find.text('Ahmet'),
+    );
+    Future<void> pickAhmet() async {
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Ahmet'));
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Tamam');
+    }
+
     Future<void> tapFirstKisi() async {
       await tester.ensureVisible(find.text('Kişi…').first);
       await tester.pumpAndSettle();
@@ -455,21 +479,25 @@ void main() {
 
     // Ekmek (₺15,00) only for Ahmet: my part of it is ₺0.
     await tapFirstKisi();
-    await _tapText(tester, 'Ahmet');
-    await _tapText(tester, 'Tamam');
-    expect(find.text('1 kişi'), findsOneWidget);
+    await pickAhmet();
+    // One person: their name on the chip.
+    expect(ahmetChip, findsOneWidget);
     expect(
       find.text('Kuzeykent Evi · 3 kişi · toplam payın ₺365,05'),
       findsOneWidget,
     );
+    // Per person: me the Ben items (₺365,05), Ahmet Ekmek, Yusuf nothing.
+    expect(_personLine('Sen', '₺365,05'), findsOneWidget);
+    expect(_personLine('Ahmet', '₺15,00'), findsOneWidget);
+    expect(_personLine('Yusuf', '₺0,00'), findsOneWidget);
+    expect(_personLine('Toplam', '₺380,05'), findsOneWidget);
 
     // Another group: Ahmet isn't in it, Ekmek goes back to Ortak.
     await _tapText(tester, 'Yurt · Oda 204');
-    expect(find.text('1 kişi'), findsNothing);
+    expect(ahmetChip, findsNothing);
     await _tapText(tester, 'Kuzeykent Evi');
     await tapFirstKisi();
-    await _tapText(tester, 'Ahmet');
-    await _tapText(tester, 'Tamam');
+    await pickAhmet();
 
     await _tapText(tester, 'Kaydet ve böl');
     await _afterClose(tester);

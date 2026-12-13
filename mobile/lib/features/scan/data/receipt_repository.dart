@@ -137,7 +137,8 @@ class SupabaseReceiptRepository implements ReceiptRepository {
             .from('receipts')
             .select(
               'merchant_name, purchased_at, total_kurus, discount_kurus, '
-              'image_path, expenses(badge, group_id, expense_shares(user_id)), '
+              'image_path, '
+              'expenses(badge, group_id, user_id, expense_shares(user_id, share_kurus)), '
               'receipt_items(position, name, quantity, total_kurus, '
               'is_shared, shared_with, categories(key))',
             )

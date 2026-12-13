@@ -15,7 +15,6 @@ import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/merchant_logo.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
-import '../../groups/data/equal_split.dart';
 import '../../groups/data/group.dart';
 import '../../groups/data/groups_repository.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -28,6 +27,7 @@ import '../data/scanned_receipt.dart';
 import '../providers/scan_providers.dart';
 import 'widgets/category_tag.dart';
 import 'widgets/mini_owner_toggle.dart';
+import 'widgets/person_totals.dart';
 import 'widgets/receipt_info_sheet.dart';
 import 'widgets/receipt_item_sheet.dart';
 import 'widgets/receipt_photo_viewer.dart';
@@ -293,7 +293,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       const SizedBox(height: _gap),
                       _itemList(draft),
                       const SizedBox(height: _gap),
-                      _SplitSummary(draft: draft),
+                      _summary(draft),
                       if (draft.hasShared) _groupSection(draft),
                     ],
                   ),
@@ -347,6 +347,41 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         ),
       ],
     );
+  }
+
+  /// With a group: what each member pays for this receipt (task 38), me
+  /// first. Without one (no shared items, or no group picked yet): "Benim
+  /// payım / Ortak".
+  Widget _summary(ReceiptDraft draft) {
+    final group = _sharedGroup(draft);
+    final me = ref.read(authProvider)?.id;
+    if (group == null || me == null) return _SplitSummary(draft: draft);
+    final members = group.currentMembers;
+    final totals = receiptPersonTotals(
+      draft.items,
+      discountKurus: draft.discountKurus,
+      payerId: me,
+      memberIds: [for (final m in members) m.userId],
+    );
+    return PersonTotals(
+      rows: [
+        ('Sen', totals[me] ?? 0),
+        for (final m in members)
+          if (m.userId != me) (m.displayName, totals[m.userId] ?? 0),
+      ],
+    );
+  }
+
+  /// The "Kişi…" chip of [item]: one person's first name ("Sen" for me),
+  /// or "2 kişi". Null when the item isn't "Kişi…".
+  String? _peopleLabel(ScannedItem item) {
+    final people = item.sharedWith;
+    if (people == null) return null;
+    if (people.length != 1) return '${people.length} kişi';
+    final id = people.single;
+    if (id == ref.read(authProvider)?.id) return 'Sen';
+    final name = chosenGroup(_groups, _groupId)?.memberOf(id)?.displayName;
+    return name == null ? '1 kişi' : name.split(' ').first;
   }
 
   /// With "Ortak" items: "Hangi grup?" (two or more groups) and the line
@@ -403,6 +438,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                   ? null
                   : (shared) => _update(_draft!.setShared(i, shared)),
               onPeople: () => _pickPeople(i),
+              peopleLabel: _peopleLabel(item),
               onSharedDisabledTap: _explainShared,
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.divider),
@@ -423,19 +459,14 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
 /// part: split equally in [group] (leftover kuruş to me as the payer, like
 /// add_group_expense), or with "Kişi…" items by customReceiptShares.
 int myReceiptShare(ReceiptDraft draft, GroupDetails group, String? me) {
-  final split = draft.split;
-  if (split.sharedKurus == 0) return split.mineKurus;
-  if (draft.hasPeople && me != null) {
-    final shares = customReceiptShares(
-      draft.items,
-      discountKurus: draft.discountKurus,
-      payerId: me,
-      memberIds: [for (final m in group.currentMembers) m.userId],
-    );
-    return split.mineKurus + (shares[me] ?? 0);
-  }
-  return split.mineKurus +
-      equalSplit(split.sharedKurus, group.currentMembers.length).payer;
+  if (me == null) return draft.split.mineKurus;
+  return receiptPersonTotals(
+        draft.items,
+        discountKurus: draft.discountKurus,
+        payerId: me,
+        memberIds: [for (final m in group.currentMembers) m.userId],
+      )[me] ??
+      0;
 }
 
 /// Badge · shop · date and item count · total. Tap to edit shop and date.
@@ -599,12 +630,14 @@ class _ItemRow extends StatelessWidget {
     required this.onTap,
     required this.onSharedChanged,
     required this.onPeople,
+    required this.peopleLabel,
     required this.onSharedDisabledTap,
   });
 
   final ScannedItem item;
   final VoidCallback onTap;
   final VoidCallback onPeople;
+  final String? peopleLabel;
 
   /// Null: "Ortak" can't be chosen (no group).
   final ValueChanged<bool>? onSharedChanged;
@@ -653,7 +686,7 @@ class _ItemRow extends StatelessWidget {
               const SizedBox(width: 10),
               MiniOwnerToggle(
                 shared: item.shared,
-                peopleCount: item.sharedWith?.length,
+                peopleLabel: peopleLabel,
                 onChanged: onSharedChanged,
                 onPeople: onPeople,
                 onDisabledTap: onSharedDisabledTap,
