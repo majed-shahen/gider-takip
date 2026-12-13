@@ -6,10 +6,10 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
-import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../data/scanned_receipt.dart';
+import '../../../categories/presentation/widgets/category_picker.dart';
 
 /// What the item sheet returns (null: closed without a change).
 sealed class ItemSheetResult {
@@ -122,17 +122,10 @@ class _ReceiptItemSheetState extends State<ReceiptItemSheet> {
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
             label: 'Kategori',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final category in ExpenseCategory.values)
-                  CategoryChip(
-                    label: category.label,
-                    selected: category == _category,
-                    onTap: () => setState(() => _category = category),
-                  ),
-              ],
+            child: CategoryPicker(
+              choices: ExpenseCategory.builtIns,
+              selected: _category,
+              onSelected: (category) => setState(() => _category = category),
             ),
           ),
           const SizedBox(height: AppSpacing.sectionGap),

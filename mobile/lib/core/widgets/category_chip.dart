@@ -14,7 +14,8 @@ enum CategoryChipStyle {
 }
 
 /// Pill-shaped selectable chip, e.g. a category on Gider Ekle or a filter on
-/// Geçmiş. Set [onTap] to null to disable it.
+/// Geçmiş. Set [onTap] to null to disable it; [dimmed] only looks
+/// disabled but stays tappable (e.g. to explain why it can't be chosen).
 class CategoryChip extends StatelessWidget {
   const CategoryChip({
     super.key,
@@ -22,18 +23,21 @@ class CategoryChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.style = CategoryChipStyle.form,
+    this.dimmed = false,
   }) : _dashed = false;
 
   /// The "+ Yeni" style: dashed border, transparent background.
   const CategoryChip.add({super.key, required this.label, required this.onTap})
     : selected = false,
       style = CategoryChipStyle.form,
+      dimmed = false,
       _dashed = true;
 
   final String label;
   final bool selected;
   final VoidCallback? onTap;
   final CategoryChipStyle style;
+  final bool dimmed;
   final bool _dashed;
 
   static const double _borderWidth = 1.5;
@@ -117,8 +121,8 @@ class CategoryChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      enabled: onTap != null,
-      child: Opacity(opacity: onTap == null ? 0.6 : 1, child: chip),
+      enabled: onTap != null && !dimmed,
+      child: Opacity(opacity: onTap == null || dimmed ? 0.6 : 1, child: chip),
     );
   }
 }

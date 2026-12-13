@@ -1,72 +1,91 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/data/category_lookup.dart';
+import '../../../core/errors/error_messages.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/debug_log.dart';
 import 'budget_limit.dart';
 
-/// Reads and writes the signed-in user's category limits. The app uses
+/// Reads and writes the signed-in user's limits. The app uses
 /// [SupabaseBudgetRepository]; tests use a fake. Methods throw on error;
 /// the original error is logged in debug builds.
 abstract class BudgetRepository {
   /// The user's limits, oldest first (so the list order stays stable).
   Future<List<BudgetLimit>> fetch(String userId);
 
-  /// Adds the limit, or changes the amount of the existing one for that
-  /// category (one limit per category).
-  Future<void> upsert(String userId, BudgetLimit limit);
+  /// Creates ([BudgetLimit.id] empty) or edits a limit: amount, name and
+  /// categories. Returns its id. Fails when a category is already in
+  /// another limit (category_already_limited).
+  Future<String> save(String userId, BudgetLimit limit);
 
-  Future<void> remove(String userId, ExpenseCategory category);
+  Future<void> remove(String userId, String limitId);
 }
 
-/// public.budget_limits via PostgREST. Primary key (user_id, category_id);
-/// RLS (0004_rls.sql) lets a user reach only their own rows.
+/// public.budgets + budget_categories (0020). Read and deleted through
+/// RLS (owner only); written only through save_budget().
 class SupabaseBudgetRepository implements BudgetRepository {
   SupabaseBudgetRepository(this._db, this._categories);
 
   final SupabaseClient _db;
   final CategoryLookup _categories;
 
-  static const _table = 'budget_limits';
-
   @override
   Future<List<BudgetLimit>> fetch(String userId) =>
       logErrors('BudgetRepository.fetch', () async {
         final rows = await _db
-            .from(_table)
-            .select('limit_kurus, categories(key)')
+            .from('budgets')
+            .select('id, name, limit_kurus, budget_categories($categoryEmbed)')
             .eq('user_id', userId)
             .order('created_at');
         return [for (final row in rows) budgetLimitFromRow(row)];
       });
 
   @override
-  Future<void> upsert(String userId, BudgetLimit limit) =>
-      logErrors('BudgetRepository.upsert', () async {
-        // On conflict only limit_kurus changes; created_at stays, so an
-        // edited limit keeps its place in the list.
-        await _db.from(_table).upsert({
-          'user_id': userId,
-          'category_id': await _categories.idFor(limit.category),
-          'limit_kurus': limit.limitKurus,
-        }, onConflict: 'user_id,category_id');
+  Future<String> save(String userId, BudgetLimit limit) =>
+      logErrors('BudgetRepository.save', () async {
+        return await _db.rpc<String>(
+          'save_budget',
+          params: {
+            'p_id': limit.id.isEmpty ? null : limit.id,
+            'p_name': limit.name,
+            'p_limit_kurus': limit.limitKurus,
+            'p_category_ids': [
+              for (final c in limit.categories) await _categories.idFor(c),
+            ],
+          },
+        );
       });
 
   @override
-  Future<void> remove(String userId, ExpenseCategory category) =>
+  Future<void> remove(String userId, String limitId) =>
       logErrors('BudgetRepository.remove', () async {
         await _db
-            .from(_table)
+            .from('budgets')
             .delete()
             .eq('user_id', userId)
-            .eq('category_id', await _categories.idFor(category));
+            .eq('id', limitId);
       });
 }
 
+/// A budgets row with embedded `budget_categories(categories(…))`.
 BudgetLimit budgetLimitFromRow(Map<String, dynamic> row) {
-  final category = row['categories'] as Map<String, dynamic>?;
+  final links = row['budget_categories'] as List<dynamic>? ?? const [];
   return BudgetLimit(
-    category: ExpenseCategory.fromKey(category?['key'] as String?),
+    id: row['id'] as String,
+    name: row['name'] as String?,
+    categories: sortCategories([
+      for (final link in links)
+        ExpenseCategory.fromRow(
+          (link as Map<String, dynamic>)['categories'] as Map<String, dynamic>?,
+        ),
+    ]),
     limitKurus: row['limit_kurus'] as int,
   );
 }
+
+/// Message for a failed limit save: a category already in another limit
+/// has its own text (someone else's device may have added it meanwhile).
+String budgetSaveErrorFor(Object error) =>
+    error.toString().contains('category_already_limited')
+    ? 'Bir kategori zaten başka bir limitte.'
+    : saveErrorMessageFor(error);

@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0019). The last statement shows a table:
+-- run it once (after migrations 0001–0020). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -92,6 +92,13 @@ declare
   v_e7     uuid;     -- 0019: A's custom receipt's group expense
   v_r10    uuid := gen_random_uuid();  -- 0019: receipt with "Kişi…" items
   v_r11    uuid := gen_random_uuid();  -- 0019: picks a non-member
+  v_cat    uuid;     -- 0020: A's custom category
+  v_bud    uuid;     -- 0020: A's combined limit (custom + Temizlik)
+  v_e8     uuid;     -- 0020: A's group expense in the custom category
+  v_e9     uuid;     -- 0020: A's personal expense in it
+  v_r12    uuid := gen_random_uuid();  -- 0020: receipt with an item in it
+  v_rec4   uuid;     -- 0020: recurring item in it
+  v_diger  uuid;     -- built-in "diger" category
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -117,6 +124,11 @@ begin
     begin
       reset role;
       select id into v_market from public.categories where key = 'market';
+      -- A real Market limit of A's would refuse the test one (0020).
+      delete from public.budgets b
+      where b.user_id = v_a
+        and exists (select 1 from public.budget_categories bc
+                    where bc.budget_id = b.id and bc.category_id = v_market);
 
       perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       set local role authenticated;
@@ -128,9 +140,7 @@ begin
       insert into public.expenses (user_id, title, amount_kurus, category_id)
       values (v_a, 'TEST A kişisel', 5000, v_market);
 
-      insert into public.budget_limits (user_id, category_id, limit_kurus)
-      values (v_a, v_market, 400000)
-      on conflict (user_id, category_id) do update set limit_kurus = excluded.limit_kurus;
+      perform public.save_budget(null, null, 400000, array[v_market]);
 
       -- A scanned receipt with one "Ortak" item. It is linked to the shared
       -- expense in step 8 (the path that had the recursion bug, see 0007).
@@ -173,7 +183,7 @@ begin
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
       set local role authenticated;
-      select count(*)::text into v from public.budget_limits where user_id = v_a;
+      select count(*)::text into v from public.budgets where user_id = v_a;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
@@ -1164,7 +1174,7 @@ begin
       select (select count(*) from public.expenses where user_id = v_b and group_id is null)::text || '|'
           || (select count(*) from public.bills where user_id = v_b and group_id is null)::text || '|'
           || (select count(*) from public.recurring_expenses where user_id = v_b and group_id is null)::text || '|'
-          || (select count(*) from public.budget_limits where user_id = v_b)::text || '|'
+          || (select count(*) from public.budgets where user_id = v_b)::text || '|'
           || (select count(*) from public.receipts where user_id = v_b)::text || '|'
           || (select monthly_income_kurus from public.profiles where id = v_b)::text
       into v_snap_b;
@@ -1178,8 +1188,11 @@ begin
       into v_snap_g;
       select count(*) into v_scans0 from public.receipt_scans where user_id = v_a;
       -- A has a personal budget limit, income and a personal bill to lose.
-      insert into public.budget_limits (user_id, category_id, limit_kurus)
-      values (v_a, v_ulasim, 50000)
+      with nb as (
+        insert into public.budgets (user_id, limit_kurus) values (v_a, 50000) returning id
+      )
+      insert into public.budget_categories (budget_id, user_id, category_id)
+      select nb.id, v_a, v_ulasim from nb
       on conflict do nothing;
       update public.profiles set monthly_income_kurus = 1000000 where id = v_a;
 
@@ -1191,7 +1204,7 @@ begin
       select (select count(*) from public.expenses where user_id = v_a and group_id is null)::text || '|'
           || (select count(*) from public.bills where user_id = v_a and group_id is null)::text || '|'
           || (select count(*) from public.recurring_expenses where user_id = v_a and group_id is null)::text || '|'
-          || (select count(*) from public.budget_limits where user_id = v_a)::text || '|'
+          || (select count(*) from public.budgets where user_id = v_a)::text || '|'
           || (select count(*) from public.receipts r where r.user_id = v_a and not exists (
                 select 1 from public.expenses e where e.receipt_id = r.id and e.group_id is not null))::text || '|'
           || (select monthly_income_kurus from public.profiles where id = v_a)::text || '|'
@@ -1209,7 +1222,7 @@ begin
       select (select count(*) from public.expenses where user_id = v_b and group_id is null)::text || '|'
           || (select count(*) from public.bills where user_id = v_b and group_id is null)::text || '|'
           || (select count(*) from public.recurring_expenses where user_id = v_b and group_id is null)::text || '|'
-          || (select count(*) from public.budget_limits where user_id = v_b)::text || '|'
+          || (select count(*) from public.budgets where user_id = v_b)::text || '|'
           || (select count(*) from public.receipts where user_id = v_b)::text || '|'
           || (select monthly_income_kurus from public.profiles where id = v_b)::text
       into v;
@@ -1870,6 +1883,196 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'C''s budget: only the Ortak item', 'temizlik:972', coalesce(v, 'NULL')));
 
+    -- ---- 13m. Custom categories + combined limits (0020) ---------------------
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_cat := public.save_category(null, '  TEST Kırtasiye ', 'school_outlined', 'kira');
+      select c.name || '|' || c.icon || '|' || c.color || '|' || (c.user_id = v_a)::text into v
+      from public.categories c where c.id = v_cat;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A creates a custom category (save_category, name trimmed)',
+      'TEST Kırtasiye|school_outlined|kira|true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.categories where id = v_cat;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot read A''s custom category', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.expenses (user_id, title, amount_kurus, category_id)
+      values (v_b, 'TEST B kırtasiye', 100, v_cat);
+      v := 'inserted';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot use A''s custom category in an expense', 'error: row-level security', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_category(null, 'test kırtasiye', 'school_outlined', 'kira');
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A''s duplicate name (other case) is refused', 'error: category_name_taken', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_category(null, 'market', 'school_outlined', 'kira');
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A built-in''s name (Market) is refused', 'error: category_name_taken', coalesce(v, 'NULL')));
+
+    -- Built-ins: edit and delete refused, a direct update changes nothing.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.save_category(v_market, 'TEST Market', 'school_outlined', 'kira');
+        v := 'saved';
+      exception when others then v := sqlerrm;
+      end;
+      begin
+        perform public.delete_category(v_market);
+        v := v || '|deleted';
+      exception when others then v := v || '|' || sqlerrm;
+      end;
+      update public.categories set name = 'TEST Market' where id = v_market;
+      get diagnostics v_rows = row_count;
+      v := v || '|' || v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Built-ins can''t be edited or deleted (save|delete|direct update rows)',
+      'category_not_found|category_not_found|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select id into v_temizlik from public.categories where key = 'temizlik';
+      v_bud := public.save_budget(null, null, 100000, array[v_cat, v_temizlik]);
+      select (select count(*) from public.budget_categories where budget_id = v_bud)::text || '|'
+          || (select coalesce(name, 'null') || '|' || limit_kurus from public.budgets where id = v_bud)
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A saves one limit for 2 categories (categories|name|amount)', '2|null|100000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (select count(*) from public.budgets where id = v_bud)::text || '|'
+          || (select count(*) from public.budget_categories where budget_id = v_bud)::text
+      into v;
+      delete from public.budgets where id = v_bud;
+      get diagnostics v_rows = row_count;
+      v := v || '|' || v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot read or delete A''s limit (budgets|categories|deleted)', '0|0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_budget(null, null, 1000, array[v_cat]);
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B cannot save a limit with A''s category', 'error: invalid_category', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_budget(null, null, 5000, array[v_temizlik]);
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'save_budget refuses a category already in a limit', 'error: category_already_limited', coalesce(v, 'NULL')));
+
+    -- The database itself (no function): a second limit row for Temizlik.
+    begin
+      reset role;
+      with nb as (
+        insert into public.budgets (user_id, limit_kurus) values (v_a, 5000) returning id
+      )
+      insert into public.budget_categories (budget_id, user_id, category_id)
+      select nb.id, v_a, v_temizlik from nb;
+      v := 'inserted';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'The DB refuses a category in two limits (primary key)', 'error: duplicate key', coalesce(v, 'NULL')));
+
+    -- A's group expense in the custom category (April 2020, ₺10 / 3):
+    -- B can't read the category, so B's budget counts it as Diğer.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_e8 := public.add_group_expense(v_g7, 'TEST ortak kırtasiye', 1000, v_cat, '2020-04-15 12:00+03');
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select string_agg(c.key || ':' || t.total_kurus, ',' order by c.key collate "C") into v
+      from public.monthly_category_totals t
+      join public.categories c on c.id = t.category_id
+      where t.month = '2020-04-01';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B''s budget shows A''s custom category as Diğer', 'diger:333', coalesce(v, 'NULL')));
+
+    -- delete_category: expenses (personal + group), the receipt item and the
+    -- recurring item move to Diğer; the limit keeps only Temizlik.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.expenses (user_id, title, amount_kurus, category_id, spent_at)
+      values (v_a, 'TEST kişisel kırtasiye', 500, v_cat, '2020-04-16 12:00+03')
+      returning id into v_e9;
+      insert into public.receipts (id, user_id, merchant_name, purchased_at, total_kurus)
+      values (v_r12, v_a, 'TEST Kırtasiyeci', '2020-04-16 12:00+03', 500);
+      insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id)
+      values (v_r12, 0, 'TEST Defter', 500, v_cat);
+      insert into public.recurring_expenses (user_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, 'TEST Kurs', 500, 5, v_cat)
+      returning id into v_rec4;
+
+      v := public.delete_category(v_cat)::text;
+
+      reset role;
+      select id into v_diger from public.categories where key = 'diger';
+      select v || '|'
+          || ((select count(*) from public.expenses where category_id = v_cat)
+              + (select count(*) from public.receipt_items where category_id = v_cat)
+              + (select count(*) from public.recurring_expenses where category_id = v_cat)
+              + (select count(*) from public.budget_categories where category_id = v_cat)
+              + (select count(*) from public.categories where id = v_cat))::text || '|'
+          || ((select count(*) from public.expenses where id in (v_e8, v_e9) and category_id = v_diger)
+              + (select count(*) from public.receipt_items where receipt_id = v_r12 and category_id = v_diger)
+              + (select count(*) from public.recurring_expenses where id = v_rec4 and category_id = v_diger))::text || '|'
+          || (select string_agg(c.key, ',') from public.budget_categories bc
+              join public.categories c on c.id = bc.category_id where bc.budget_id = v_bud)
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'delete_category: moved|refs left|now Diğer|limit keeps', '2|0|4|temizlik', coalesce(v, 'NULL')));
+
     -- ---- 14. Admin checks -----------------------------------------------
     begin
       reset role;
@@ -1880,7 +2083,7 @@ begin
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'RLS is on for every public table (on/total)', '17/17', coalesce(v, 'NULL')));
+      'RLS is on for every public table (on/total)', '18/18', coalesce(v, 'NULL')));
 
     begin
       reset role;

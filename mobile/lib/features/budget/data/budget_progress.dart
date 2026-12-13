@@ -12,17 +12,18 @@ const warningPercent = 80;
 
 enum BudgetLevel { ok, warning, exceeded }
 
-/// How much of one category's monthly limit has been spent.
+/// How much of one limit has been spent this month: the total of all its
+/// categories (task 39).
 class CategoryBudget {
-  const CategoryBudget({
-    required this.category,
-    required this.limitKurus,
-    required this.spentKurus,
-  });
+  const CategoryBudget({required this.limit, required this.spentKurus});
 
-  final ExpenseCategory category;
-  final int limitKurus;
+  final BudgetLimit limit;
   final int spentKurus;
+
+  int get limitKurus => limit.limitKurus;
+
+  /// "Market + Yeme-İçme" or the name the user gave it.
+  String get name => limit.displayName;
 
   /// Negative when the limit is exceeded.
   int get remainingKurus => limitKurus - spentKurus;
@@ -57,26 +58,29 @@ List<CategoryBudget> computeBudgetProgress(
   List<Expense> expenses,
   DateTime today,
 ) {
-  // My part of each expense per category: a receipt by its items'
-  // categories, my share of a group expense (Expense.categoryParts).
-  int spentIn(ExpenseCategory category) => expenses
-      .where((e) => e.date.year == today.year && e.date.month == today.month)
-      .fold(0, (sum, e) => sum + (e.categoryParts[category] ?? 0));
+  // My part of each expense per category this month: a receipt by its
+  // items' categories, my share of a group expense (Expense.categoryParts).
+  final spent = <ExpenseCategory, int>{};
+  for (final e in expenses) {
+    if (e.date.year != today.year || e.date.month != today.month) continue;
+    for (final MapEntry(key: c, value: kurus) in e.categoryParts.entries) {
+      spent[c] = (spent[c] ?? 0) + kurus;
+    }
+  }
 
   return [
     for (final limit in limits)
       CategoryBudget(
-        category: limit.category,
-        limitKurus: limit.limitKurus,
-        spentKurus: spentIn(limit.category),
+        limit: limit,
+        spentKurus: limit.categories.fold(0, (sum, c) => sum + (spent[c] ?? 0)),
       ),
   ];
 }
 
-/// Progress for one category, or null when it has no limit.
+/// Progress of the limit [c] belongs to, or null when it is in none.
 CategoryBudget? budgetFor(List<CategoryBudget> progress, ExpenseCategory c) {
   for (final b in progress) {
-    if (b.category == c) return b;
+    if (b.limit.contains(c)) return b;
   }
   return null;
 }
@@ -84,18 +88,19 @@ CategoryBudget? budgetFor(List<CategoryBudget> progress, ExpenseCategory c) {
 /// The banner at the top of Bütçe limitleri.
 class BudgetAlert {
   const BudgetAlert({
-    required this.category,
+    required this.name,
     required this.percent,
     required this.daysLeft,
   });
 
-  final ExpenseCategory category;
+  /// The limit's name, shown bold: "Market + Yeme-İçme".
+  final String name;
   final int percent;
 
   /// Days until the end of the month (0 on the last day).
   final int daysLeft;
 
-  /// Text after the bold category name:
+  /// Text after the bold limit name:
   /// " limitinin %86'sını kullandın. Ay bitimine 14 gün var."
   String get message {
     final days = daysLeft == 0
@@ -106,8 +111,8 @@ class BudgetAlert {
   }
 }
 
-/// The warning-level category with the highest percent, or null.
-/// Exceeded categories are already shown in red in their own card.
+/// The warning-level limit with the highest percent, or null.
+/// Exceeded limits are already shown in red in their own card.
 BudgetAlert? budgetAlert(List<CategoryBudget> progress, DateTime today) {
   CategoryBudget? top;
   for (final b in progress) {
@@ -119,20 +124,20 @@ BudgetAlert? budgetAlert(List<CategoryBudget> progress, DateTime today) {
   if (top == null) return null;
 
   return BudgetAlert(
-    category: top.category,
+    name: top.name,
     percent: top.percent,
     daysLeft: daysInMonth(today.year, today.month) - today.day,
   );
 }
 
-/// SnackBar text when an expense moved its category into warning or
-/// exceeded, e.g. "Yeme-İçme limitinin %86'sı kullanıldı". Null when the
-/// category has no limit, stays below 80 %, or was already at that level.
+/// SnackBar text when an expense moved its limit into warning or exceeded,
+/// e.g. "Yeme-İçme limitinin %86'sı kullanıldı". Null when the category has
+/// no limit, the limit stays below 80 %, or was already at that level.
 String? limitCrossedMessage(CategoryBudget? before, CategoryBudget? after) {
   if (after == null || after.level == BudgetLevel.ok) return null;
   if (before != null && before.level.index >= after.level.index) return null;
 
-  final name = after.category.label;
+  final name = after.name;
   return switch (after.level) {
     BudgetLevel.exceeded =>
       '$name limiti ${formatKurusCompact(-after.remainingKurus)} aşıldı',

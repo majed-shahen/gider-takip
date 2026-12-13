@@ -148,6 +148,11 @@ void main() {
     backend.notifications.permission = NotificationPermission.denied;
     await openProfile(tester, backend);
 
+    // Below the fold since Profil has the "Kategoriler" row (task 39).
+    await tester.scrollUntilVisible(
+      find.text('Telefon bildirimleri kapalı.'),
+      200,
+    );
     expect(find.text('Telefon bildirimleri kapalı.'), findsOneWidget);
     await tester.ensureVisible(find.text('İzin ver'));
     await tester.pumpAndSettle();
@@ -162,11 +167,13 @@ void main() {
 
   testWidgets('the MIUI hint shows on Xiaomi phones', (tester) async {
     await openProfile(tester, FakeBackend()..notifications.xiaomi = true);
+    await tester.scrollUntilVisible(find.text(xiaomiHint), 200);
     expect(find.text(xiaomiHint), findsOneWidget);
   });
 
   testWidgets('no MIUI hint on other phones', (tester) async {
     await openProfile(tester, FakeBackend());
+    await tester.scrollUntilVisible(find.text('Dil'), 200); // past the card
     expect(find.text(xiaomiHint), findsNothing);
   });
 

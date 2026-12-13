@@ -42,7 +42,7 @@ void main() {
 
   int marketSpent() => container
       .read(budgetProgressProvider)
-      .firstWhere((b) => b.category == ExpenseCategory.market)
+      .firstWhere((b) => b.limit.contains(ExpenseCategory.market))
       .spentKurus;
 
   test('a resume on the same day changes nothing', () {

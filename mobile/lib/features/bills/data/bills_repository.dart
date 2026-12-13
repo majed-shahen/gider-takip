@@ -59,7 +59,7 @@ class SupabaseBillsRepository implements BillsRepository {
       'company, period_month, image_path';
   static const _recurringColumns =
       'id, title, amount_kurus, day_of_month, group_id, payer_id, '
-      'categories(key)';
+      '$categoryEmbed';
 
   @override
   Future<List<Bill>> fetchBills(String userId) =>
@@ -256,7 +256,7 @@ RecurringExpense recurringFromRow(Map<String, dynamic> row) {
     title: row['title'] as String,
     amountKurus: row['amount_kurus'] as int,
     dayOfMonth: row['day_of_month'] as int,
-    category: ExpenseCategory.fromKey(category?['key'] as String?),
+    category: ExpenseCategory.fromRow(category),
     owner: row['group_id'] == null ? ExpenseOwner.me : ExpenseOwner.shared,
     groupId: row['group_id'] as String?,
     payerId: row['payer_id'] as String?,

@@ -11,6 +11,7 @@ import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/bank/providers/bank_providers.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/budget/providers/budget_providers.dart';
+import 'package:mobile/features/categories/providers/categories_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
 import 'package:mobile/features/notifications/providers/notification_providers.dart';
@@ -84,6 +85,7 @@ class FakeBackend {
     currentUserId: () => auth.currentUser?.id,
   );
   final budget = FakeBudgetRepository();
+  final categories = FakeCategoryRepository();
   late final receipts = FakeReceiptRepository(expenses);
   late final groups = FakeGroupsRepository(
     currentUserId: () => auth.currentUser?.id,
@@ -113,6 +115,7 @@ class FakeBackend {
     expenseRepositoryProvider.overrideWithValue(expenses),
     billsRepositoryProvider.overrideWithValue(bills),
     budgetRepositoryProvider.overrideWithValue(budget),
+    categoryRepositoryProvider.overrideWithValue(categories),
     receiptRepositoryProvider.overrideWithValue(receipts),
     groupsRepositoryProvider.overrideWithValue(groups),
     dataResetRepositoryProvider.overrideWithValue(reset),

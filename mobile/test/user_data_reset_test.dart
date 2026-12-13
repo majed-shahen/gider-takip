@@ -10,6 +10,7 @@ import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
 
 import 'helpers/fake_backend.dart';
+import 'helpers/sample_budget_limits.dart';
 
 void main() {
   late FakeBackend backend;
@@ -39,7 +40,7 @@ void main() {
     await container.read(profileProvider.notifier).setBankReading(true);
     await container
         .read(budgetLimitsProvider.notifier)
-        .remove(ExpenseCategory.market);
+        .remove(sampleBudgetLimits.first);
     await container.read(billsProvider.notifier).markPaid('bill-su');
     await container
         .read(expensesProvider.notifier)
@@ -160,7 +161,7 @@ void main() {
     await expectLater(
       container
           .read(budgetLimitsProvider.notifier)
-          .remove(ExpenseCategory.market),
+          .remove(sampleBudgetLimits.first),
       throwsStateError,
     );
     expect(container.read(loadedBudgetLimitsProvider), hasLength(4));

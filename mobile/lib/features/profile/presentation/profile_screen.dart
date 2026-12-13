@@ -206,9 +206,13 @@ class _MoneyCard extends ConsumerWidget {
           value: switch (limitCount) {
             null => null,
             0 => 'Henüz yok',
-            _ => '$limitCount kategori',
+            _ => '$limitCount limit',
           },
           onTap: () => context.push(AppRoutes.budget),
+        ),
+        SettingsRow(
+          title: 'Kategoriler',
+          onTap: () => context.push(AppRoutes.categories),
         ),
         SettingsRow(
           title: 'Sabit giderler ve faturalar',

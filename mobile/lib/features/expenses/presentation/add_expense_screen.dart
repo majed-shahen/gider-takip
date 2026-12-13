@@ -12,7 +12,6 @@ import '../../../core/utils/date_format.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/amount_input_card.dart';
 import '../../../core/widgets/app_icon_button.dart';
-import '../../../core/widgets/category_chip.dart';
 import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/large_amount_dialog.dart';
 import '../../../core/widgets/owner_toggle.dart';
@@ -29,6 +28,7 @@ import '../../groups/presentation/widgets/member_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
+import '../../categories/presentation/widgets/category_picker.dart';
 
 /// Gider Ekle — docs/design/screens/AddExpense.dc.html
 ///
@@ -382,29 +382,19 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   Widget _buildCategories() {
     return LabeledSection(
       label: 'Kategori',
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final category in [
-            // An edited expense's category even if Gider Ekle doesn't offer
-            // it (e.g. a bank expense under Fatura).
-            if (_editing != null &&
-                !ExpenseCategory.manualEntryChoices.contains(_editing.category))
-              _editing.category,
-            ...ExpenseCategory.manualEntryChoices,
-          ])
-            CategoryChip(
-              label: category.label,
-              selected: category == _category,
-              // Tapping the selected chip again clears it.
-              onTap: () => setState(
-                () => _category = category == _category ? null : category,
-              ),
-            ),
-          // Custom categories come later.
-          const CategoryChip.add(label: '+ Yeni', onTap: null),
+      child: CategoryPicker(
+        // An edited expense's category even if Gider Ekle doesn't offer it
+        // (e.g. a bank expense under Fatura).
+        choices: [
+          if (_editing != null &&
+              !ExpenseCategory.manualEntryChoices.contains(_editing.category))
+            _editing.category,
+          ...ExpenseCategory.manualEntryChoices,
         ],
+        selected: _category,
+        // Tapping the selected chip again clears it.
+        onSelected: (category) =>
+            setState(() => _category = category == _category ? null : category),
       ),
     );
   }

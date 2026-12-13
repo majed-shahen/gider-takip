@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Majed'), findsOneWidget);
     expect(find.text('majed@example.com'), findsOneWidget);
     expect(find.text('₺22.000'), findsOneWidget);
-    expect(find.text('4 kategori'), findsOneWidget);
+    expect(find.text('4 limit'), findsOneWidget);
     expect(find.text('Bütçe limitleri'), findsOneWidget);
   });
 

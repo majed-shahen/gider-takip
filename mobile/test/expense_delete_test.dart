@@ -160,7 +160,7 @@ void main() {
     await tester.runAsync(() => container.read(budgetLimitsProvider.future));
     final yemeBefore = container
         .read(budgetProgressProvider)
-        .firstWhere((b) => b.category == ExpenseCategory.yemeIcme)
+        .firstWhere((b) => b.limit.contains(ExpenseCategory.yemeIcme))
         .spentKurus;
     final reportBefore = container.read(monthReportProvider).totalKurus;
 
@@ -193,7 +193,7 @@ void main() {
     expect(
       container
           .read(budgetProgressProvider)
-          .firstWhere((b) => b.category == ExpenseCategory.yemeIcme)
+          .firstWhere((b) => b.limit.contains(ExpenseCategory.yemeIcme))
           .spentKurus,
       yemeBefore + 2500,
     );

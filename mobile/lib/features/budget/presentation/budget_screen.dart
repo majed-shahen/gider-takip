@@ -82,7 +82,7 @@ class BudgetScreen extends ConsumerWidget {
             if (i > 0) const SizedBox(height: 12),
             _LimitCard(
               budget: budget,
-              onTap: () => showLimitSheet(context, existing: budget),
+              onTap: () => showLimitSheet(context, existing: budget.limit),
             ),
           ],
         const SizedBox(height: _gap),
@@ -150,7 +150,7 @@ class _AlertBanner extends StatelessWidget {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: alert.category.label,
+                    text: alert.name,
                     style: style.copyWith(fontWeight: FontWeight.w700),
                   ),
                   TextSpan(text: alert.message),
@@ -199,10 +199,7 @@ class _LimitCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      budget.category.label,
-                      style: AppTextStyles.bodyBold,
-                    ),
+                    child: Text(budget.name, style: AppTextStyles.bodyBold),
                   ),
                   Text.rich(
                     TextSpan(

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/data/category_lookup.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../../core/utils/uuid.dart';
@@ -140,7 +141,7 @@ class SupabaseReceiptRepository implements ReceiptRepository {
               'image_path, '
               'expenses(badge, group_id, user_id, expense_shares(user_id, share_kurus)), '
               'receipt_items(position, name, quantity, total_kurus, '
-              'is_shared, shared_with, categories(key))',
+              'is_shared, shared_with, $categoryEmbed)',
             )
             .eq('id', receiptId)
             .single();

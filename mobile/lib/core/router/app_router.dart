@@ -9,6 +9,7 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../../features/bank/presentation/bank_alert_screen.dart';
 import '../../features/bills/presentation/bills_screen.dart';
 import '../../features/budget/presentation/budget_screen.dart';
+import '../../features/categories/presentation/categories_screen.dart';
 import '../../features/expenses/presentation/add_expense_screen.dart';
 import '../../features/expenses/presentation/history_screen.dart';
 import '../../features/groups/presentation/group_detail_screen.dart';
@@ -182,6 +183,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.profile,
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.categories,
+        builder: (context, state) => const CategoriesScreen(),
       ),
     ],
   );

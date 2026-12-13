@@ -117,12 +117,20 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
   from a bank whose SMS has no date become one suggestion; the second has to be added in Gider
   Ekle.
 
+### From task 39 (custom categories, combined limits), known limits
+- **The AI monthly report ignores combined limits for now:** only single-category limits are sent
+  to the model (`monthly-report/db.ts`). Custom categories are still counted as "Diğer" there,
+  and their names are never sent.
+- AI scanning only picks built-in categories; the user moves items to a custom one by hand.
+- Another group member's custom category shows as "Diğer" (RLS does not let me read it).
+- "Kişisel verileri sıfırla" keeps custom categories (group rows may still use them).
+
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
 
 ## Database (run and verified)
 
-[`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 16 tables
+[`docs/database.md`](database.md) describes the full Supabase schema for all 5 phases: 18 tables
 (money as `bigint` kuruş), views for group balances and monthly category totals, DB functions
 (`add_group_expense`, `join_group`…), a Mermaid ER diagram, Row Level Security rules in plain words,
 the provider → table mapping and 13 accepted decisions (e.g. shared expenses need a group, equal split
@@ -231,6 +239,15 @@ the app's camera takes full-size photos. No more prompt changes for now.
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 
+00. Task 39 (after 0019): in this order, 1) run 0020 in the SQL editor, 2) redeploy from the repo
+   root (db.ts reads the new budget tables; the AI report fails until this is done):
+   `npx.cmd supabase@3.4.0 functions deploy monthly-report --use-api`, 3) run `rls_check.sql`
+   (expected 136 / 136). Build and install the APK. Phone test: Profil → Kategoriler → create
+   "Kırtasiye" (icon, color) → it appears as a chip in Gider Ekle / Yeni limit / fiş item / banka
+   kaydet; "+ Yeni" in Gider Ekle creates one and selects it; Bütçe → Yeni limit → Market +
+   Yeme-İçme, ₺3.000 → one card "Market + Yeme-İçme"; a new limit → tap Market → "Market zaten
+   '…' limitinde" → Aç opens it; spend past 80 % → SnackBar names the limit; delete Kırtasiye
+   with an expense → "Bu kategorideki 1 gider 'Diğer'e taşınacak." → the expense is under Diğer.
 0. Task 37 (after 0016 and 0017 from items 2–3): run 0018 and `rls_check.sql` (expected
    117 / 117), then redeploy from the repo root:
    `npx.cmd supabase@3.4.0 functions deploy monthly-report --use-api`. Build and install the APK.

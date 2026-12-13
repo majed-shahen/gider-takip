@@ -8,7 +8,6 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
-import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/owner_toggle.dart';
 import '../../../../core/widgets/save_button.dart';
@@ -19,6 +18,7 @@ import '../../data/bank_transaction.dart';
 import '../../providers/bank_providers.dart';
 import 'bank_format.dart';
 import '../../../../core/widgets/large_amount_dialog.dart';
+import '../../../categories/presentation/widgets/category_picker.dart';
 
 /// The categories offered for a bank purchase.
 const bankCategoryChoices = [
@@ -123,17 +123,10 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
             label: 'Kategori',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in bankCategoryChoices)
-                  CategoryChip(
-                    label: c.label,
-                    selected: c == _category,
-                    onTap: () => setState(() => _category = c),
-                  ),
-              ],
+            child: CategoryPicker(
+              choices: bankCategoryChoices,
+              selected: _category,
+              onSelected: (c) => setState(() => _category = c),
             ),
           ),
           const SizedBox(height: AppSpacing.sectionGap),

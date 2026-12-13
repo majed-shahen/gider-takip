@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/data/category_lookup.dart';
-import '../../../core/models/expense_category.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/budget_limit.dart';
@@ -18,9 +17,10 @@ final budgetRepositoryProvider = Provider<BudgetRepository>(
   ),
 );
 
-/// The signed-in user's category limits from public.budget_limits, one per
-/// category. New users have none. Every change is saved first; the list
-/// changes only after the database confirms. Methods throw if saving fails.
+/// The signed-in user's limits from public.budgets (task 39: one amount for
+/// one or more categories). New users have none. Every change is saved
+/// first; the list changes only after the database confirms. Methods throw
+/// if saving fails.
 class BudgetLimitsNotifier extends AsyncNotifier<List<BudgetLimit>> {
   BudgetRepository get _repo => ref.read(budgetRepositoryProvider);
 
@@ -34,25 +34,30 @@ class BudgetLimitsNotifier extends AsyncNotifier<List<BudgetLimit>> {
 
   List<BudgetLimit> get _current => state.value ?? const [];
 
-  /// Adds a limit, or replaces the existing one for that category (keeping
-  /// its place in the list).
-  Future<void> upsert(BudgetLimit limit) async {
+  /// Adds a limit ([BudgetLimit.id] empty) or replaces the one with its id
+  /// (keeping its place in the list).
+  Future<void> save(BudgetLimit limit) async {
     final userId = ref.read(authProvider)?.id;
     if (userId == null) return;
-    await _repo.upsert(userId, limit);
-    final exists = _current.any((l) => l.category == limit.category);
+    final id = await _repo.save(userId, limit);
+    final saved = BudgetLimit(
+      id: id,
+      name: limit.name,
+      categories: sortCategories(limit.categories),
+      limitKurus: limit.limitKurus,
+    );
     state = AsyncData(
-      exists
-          ? [for (final l in _current) l.category == limit.category ? limit : l]
-          : [..._current, limit],
+      limit.id.isEmpty
+          ? [..._current, saved]
+          : [for (final l in _current) l.id == id ? saved : l],
     );
   }
 
-  Future<void> remove(ExpenseCategory category) async {
+  Future<void> remove(BudgetLimit limit) async {
     final userId = ref.read(authProvider)?.id;
     if (userId == null) return;
-    await _repo.remove(userId, category);
-    state = AsyncData([..._current.where((l) => l.category != category)]);
+    await _repo.remove(userId, limit.id);
+    state = AsyncData([..._current.where((l) => l.id != limit.id)]);
   }
 }
 

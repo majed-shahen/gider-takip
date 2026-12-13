@@ -28,7 +28,8 @@ void main() {
 
   /// The limits saved in the fake database, as (category, kuruş).
   List<(ExpenseCategory, int)> saved(FakeBackend backend) => [
-    for (final l in backend.budget.of(testUserId)) (l.category, l.limitKurus),
+    for (final l in backend.budget.of(testUserId))
+      (l.categories.single, l.limitKurus),
   ];
 
   /// Adds an expense through the "+" button on Home.
@@ -103,6 +104,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('₺10 kaldı · dikkat'), findsNothing);
     expect(saved(backend), hasLength(4));
+  });
+
+  testWidgets('combined limit: taken categories are disabled, "Aç" opens '
+      'their limit (task 39)', (tester) async {
+    final backend = await openBudget(tester);
+    await tester.tap(find.text('+ Yeni limit ekle'));
+    await tester.pumpAndSettle();
+
+    // Market is in its own limit: dimmed; a tap shows why, not selects.
+    expect(find.text("Market zaten 'Market' limitinde"), findsNothing);
+    await tester.tap(find.text('Market').last); // the chip, not the card
+    await tester.pump();
+    expect(find.text("Market zaten 'Market' limitinde"), findsOneWidget);
+
+    // Kişisel bakım (₺490) + Sebze-Meyve (₺0) under one ₺1.000 limit.
+    await tester.tap(find.text('Kişisel bakım'));
+    await tester.tap(find.text('Sebze-Meyve'));
+    await enterAmount(tester, '1000');
+    await tester.pump();
+    expect(find.text('Kişisel bakım + Sebze-Meyve'), findsOneWidget); // hint
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kişisel bakım + Sebze-Meyve'), findsOneWidget); // card
+    expect(find.text('₺510 kaldı'), findsOneWidget);
+    expect(backend.budget.of(testUserId).last.categories, [
+      ExpenseCategory.kisiselBakim,
+      ExpenseCategory.sebzeMeyve,
+    ]);
+
+    // A new limit: "Aç" next to Market opens the Market limit instead.
+    await tester.ensureVisible(find.text('+ Yeni limit ekle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+ Yeni limit ekle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Market').last); // the chip, not the card
+    await tester.pump();
+    await tester.tap(find.text('Aç'));
+    await tester.pumpAndSettle();
+    expect(find.text('Market limiti'), findsOneWidget);
   });
 
   testWidgets('a new account sees the empty state', (tester) async {

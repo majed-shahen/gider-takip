@@ -8,6 +8,7 @@ import 'package:mobile/features/bills/data/bills_repository.dart';
 import 'package:mobile/features/bills/data/recurring_logic.dart';
 import 'package:mobile/features/budget/data/budget_limit.dart';
 import 'package:mobile/features/budget/data/budget_repository.dart';
+import 'package:mobile/features/categories/data/category_repository.dart';
 import 'package:mobile/features/expenses/data/expense_repository.dart';
 import 'package:mobile/features/groups/data/equal_split.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
@@ -356,9 +357,11 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   }
 }
 
-/// Stand-in for public.budget_limits (one limit per category, per user).
+/// Stand-in for public.budgets + budget_categories (0020): one limit per
+/// id, a category in at most one limit per user.
 class FakeBudgetRepository with FakeCalls implements BudgetRepository {
   final rows = <String, List<BudgetLimit>>{};
+  var _nextId = 0;
 
   List<BudgetLimit> of(String userId) => rows.putIfAbsent(userId, () => []);
 
@@ -369,22 +372,88 @@ class FakeBudgetRepository with FakeCalls implements BudgetRepository {
   }
 
   @override
-  Future<void> upsert(String userId, BudgetLimit limit) async {
+  Future<String> save(String userId, BudgetLimit limit) async {
     await before();
     final list = of(userId);
-    final i = list.indexWhere((l) => l.category == limit.category);
-    // Primary key (user_id, category_id): an existing row keeps its place.
-    if (i >= 0) {
-      list[i] = limit;
-    } else {
-      list.add(limit);
+    // The primary key (user_id, category_id) of budget_categories.
+    if (list.any((l) => l.id != limit.id && limit.categories.any(l.contains))) {
+      throw StateError('category_already_limited');
     }
+    final id = limit.id.isEmpty ? 'limit-new-${_nextId++}' : limit.id;
+    final saved = BudgetLimit(
+      id: id,
+      name: limit.name,
+      categories: limit.categories,
+      limitKurus: limit.limitKurus,
+    );
+    final i = list.indexWhere((l) => l.id == id);
+    // An edited limit keeps its place.
+    if (i >= 0) {
+      list[i] = saved;
+    } else {
+      list.add(saved);
+    }
+    return id;
   }
 
   @override
-  Future<void> remove(String userId, ExpenseCategory category) async {
+  Future<void> remove(String userId, String limitId) async {
     await before();
-    of(userId).removeWhere((l) => l.category == category);
+    of(userId).removeWhere((l) => l.id == limitId);
+  }
+}
+
+/// Stand-in for public.categories (my custom ones) and save_category /
+/// delete_category (0020).
+class FakeCategoryRepository with FakeCalls implements CategoryRepository {
+  /// The signed-in user's custom categories (one user is enough here).
+  final custom = <ExpenseCategory>[];
+  var _nextId = 0;
+
+  /// What countExpenses / delete report (the fake keeps no link to the
+  /// expenses).
+  int expenseCount = 0;
+
+  @override
+  Future<List<ExpenseCategory>> fetchCustom(String userId) async {
+    await before();
+    return [...custom];
+  }
+
+  @override
+  Future<ExpenseCategory> save({
+    String? id,
+    required String name,
+    required String iconName,
+    required String colorName,
+  }) async {
+    await before();
+    final saved = ExpenseCategory.custom(
+      id: id ?? 'cat-${_nextId++}',
+      name: name,
+      iconName: iconName,
+      colorName: colorName,
+    );
+    final i = custom.indexOf(saved);
+    if (i >= 0) {
+      custom[i] = saved;
+    } else {
+      custom.add(saved);
+    }
+    return saved;
+  }
+
+  @override
+  Future<int> countExpenses(String categoryId) async {
+    await before();
+    return expenseCount;
+  }
+
+  @override
+  Future<int> delete(String categoryId) async {
+    await before();
+    custom.removeWhere((c) => c.id == categoryId);
+    return expenseCount;
   }
 }
 

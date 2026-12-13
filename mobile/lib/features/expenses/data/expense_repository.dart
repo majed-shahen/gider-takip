@@ -65,14 +65,14 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   static const _table = 'expenses';
 
-  /// The columns [expenseFromRow] needs; the category key and, for a paid
+  /// The columns [expenseFromRow] needs; the category (categoryEmbed) and, for a paid
   /// bill, the bill's type come along (embedded through the foreign keys).
   /// A receipt expense also brings its receipt's items with their
   /// categories (for the per-item category totals, task 30).
   static const _columns =
       'id, user_id, title, amount_kurus, spent_at, note, badge, source, group_id, '
-      'bill_id, recurring_id, receipt_id, categories(key), bills(type), '
-      'receipts(receipt_items(total_kurus, is_shared, shared_with, categories(key)))';
+      'bill_id, recurring_id, receipt_id, $categoryEmbed, bills(type), '
+      'receipts(receipt_items(total_kurus, is_shared, shared_with, $categoryEmbed))';
 
   @override
   Future<List<Expense>> fetchPersonal(String userId) =>
@@ -201,7 +201,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       );
 }
 
-/// A public.expenses row (with embedded `categories(key)`, and for a group
+/// A public.expenses row (with its embedded category, and for a group
 /// expense my `expense_shares` row) → [Expense].
 Expense expenseFromRow(Map<String, dynamic> row) {
   final category = row['categories'] as Map<String, dynamic>?;
@@ -231,8 +231,8 @@ Expense expenseFromRow(Map<String, dynamic> row) {
   final items = [
     for (final item in sideRows)
       (
-        category: ExpenseCategory.fromKey(
-          (item['categories'] as Map<String, dynamic>?)?['key'] as String?,
+        category: ExpenseCategory.fromRow(
+          item['categories'] as Map<String, dynamic>?,
         ),
         totalKurus: custom
             ? myItemPart(
@@ -252,7 +252,7 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     title: row['title'] as String,
     // bigint arrives as a JSON integer → Dart int, never double.
     amountKurus: row['amount_kurus'] as int,
-    category: ExpenseCategory.fromKey(category?['key'] as String?),
+    category: ExpenseCategory.fromRow(category),
     // Stored as an instant; shown in the phone's local time.
     date: DateTime.parse(row['spent_at'] as String).toLocal(),
     owner: row['group_id'] == null ? ExpenseOwner.me : ExpenseOwner.shared,

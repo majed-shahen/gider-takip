@@ -48,7 +48,7 @@ class SavedReceipt {
   final String? imagePath;
 }
 
-/// A receipts row with embedded `receipt_items(…, categories(key))` and
+/// A receipts row with embedded `receipt_items(…, categories(…))` and
 /// `expenses(badge)` → [SavedReceipt]. Items are sorted by position, as on
 /// the paper receipt.
 SavedReceipt savedReceiptFromRow(Map<String, dynamic> row) {
@@ -83,8 +83,8 @@ SavedReceipt savedReceiptFromRow(Map<String, dynamic> row) {
           ScannedItem(
             name: item['name'] as String,
             totalKurus: item['total_kurus'] as int,
-            category: ExpenseCategory.fromKey(
-              (item['categories'] as Map<String, dynamic>?)?['key'] as String?,
+            category: ExpenseCategory.fromRow(
+              item['categories'] as Map<String, dynamic>?,
             ),
             // numeric arrives as a JSON number (int or double).
             quantity: (item['quantity'] as num?)?.toDouble(),

@@ -51,12 +51,15 @@ Built-in categories (`user_id is null`) plus each user's custom ones.
 | `color` | `text not null` | Theme color token name (e.g. `market`), not a hex value |
 | `created_at` | `timestamptz` | |
 
-- Unique: `(user_id, name)`, and `key` unique where not null.
+- Unique: `(user_id, name)`, `(user_id, lower(name))` for custom ones, and `key` unique where
+  not null. A custom name is 1–24 characters and never a built-in's name (0020).
 - Seeded built-ins: `market`, `yemeIcme`, `ulasim`, `temizlik`, `eglence`, `fatura`, `kira`,
   `kisiselBakim`, plus `sebzeMeyve` and `diger` (needed for receipt items and Report; the
   Dart enum gets them when scanning is built).
-- A custom category that is still used cannot be deleted (`on delete restrict` from
-  `expenses`/`receipt_items`/`budget_limits`). The app first moves its expenses to "Diğer".
+- Custom categories are written only through `save_category()` and `delete_category()` (0020).
+  `delete_category()` moves its expenses, receipt items and recurring items to "Diğer" and takes
+  it out of its budget limit, in one transaction. Another user's custom category can't be read,
+  so a group member sees it as "Diğer".
 
 ### expenses
 The central table. Personal and group expenses.
@@ -187,15 +190,24 @@ A scanned receipt (header data). The line items are in `receipt_items`.
   (`record_group_recurring`). If the payer leaves, the item is skipped until the owner picks a
   new payer.
 
-### budget_limits
-| Column | Type | Notes |
-|---|---|---|
-| `user_id` | `uuid` | FK → `profiles` on delete cascade |
-| `category_id` | `uuid` | FK → `categories` on delete restrict |
-| `limit_kurus` | `bigint not null` | `check (> 0)` |
-| `updated_at` | `timestamptz` | |
+### budgets, budget_categories (0020, replaced `budget_limits`)
+One limit = one amount for one or more categories.
 
-- PK: `(user_id, category_id)`. The same limit applies every month (no `month` column).
+| `budgets` column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `user_id` | `uuid` | FK → `profiles` on delete cascade |
+| `name` | `text null` | 1–40 chars; null → the app shows "Market + Yeme-İçme" |
+| `limit_kurus` | `bigint not null` | `check (> 0)` |
+| `created_at`, `updated_at` | `timestamptz` | |
+
+| `budget_categories` column | Type | Notes |
+|---|---|---|
+| `budget_id`, `user_id` | `uuid` | FK → `budgets (id, user_id)` on delete cascade |
+| `category_id` | `uuid` | FK → `categories` on delete cascade |
+
+- PK `(user_id, category_id)`: a category is in at most ONE of a user's limits.
+- Written only through `save_budget()`. The same limit applies every month (no `month` column).
 
 ### groups
 | Column | Type | Notes |
@@ -478,7 +490,8 @@ erDiagram
     profiles ||--o{ bills : "creates"
     profiles ||--o{ recurring_expenses : "creates"
     profiles ||--o{ recurring_expenses : "pays (group)"
-    profiles ||--o{ budget_limits : "sets"
+    profiles ||--o{ budgets : "sets"
+    budgets ||--|{ budget_categories : "covers"
     profiles ||--o{ group_members : "is"
     profiles ||--o{ bank_transactions : "receives"
     profiles ||--o{ ai_insights : "gets"
@@ -490,7 +503,7 @@ erDiagram
     groups ||--o{ shopping_list_items : "lists"
     categories ||--o{ expenses : "classifies"
     categories ||--o{ receipt_items : "classifies"
-    categories ||--o{ budget_limits : "limits"
+    categories ||--o{ budget_categories : "limits"
     categories ||--o{ recurring_expenses : "classifies"
     expenses ||--o{ expense_shares : "split into"
     receipts ||--|{ receipt_items : "contains"
@@ -572,10 +585,16 @@ erDiagram
         bigint amount_kurus
         smallint day_of_month
     }
-    budget_limits {
+    budgets {
+        uuid id PK
+        uuid user_id FK
+        text name
+        bigint limit_kurus
+    }
+    budget_categories {
         uuid user_id PK
         uuid category_id PK
-        bigint limit_kurus
+        uuid budget_id FK
     }
     groups {
         uuid id PK
@@ -651,7 +670,7 @@ fail for the items; the app saves the receipt first, then the items.
 | Table | Read | Create | Change | Delete |
 |---|---|---|---|---|
 | `profiles` | Own row only. Co-members' names come from `group_member_profiles()` | Only by the sign-up trigger | Own row | Never (deleting the auth user cascades) |
-| `categories` | Built-ins: every signed-in user. Custom: owner only | Custom only, as yourself | Own custom only; built-ins never | Own custom only (if unused) |
+| `categories` | Built-ins: every signed-in user. Custom: owner only | Only through `save_category` (custom, as yourself) | Only through `save_category`; built-ins never | Only through `delete_category` (own custom; its rows move to Diğer) |
 | `expenses` (personal) | Owner | As yourself | Owner | Owner (hard delete) |
 | `expenses` (group) | Any member of the group | Only through `add_group_expense`, as yourself, into a group you belong to | Creator only (title, note, category; not the amount, enforced by a trigger because RLS can't limit columns) | Creator only (hard delete; shares go with it) |
 | `expense_shares` | Whoever can read the parent expense | Only through `add_group_expense` | Never | With the parent expense |
@@ -660,7 +679,7 @@ fail for the items; the app saves the receipt first, then the items.
 | `bills`, `recurring_expenses` (personal) | Owner | As yourself | Owner | Owner |
 | `bills` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
 | `recurring_expenses` (group) | Any member | Group owner only, with a current member as payer (0012) | Group owner only; the payer must be a current member unless the item is being stopped | Group owner only |
-| `budget_limits` | Owner | As yourself | Owner | Owner |
+| `budgets`, `budget_categories` | Owner | Only through `save_budget` | Only through `save_budget` | Owner (`budgets`; its categories go with it) |
 | `groups` | Members | Through `create_group` | Owner, `name` column only | Owner (deletes everything in the group) |
 | `group_members` | Members of the same group | Only through `create_group` / `join_group` | Only through `leave_group` (yourself) / `remove_member` (owner), so nobody can make themselves owner | Never (soft leave instead) |
 | `settlements` | Members | A current member, and only if you are the `from` or the `to` user; the other person may have left (0011) | Never | Creator only (undo) |

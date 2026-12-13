@@ -125,7 +125,7 @@ void main() {
       // Profil loaded again: no income, no limits; the name stays.
       await _scrollToTop(tester);
       expect(find.text('₺22.000'), findsNothing);
-      expect(find.text('4 kategori'), findsNothing);
+      expect(find.text('4 limit'), findsNothing);
       expect(find.text('Majed'), findsOneWidget);
 
       expect(backend.expenses.of(testUserId), isEmpty);

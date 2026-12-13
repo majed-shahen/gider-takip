@@ -21,6 +21,7 @@ abstract final class AppRoutes {
   static const budget = '/budget';
   static const bankAlert = '/bank-alert';
   static const profile = '/profile';
+  static const categories = '/profile/categories';
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
 

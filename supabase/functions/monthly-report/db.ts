@@ -39,11 +39,23 @@ export function connect(token: string): ReportDb {
       return rows(await supabase.from("categories").select("id, key"));
     },
     async limits() {
-      return rows(
-        await supabase.from("budget_limits")
-          .select("category_id, limit_kurus")
+      // budgets (0020): one amount for one or more categories. Only the
+      // single-category ones are passed on; a combined limit has no
+      // per-category amount, so the report leaves it out for now.
+      const budgets = rows<{
+        limit_kurus: number | string;
+        budget_categories: { category_id: string }[];
+      }>(
+        await supabase.from("budgets")
+          .select("limit_kurus, budget_categories(category_id)")
           .eq("user_id", userId!),
       );
+      return budgets
+        .filter((b) => b.budget_categories.length === 1)
+        .map((b) => ({
+          category_id: b.budget_categories[0].category_id,
+          limit_kurus: b.limit_kurus,
+        }));
     },
     async incomeKurus() {
       const { data, error } = await supabase.from("profiles")

@@ -8,9 +8,12 @@ import 'package:mobile/features/budget/data/budget_progress.dart';
 
 import 'helpers/sample_budget_limits.dart';
 
-CategoryBudget _budget(int spent, {int limit = 100000}) => CategoryBudget(
-  category: ExpenseCategory.yemeIcme,
-  limitKurus: limit,
+CategoryBudget _budget(
+  int spent, {
+  int limit = 100000,
+  ExpenseCategory category = ExpenseCategory.yemeIcme,
+}) => CategoryBudget(
+  limit: BudgetLimit(categories: [category], limitKurus: limit),
   spentKurus: spent,
 );
 
@@ -64,7 +67,7 @@ void main() {
     ], today);
 
     expect(
-      [for (final b in progress) b.category],
+      [for (final b in progress) b.limit.categories.single],
       [
         ExpenseCategory.market,
         ExpenseCategory.yemeIcme,
@@ -79,24 +82,12 @@ void main() {
   group('budgetAlert', () {
     test('picks the highest warning category, ignoring exceeded ones', () {
       final alert = budgetAlert([
-        CategoryBudget(
-          category: ExpenseCategory.market,
-          limitKurus: 100000,
-          spentKurus: 81000,
-        ),
-        CategoryBudget(
-          category: ExpenseCategory.yemeIcme,
-          limitKurus: 150000,
-          spentKurus: 129000,
-        ),
-        CategoryBudget(
-          category: ExpenseCategory.eglence,
-          limitKurus: 60000,
-          spentKurus: 72000,
-        ),
+        _budget(81000, limit: 100000, category: ExpenseCategory.market),
+        _budget(129000, limit: 150000, category: ExpenseCategory.yemeIcme),
+        _budget(72000, limit: 60000, category: ExpenseCategory.eglence),
       ], DateTime(2026, 11, 16));
 
-      expect(alert!.category, ExpenseCategory.yemeIcme);
+      expect(alert!.name, 'Yeme-İçme');
       expect(alert.percent, 86);
       expect(
         alert.message,
@@ -168,15 +159,15 @@ void main() {
   group('receipts count by their items (task 30)', () {
     final today = DateTime(2026, 11, 16);
     const limits = [
-      BudgetLimit(category: ExpenseCategory.market, limitKurus: 100000),
-      BudgetLimit(category: ExpenseCategory.temizlik, limitKurus: 100000),
+      BudgetLimit(categories: [ExpenseCategory.market], limitKurus: 100000),
+      BudgetLimit(categories: [ExpenseCategory.temizlik], limitKurus: 100000),
     ];
     int spent(List<Expense> expenses, ExpenseCategory c) =>
         computeBudgetProgress(
           limits,
           expenses,
           today,
-        ).firstWhere((b) => b.category == c).spentKurus;
+        ).firstWhere((b) => b.limit.contains(c)).spentKurus;
 
     Expense receipt({int? share, String? groupId}) => Expense(
       id: 'r',
@@ -223,6 +214,57 @@ void main() {
       ];
       expect(spent(expenses, ExpenseCategory.market), 7000);
       expect(spent(expenses, ExpenseCategory.temizlik), 4500);
+    });
+  });
+
+  group('combined limits (task 39)', () {
+    final today = DateTime(2026, 11, 16);
+    const combined = BudgetLimit(
+      id: 'l1',
+      categories: [ExpenseCategory.market, ExpenseCategory.yemeIcme],
+      limitKurus: 100000,
+    );
+
+    test('one bar for the total of its categories', () {
+      final progress = computeBudgetProgress(
+        [combined],
+        [
+          _expense(50000, ExpenseCategory.market, today),
+          _expense(35000, ExpenseCategory.yemeIcme, today),
+          _expense(9000, ExpenseCategory.ulasim, today), // not in the limit
+        ],
+        today,
+      );
+
+      expect(progress, hasLength(1));
+      expect(progress.single.spentKurus, 85000);
+      expect(progress.single.level, BudgetLevel.warning);
+    });
+
+    test('budgetFor finds it by any of its categories', () {
+      final progress = computeBudgetProgress([combined], const [], today);
+      expect(budgetFor(progress, ExpenseCategory.yemeIcme), progress.single);
+      expect(budgetFor(progress, ExpenseCategory.market), progress.single);
+      expect(budgetFor(progress, ExpenseCategory.ulasim), isNull);
+    });
+
+    test('auto name, or the given one; messages use it', () {
+      expect(combined.displayName, 'Market + Yeme-İçme');
+      expect(
+        const BudgetLimit(
+          name: 'Mutfak',
+          categories: [ExpenseCategory.market],
+          limitKurus: 1,
+        ).displayName,
+        'Mutfak',
+      );
+      expect(
+        limitCrossedMessage(
+          CategoryBudget(limit: combined, spentKurus: 70000),
+          CategoryBudget(limit: combined, spentKurus: 85000),
+        ),
+        "Market + Yeme-İçme limitinin %${trNumberSuffix(85)} kullanıldı",
+      );
     });
   });
 }
