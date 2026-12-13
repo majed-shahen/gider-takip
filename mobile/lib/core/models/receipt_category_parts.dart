@@ -4,6 +4,21 @@ import 'expense_category.dart';
 /// total after its own item discount.
 typedef CategoryItem = ({ExpenseCategory category, int totalKurus});
 
+/// Task 38: my part of a shared receipt item of [totalKurus] for [people]
+/// (user ids), as the monthly_category_totals view (0019) counts it:
+/// totalKurus ~/ n, plus the leftover totalKurus % n when I paid
+/// ([iPaid]). 0 when I'm not one of [people].
+int myItemPart({
+  required int totalKurus,
+  required List<String> people,
+  required String myId,
+  required bool iPaid,
+}) {
+  if (!people.contains(myId)) return 0;
+  final n = people.length;
+  return totalKurus ~/ n + (iPaid ? totalKurus % n : 0);
+}
+
 /// What one receipt expense adds to each category FOR ME (task 30). The
 /// same rule as the monthly_category_totals view (0013), so Bütçe and Rapor
 /// agree to the kuruş:

@@ -144,31 +144,30 @@ class PhoneNotifications implements LocalNotifications {
   }
 
   @override
-  Future<void> syncReminders(List<PlannedReminder> plan) =>
-      _serial(() async {
-        await _cancelReminders();
-        final zone = turkeyZone();
-        for (final r in plan) {
-          await _plugin.zonedSchedule(
-            id: r.id,
-            scheduledDate: tz.TZDateTime(
-              zone,
-              r.at.year,
-              r.at.month,
-              r.at.day,
-              r.at.hour,
-              r.at.minute,
-            ),
-            notificationDetails: _reminders,
-            // Inexact: no exact-alarm permission needed; Android may show
-            // it a few minutes late, which is fine for a due-date reminder.
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-            title: r.title,
-            body: r.body,
-            payload: remindersPayload,
-          );
-        }
-      });
+  Future<void> syncReminders(List<PlannedReminder> plan) => _serial(() async {
+    await _cancelReminders();
+    final zone = turkeyZone();
+    for (final r in plan) {
+      await _plugin.zonedSchedule(
+        id: r.id,
+        scheduledDate: tz.TZDateTime(
+          zone,
+          r.at.year,
+          r.at.month,
+          r.at.day,
+          r.at.hour,
+          r.at.minute,
+        ),
+        notificationDetails: _reminders,
+        // Inexact: no exact-alarm permission needed; Android may show
+        // it a few minutes late, which is fine for a due-date reminder.
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: r.title,
+        body: r.body,
+        payload: remindersPayload,
+      );
+    }
+  });
 
   @override
   Future<void> cancelReminders() => _serial(_cancelReminders);

@@ -4,7 +4,9 @@ import '../../../core/data/category_lookup.dart';
 import '../../../core/models/bill_type.dart';
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
+import '../../../core/models/receipt_category_parts.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../groups/data/equal_split.dart';
 
 /// Reads and writes the signed-in user's expenses: personal ones, and group
 /// expenses they have a share in. The app uses
@@ -19,12 +21,15 @@ abstract class ExpenseRepository {
   Future<List<Expense>> fetchMyShares(String userId);
 
   /// add_group_expense: [expense] paid by me in [groupId], split equally
-  /// between the group's current members. Returns it with my share.
+  /// between the group's current members. With [people] ("Kişiye özel",
+  /// task 38) only between them (peopleSplit, add_group_expense_shares).
+  /// Returns it with my share.
   Future<Expense> addGroupExpense(
     String userId,
     String groupId,
-    Expense expense,
-  );
+    Expense expense, {
+    List<String>? people,
+  });
 
   /// Saves [expense] and returns it with its database id.
   Future<Expense> add(String userId, Expense expense);
@@ -67,7 +72,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   static const _columns =
       'id, user_id, title, amount_kurus, spent_at, note, badge, source, group_id, '
       'bill_id, recurring_id, receipt_id, categories(key), bills(type), '
-      'receipts(receipt_items(total_kurus, is_shared, categories(key)))';
+      'receipts(receipt_items(total_kurus, is_shared, shared_with, categories(key)))';
 
   @override
   Future<List<Expense>> fetchPersonal(String userId) =>
@@ -84,7 +89,8 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   /// [_columns] plus my row of expense_shares. `!inner` keeps only the
   /// expenses that have such a row: the filter below picks mine.
-  static const _sharedColumns = '$_columns, expense_shares!inner(share_kurus)';
+  static const _sharedColumns =
+      '$_columns, expense_shares!inner(user_id, share_kurus)';
 
   @override
   Future<List<Expense>> fetchMyShares(String userId) =>
@@ -103,10 +109,11 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   Future<Expense> addGroupExpense(
     String userId,
     String groupId,
-    Expense expense,
-  ) => logErrors('ExpenseRepository.addGroupExpense', () async {
+    Expense expense, {
+    List<String>? people,
+  }) => logErrors('ExpenseRepository.addGroupExpense', () async {
     final id = await _db.rpc(
-      'add_group_expense',
+      people == null ? 'add_group_expense' : 'add_group_expense_shares',
       params: {
         'p_group_id': groupId,
         'p_title': expense.title,
@@ -114,6 +121,8 @@ class SupabaseExpenseRepository implements ExpenseRepository {
         'p_category_id': await _categories.idFor(expense.category),
         'p_spent_at': expense.date.toUtc().toIso8601String(),
         'p_note': expense.note,
+        if (people != null)
+          'p_shares': peopleSplit(expense.amountKurus, people, userId),
       },
     ) as String;
     final row = await _db
@@ -199,22 +208,44 @@ Expense expenseFromRow(Map<String, dynamic> row) {
   final bill = row['bills'] as Map<String, dynamic>?;
   // One-to-many, so a list; filtered to my row (at most one).
   final shares = row['expense_shares'] as List<dynamic>?;
-  final myShare = shares == null || shares.isEmpty
+  final myRow = shares == null || shares.isEmpty
       ? null
-      : (shares.first as Map<String, dynamic>)['share_kurus'] as int;
+      : shares.first as Map<String, dynamic>;
+  final myShare = myRow?['share_kurus'] as int?;
   final groupId = row['group_id'] as String?;
   // The items of this expense's side of the receipt: "Ortak" items for the
   // group expense, "Ben" items for the personal one.
   final receipt = row['receipts'] as Map<String, dynamic>?;
-  final items = [
+  final sideRows = [
     for (final item in (receipt?['receipt_items'] as List<dynamic>?) ?? [])
       if ((item as Map<String, dynamic>)['is_shared'] == (groupId != null))
-        (
-          category: ExpenseCategory.fromKey(
-            (item['categories'] as Map<String, dynamic>?)?['key'] as String?,
-          ),
-          totalKurus: item['total_kurus'] as int,
+        item,
+  ];
+  // Task 38: a group receipt with "Kişi…" items counts my part of each
+  // item (0019); older ones the whole items, scaled to my share (0013).
+  final myId = myRow?['user_id'] as String?;
+  final custom =
+      groupId != null &&
+      myId != null &&
+      sideRows.any((i) => i['shared_with'] != null);
+  final items = [
+    for (final item in sideRows)
+      (
+        category: ExpenseCategory.fromKey(
+          (item['categories'] as Map<String, dynamic>?)?['key'] as String?,
         ),
+        totalKurus: custom
+            ? myItemPart(
+                totalKurus: item['total_kurus'] as int,
+                people: [
+                  for (final id in item['shared_with'] as List<dynamic>? ?? [])
+                    id as String,
+                ],
+                myId: myId,
+                iPaid: row['user_id'] == myId,
+              )
+            : item['total_kurus'] as int,
+      ),
   ];
   return Expense(
     id: row['id'] as String,
@@ -235,6 +266,7 @@ Expense expenseFromRow(Map<String, dynamic> row) {
     shareKurus: myShare,
     receiptId: row['receipt_id'] as String?,
     receiptItems: items,
+    receiptItemsAreMine: custom,
     createdBy: row['user_id'] as String?,
   );
 }

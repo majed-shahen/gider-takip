@@ -27,9 +27,9 @@ Future<void> runBankSmsBackground(List<String> args) async {
     // Never log: the error could hold the message.
   } finally {
     // Lets the receiver stop the engine.
-    await const MethodChannel(
-      'payim/sms/background',
-    ).invokeMethod<void>('done').catchError((_) {});
+    await const MethodChannel('payim/sms/background')
+        .invokeMethod<void>('done')
+        .catchError((_) {});
   }
 }
 

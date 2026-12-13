@@ -108,7 +108,11 @@ List<PlannedReminder> planReminders({
     var found = 0;
     // This month and the next ones, until [recurringOccurrences] reminders
     // still ahead are found.
-    for (var i = 0; i <= recurringOccurrences && found < recurringOccurrences; i++) {
+    for (
+      var i = 0;
+      i <= recurringOccurrences && found < recurringOccurrences;
+      i++
+    ) {
       final month = DateTime(now.year, now.month + i);
       final due = dueDateInMonth(r, month.year, month.month);
       final at = DateTime(due.year, due.month, due.day - 1, reminderHour);
@@ -132,11 +136,7 @@ const recurringReminderTitle = 'Ödeme hatırlatması';
 
 /// "Elektrik faturası 3 gün sonra — ₺300" / "Elektrik faturası bugün son
 /// gün — ₺300 (Test evi)".
-String billReminderText(
-  Bill bill, {
-  required int daysLeft,
-  String? groupName,
-}) {
+String billReminderText(Bill bill, {required int daysLeft, String? groupName}) {
   final when = daysLeft == 0 ? 'bugün son gün' : '$daysLeft gün sonra';
   final text =
       '${paidBillTitle(bill)} $when — ${formatKurusCompact(bill.amountKurus)}';

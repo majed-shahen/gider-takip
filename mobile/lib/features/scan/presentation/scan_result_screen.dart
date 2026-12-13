@@ -18,7 +18,9 @@ import '../../../core/widgets/save_button.dart';
 import '../../groups/data/equal_split.dart';
 import '../../groups/data/group.dart';
 import '../../groups/data/groups_repository.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../groups/presentation/widgets/group_picker.dart';
+import '../../groups/presentation/widgets/member_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_draft.dart';
 import '../data/receipt_math.dart';
@@ -124,6 +126,40 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (!identical(next, _draft)) _update(next);
   }
 
+  /// "Kişi…" on item [index]: pick who it is for. Only me → "Ben"; every
+  /// member → "Ortak"; otherwise those people.
+  Future<void> _pickPeople(int index) async {
+    final me = ref.read(authProvider)?.id;
+    final group = chosenGroup(_groups, _groupId);
+    if (me == null) return;
+    if (group == null) {
+      // Several groups and none picked yet: make it Ortak so "Hangi grup?"
+      // shows, and ask for the group first.
+      _update(_draft!.setShared(index, true));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Önce grubu seç, sonra kişileri.')),
+        );
+      return;
+    }
+    final picked = await showMemberPickerSheet(
+      context,
+      group: group,
+      me: me,
+      initial: _draft!.items[index].sharedWith,
+    );
+    if (!mounted || picked == null) return;
+    final draft = _draft!;
+    _update(
+      picked.length == 1 && picked.single == me
+          ? draft.setShared(index, false)
+          : picked.length == group.currentMembers.length
+          ? draft.setShared(index, true)
+          : draft.setPeople(index, picked),
+    );
+  }
+
   /// "Ortak" tapped while it can't be chosen (no group).
   void _explainShared() {
     final groups = ref.read(myGroupsProvider);
@@ -196,7 +232,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
         SnackBar(
           content: Text(
             'Fiş kaydedildi · ${draft.items.length} ürün · '
-            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft.split, group))}'}',
+            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id))}'}',
           ),
         ),
       );
@@ -328,6 +364,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
               groups: groups,
               selected: group,
               onSelected: (id) => setState(() {
+                // The picked people belong to the old group.
+                if (id != _groupId) _draft = _draft!.clearPeople();
                 _groupId = id;
                 _saveError = null;
               }),
@@ -337,7 +375,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
           if (group != null)
             Text(
               '${group.group.name} · ${group.currentMembers.length} kişi · '
-              'toplam payın ${formatKurus(myReceiptShare(draft.split, group))}',
+              'toplam payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id))}',
               style: AppTextStyles.small,
             ),
         ],
@@ -364,6 +402,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
               onSharedChanged: _groups.isEmpty && !item.shared
                   ? null
                   : (shared) => _update(_draft!.setShared(i, shared)),
+              onPeople: () => _pickPeople(i),
               onSharedDisabledTap: _explainShared,
             ),
             const Divider(height: 1, thickness: 1, color: AppColors.divider),
@@ -380,14 +419,24 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   }
 }
 
-/// What this receipt costs me: the "Ben" part plus my share of the "Ortak"
-/// part (split equally in [group], leftover kuruş to me as the payer, like
-/// add_group_expense).
-int myReceiptShare(ReceiptSplit split, GroupDetails group) =>
-    split.mineKurus +
-    (split.sharedKurus == 0
-        ? 0
-        : equalSplit(split.sharedKurus, group.currentMembers.length).payer);
+/// What this receipt costs me: the "Ben" part plus my share of the group
+/// part: split equally in [group] (leftover kuruş to me as the payer, like
+/// add_group_expense), or with "Kişi…" items by customReceiptShares.
+int myReceiptShare(ReceiptDraft draft, GroupDetails group, String? me) {
+  final split = draft.split;
+  if (split.sharedKurus == 0) return split.mineKurus;
+  if (draft.hasPeople && me != null) {
+    final shares = customReceiptShares(
+      draft.items,
+      discountKurus: draft.discountKurus,
+      payerId: me,
+      memberIds: [for (final m in group.currentMembers) m.userId],
+    );
+    return split.mineKurus + (shares[me] ?? 0);
+  }
+  return split.mineKurus +
+      equalSplit(split.sharedKurus, group.currentMembers.length).payer;
+}
 
 /// Badge · shop · date and item count · total. Tap to edit shop and date.
 class _ReceiptCard extends StatelessWidget {
@@ -549,11 +598,13 @@ class _ItemRow extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.onSharedChanged,
+    required this.onPeople,
     required this.onSharedDisabledTap,
   });
 
   final ScannedItem item;
   final VoidCallback onTap;
+  final VoidCallback onPeople;
 
   /// Null: "Ortak" can't be chosen (no group).
   final ValueChanged<bool>? onSharedChanged;
@@ -602,7 +653,9 @@ class _ItemRow extends StatelessWidget {
               const SizedBox(width: 10),
               MiniOwnerToggle(
                 shared: item.shared,
+                peopleCount: item.sharedWith?.length,
                 onChanged: onSharedChanged,
+                onPeople: onPeople,
                 onDisabledTap: onSharedDisabledTap,
               ),
             ],

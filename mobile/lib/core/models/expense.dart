@@ -39,6 +39,7 @@ class Expense {
     this.shareKurus,
     this.receiptId,
     this.receiptItems = const [],
+    this.receiptItemsAreMine = false,
     this.createdBy,
   });
 
@@ -87,6 +88,11 @@ class Expense {
   /// for expenses without a receipt.
   final List<CategoryItem> receiptItems;
 
+  /// Task 38: [receiptItems] already hold MY part of each item (a group
+  /// receipt with "Kişi…" items, see myItemPart), so the expense counts as
+  /// my share in [categoryParts].
+  final bool receiptItemsAreMine;
+
   /// Who created it (expenses.user_id): for a group expense, the payer, the
   /// only one who can delete it. Null when unknown (e.g. not saved yet).
   final String? createdBy;
@@ -117,6 +123,7 @@ class Expense {
     shareKurus: shareKurus,
     receiptId: receiptId,
     receiptItems: receiptItems,
+    receiptItemsAreMine: receiptItemsAreMine,
     createdBy: createdBy,
   );
 
@@ -126,7 +133,7 @@ class Expense {
   /// to [myAmountKurus].
   Map<ExpenseCategory, int> get categoryParts => receiptCategoryParts(
     receiptItems,
-    expenseKurus: amountKurus,
+    expenseKurus: receiptItemsAreMine ? myAmountKurus : amountKurus,
     myKurus: myAmountKurus,
     fallback: category,
   );

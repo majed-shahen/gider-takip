@@ -119,9 +119,9 @@ class _ReceiptInfoSheetState extends State<ReceiptInfoSheet> {
           const SizedBox(height: AppSpacing.sectionGap),
           SaveButton(
             onPressed: canSave
-                ? () => Navigator.of(
-                    context,
-                  ).pop((merchant: _merchant.text.trim(), date: _date))
+                ? () =>
+                      Navigator.of(context)
+                          .pop((merchant: _merchant.text.trim(), date: _date))
                 : null,
             saving: false,
           ),

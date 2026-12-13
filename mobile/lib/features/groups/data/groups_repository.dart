@@ -61,7 +61,9 @@ class SupabaseGroupsRepository implements GroupsRepository {
         .select('group_id, user_id, paid_kurus, owed_kurus, net_kurus');
     final monthExpenses = _db
         .from('expenses')
-        .select('group_id, user_id, amount_kurus')
+        .select(
+          'group_id, user_id, amount_kurus, expense_shares(user_id, share_kurus)',
+        )
         .not('group_id', 'is', null)
         .gte('spent_at', monthStart.toUtc().toIso8601String());
     final results = await Future.wait<Object?>([
@@ -170,8 +172,27 @@ List<GroupDetails> groupDetailsFromRows({
               ),
         ],
         monthPaidKurus: _paidByUser(monthExpenses, g['id'] as String),
+        monthOwedKurus: _owedByUser(monthExpenses, g['id'] as String),
       ),
   ];
+}
+
+/// Sum of the embedded `expense_shares(user_id, share_kurus)` of
+/// [expenses] of [groupId], per member.
+Map<String, int> _owedByUser(
+  List<Map<String, dynamic>> expenses,
+  String groupId,
+) {
+  final owed = <String, int>{};
+  for (final e in expenses) {
+    if (e['group_id'] != groupId) continue;
+    for (final s in e['expense_shares'] as List<dynamic>? ?? const []) {
+      final share = s as Map<String, dynamic>;
+      final userId = share['user_id'] as String;
+      owed[userId] = (owed[userId] ?? 0) + (share['share_kurus'] as int);
+    }
+  }
+  return owed;
 }
 
 /// Sum of [expenses] (rows with group_id, user_id, amount_kurus) of

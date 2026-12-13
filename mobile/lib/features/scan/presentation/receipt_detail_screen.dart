@@ -19,6 +19,8 @@ import '../../expenses/data/expense_actions.dart';
 import '../../expenses/presentation/expense_delete.dart';
 import '../../expenses/presentation/widgets/expense_detail_sheet.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../groups/data/group.dart';
+import '../../groups/providers/groups_providers.dart';
 import '../data/receipt_math.dart';
 import '../data/saved_receipt.dart';
 import '../data/scanned_receipt.dart';
@@ -133,6 +135,17 @@ class _Content extends ConsumerWidget {
     final imagePath = saved.imagePath;
     final parts = _myCategoryParts(ref, receiptId);
     final myTotal = parts.values.fold(0, (sum, kurus) => sum + kurus);
+    final me = ref.watch(authProvider)?.id;
+    final group = groupById(
+      ref.watch(myGroupsProvider).value ?? const [],
+      saved.groupId,
+    );
+    String ownerOf(ScannedItem item) => itemOwnerLabel(
+      item,
+      groupMemberIds: saved.groupMemberIds,
+      me: me,
+      nameOf: (id) => group?.memberOf(id)?.displayName ?? 'Üye',
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,7 +156,10 @@ class _Content extends ConsumerWidget {
         Text('Ürünler', style: AppTextStyles.label),
         const SizedBox(height: 10),
         _Card(
-          children: [for (final item in receipt.items) _ItemRow(item: item)],
+          children: [
+            for (final item in receipt.items)
+              _ItemRow(item: item, owner: ownerOf(item)),
+          ],
         ),
         const SizedBox(height: 12),
         if (receipt.discountKurus > 0)
@@ -287,11 +303,13 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// "Süt 1L · ₺38,50", its category and Ben / Ortak.
+/// "Süt 1L · ₺38,50", its category and who it is for ([owner]: Ben, Ortak
+/// or names).
 class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item});
+  const _ItemRow({required this.item, required this.owner});
 
   final ScannedItem item;
+  final String owner;
 
   @override
   Widget build(BuildContext context) {
@@ -313,11 +331,16 @@ class _ItemRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            item.shared ? 'Ortak' : 'Ben',
-            style: AppTextStyles.small.copyWith(
-              fontWeight: FontWeight.w600,
-              color: item.shared ? AppColors.primary : AppColors.textPrimary,
+          Flexible(
+            child: Text(
+              owner,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.small.copyWith(
+                fontWeight: FontWeight.w600,
+                color: item.shared ? AppColors.primary : AppColors.textPrimary,
+              ),
             ),
           ),
         ],

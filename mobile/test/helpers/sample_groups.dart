@@ -29,6 +29,8 @@ List<FakeGroup> buildSampleGroups(String userId) => [
     ],
     nets: {userId: 41500, 'user-ahmet': -27500, 'user-yusuf': -14000},
     monthPaid: {userId: 406200, 'user-ahmet': 337200, 'user-yusuf': 350600},
+    // ₺10.940 split equally, the leftover kuruş to the payers.
+    monthOwed: {userId: 364667, 'user-ahmet': 364667, 'user-yusuf': 364666},
   ),
   FakeGroup(
     id: 'group-yurt',

@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Toplamda sana borçlular'), findsOneWidget);
     expect(find.text('₺415,00'), findsOneWidget);
     expect(
-      find.text('$month ortak harcama: ₺10.940 · kişi başı ₺3.647'),
+      find.text('$month ortak harcama: ₺10.940 · senin payın ₺3.646,67'),
       findsOneWidget,
     );
     expect(rich('Ahmet → sana ₺275'), findsOneWidget);

@@ -105,12 +105,21 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
   }
 
   /// Saves [expense] as a group expense of [groupId] paid by me (split
-  /// equally, add_group_expense) and adds it with my share. Throws if it
-  /// couldn't be saved.
-  Future<void> addGroupExpense(String groupId, Expense expense) async {
+  /// equally, add_group_expense; or only between [people], task 38) and
+  /// adds it with my share. Throws if it couldn't be saved.
+  Future<void> addGroupExpense(
+    String groupId,
+    Expense expense, {
+    List<String>? people,
+  }) async {
     final userId = _userId;
     if (userId == null) return;
-    final saved = await _repo.addGroupExpense(userId, groupId, expense);
+    final saved = await _repo.addGroupExpense(
+      userId,
+      groupId,
+      expense,
+      people: people,
+    );
     state = AsyncData(_inserted(_current, saved));
   }
 

@@ -79,6 +79,9 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   final rows = <String, List<Expense>>{};
   int _nextId = 1;
 
+  /// The `people` of the last addGroupExpense ("Kişiye özel"), or null.
+  List<String>? lastPeople;
+
   /// The groups (members, balances) group expenses belong to. Set by
   /// FakeBackend.
   FakeGroupsRepository? groups;
@@ -143,8 +146,9 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
   Future<Expense> addGroupExpense(
     String userId,
     String groupId,
-    Expense expense,
-  ) async {
+    Expense expense, {
+    List<String>? people,
+  }) async {
     await before();
     final group = _group(groupId);
     if (!group.hasCurrent(userId)) {
@@ -157,9 +161,17 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
         if (m.isCurrent) m.userId,
     ];
     final split = equalSplit(expense.amountKurus, members.length);
-    final shares = {
-      for (final id in members) id: id == userId ? split.payer : split.each,
-    };
+    // "Kişiye özel" (add_group_expense_shares): only [people], others 0.
+    final shares = people == null
+        ? {
+            for (final id in members)
+              id: id == userId ? split.payer : split.each,
+          }
+        : {
+            for (final id in members) id: 0,
+            ...peopleSplit(expense.amountKurus, people, userId),
+          };
+    lastPeople = people;
     final saved = _withId(
       Expense(
         id: '',
@@ -187,6 +199,7 @@ class FakeExpenseRepository with FakeCalls implements ExpenseRepository {
     group.nets[userId] = (group.nets[userId] ?? 0) + expense.amountKurus;
     shares.forEach((id, share) {
       group.nets[id] = (group.nets[id] ?? 0) - share;
+      group.monthOwed[id] = (group.monthOwed[id] ?? 0) + share;
     });
     return _withId(
       saved,

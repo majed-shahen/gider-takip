@@ -14,9 +14,11 @@ class FakeGroup {
     required List<GroupMember> members,
     Map<String, int>? nets,
     Map<String, int>? monthPaid,
+    Map<String, int>? monthOwed,
   }) : members = List.of(members), // growable: joins add to it
        nets = nets ?? {},
-       monthPaid = monthPaid ?? {};
+       monthPaid = monthPaid ?? {},
+       monthOwed = monthOwed ?? {};
 
   final String id;
   final String name;
@@ -28,6 +30,9 @@ class FakeGroup {
 
   /// user id → this month's paid group expenses.
   final Map<String, int> monthPaid;
+
+  /// user id → this month's shares of group expenses.
+  final Map<String, int> monthOwed;
 
   bool hasCurrent(String userId) =>
       members.any((m) => m.userId == userId && m.isCurrent);
@@ -45,6 +50,7 @@ class FakeGroup {
         ),
     ],
     monthPaidKurus: Map.of(monthPaid),
+    monthOwedKurus: Map.of(monthOwed),
   );
 }
 

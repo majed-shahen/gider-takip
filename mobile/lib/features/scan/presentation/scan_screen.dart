@@ -337,9 +337,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
                 _CoverPreview(camera),
               if (_status == _CameraStatus.starting)
                 const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.scanAccent,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.scanAccent),
                 ),
               if (_status == _CameraStatus.problem) _problemView(),
             ],

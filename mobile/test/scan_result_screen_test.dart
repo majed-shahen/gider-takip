@@ -437,6 +437,46 @@ void main() {
     });
   });
 
+  testWidgets('"Kişi…": picked members are saved; a new group resets them', (
+    tester,
+  ) async {
+    final backend = await _openResult(tester);
+    Future<void> tapFirstKisi() async {
+      await tester.ensureVisible(find.text('Kişi…').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kişi…').first);
+      await tester.pumpAndSettle();
+    }
+
+    // Two groups, none picked yet: Ekmek becomes Ortak, pick a group first.
+    await tapFirstKisi();
+    expect(find.text('Önce grubu seç, sonra kişileri.'), findsOneWidget);
+    await _tapText(tester, 'Kuzeykent Evi');
+
+    // Ekmek (₺15,00) only for Ahmet: my part of it is ₺0.
+    await tapFirstKisi();
+    await _tapText(tester, 'Ahmet');
+    await _tapText(tester, 'Tamam');
+    expect(find.text('1 kişi'), findsOneWidget);
+    expect(
+      find.text('Kuzeykent Evi · 3 kişi · toplam payın ₺365,05'),
+      findsOneWidget,
+    );
+
+    // Another group: Ahmet isn't in it, Ekmek goes back to Ortak.
+    await _tapText(tester, 'Yurt · Oda 204');
+    expect(find.text('1 kişi'), findsNothing);
+    await _tapText(tester, 'Kuzeykent Evi');
+    await tapFirstKisi();
+    await _tapText(tester, 'Ahmet');
+    await _tapText(tester, 'Tamam');
+
+    await _tapText(tester, 'Kaydet ve böl');
+    await _afterClose(tester);
+    final saved = backend.receipts.saved.values.single;
+    expect(saved.receipt.items.first.sharedWith, ['user-ahmet']);
+  });
+
   testWidgets('a total over ₺20.000 asks first; Düzelt saves nothing', (
     tester,
   ) async {

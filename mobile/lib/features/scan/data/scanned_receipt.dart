@@ -43,8 +43,10 @@ class ScannedItem {
     this.rawName,
     this.quantity,
     this.shared = false,
+    this.sharedWith,
     this.warning,
-  }) : assert(totalKurus >= 0);
+  }) : assert(totalKurus >= 0),
+       assert(sharedWith == null || shared);
 
   /// Readable Turkish name, e.g. "Süt 1L".
   final String name;
@@ -64,6 +66,10 @@ class ScannedItem {
   /// "Ortak" on Tarama Sonucu: bought for the group (needs a group).
   final bool shared;
 
+  /// "Kişi…" (task 38): the user ids this shared item is for. Null for "Ben"
+  /// and for "Ortak" (every member of the group).
+  final List<String>? sharedWith;
+
   final ScanWarning? warning;
 
   ScannedItem copyWith({
@@ -78,19 +84,22 @@ class ScannedItem {
     totalKurus: totalKurus ?? this.totalKurus,
     category: category ?? this.category,
     shared: shared ?? this.shared,
+    sharedWith: shared == false ? null : sharedWith,
     // An edit by the user answers the warning.
     warning: null,
   );
 
-  /// Ben ↔ Ortak. Unlike [copyWith] it keeps the warning: who the item is
-  /// for says nothing about whether it was read right.
-  ScannedItem withShared(bool shared) => ScannedItem(
+  /// Ben ↔ Ortak ([people] null), or "Kişi…" ([people] given, [shared]
+  /// true). Unlike [copyWith] it keeps the warning: who the item is for says
+  /// nothing about whether it was read right.
+  ScannedItem withShared(bool shared, {List<String>? people}) => ScannedItem(
     name: name,
     rawName: rawName,
     quantity: quantity,
     totalKurus: totalKurus,
     category: category,
     shared: shared,
+    sharedWith: shared ? people : null,
     warning: warning,
   );
 

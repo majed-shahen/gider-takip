@@ -17,12 +17,15 @@ import '../../../core/widgets/labeled_section.dart';
 import '../../../core/widgets/large_amount_dialog.dart';
 import '../../../core/widgets/owner_toggle.dart';
 import '../../../core/widgets/save_button.dart';
+import '../../../core/widgets/segmented_toggle.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../budget/data/budget_progress.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../../groups/data/equal_split.dart';
 import '../../groups/data/group.dart';
 import '../../groups/data/groups_repository.dart';
 import '../../groups/presentation/widgets/group_picker.dart';
+import '../../groups/presentation/widgets/member_picker.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
@@ -72,6 +75,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   /// The group picked for a shared expense (see [_sharedGroup]).
   late String? _groupId = widget.groupId;
 
+  /// "Kişiye özel" (task 38): split only between [_people] (user ids of
+  /// the group's current members), instead of "Eşit böl" between everyone.
+  bool _custom = false;
+  final Set<String> _people = {};
+
   late final _noteController = TextEditingController(text: _editing?.title);
   late final _dateController = TextEditingController(text: formatTrDate(_date));
 
@@ -90,7 +98,24 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   bool get _canSave =>
       _amountKurus > 0 &&
       _category != null &&
-      (_isEdit || !_isShared || _sharedGroup != null);
+      (_isEdit || !_isShared || (_sharedGroup != null && _peopleOk));
+
+  /// "Kişiye özel" needs someone besides me (only me = "Sadece bana").
+  bool get _peopleOk => !_custom || _people.any((id) => id != _me);
+
+  String? get _me => ref.read(authProvider)?.id;
+
+  /// The people to split between, or null for everyone (Eşit böl, or every
+  /// member picked).
+  List<String>? _peopleFor(GroupDetails group) {
+    if (!_custom) return null;
+    final members = [for (final m in group.currentMembers) m.userId];
+    final picked = [
+      for (final id in members)
+        if (_people.contains(id)) id,
+    ];
+    return picked.length == members.length ? null : picked;
+  }
 
   static DateTime _today() => _dayOf(DateTime.now());
 
@@ -169,7 +194,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       if (group == null) {
         await notifier.add(expense);
       } else {
-        await notifier.addGroupExpense(group.group.id, expense);
+        await notifier.addGroupExpense(
+          group.group.id,
+          expense,
+          people: _peopleFor(group),
+        );
       }
     } catch (error) {
       // Logged by the repository; the form stays so nothing is lost. Shown
@@ -436,21 +465,74 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           GroupPicker(
             groups: groups,
             selected: group,
-            onSelected: (id) => setState(() => _groupId = id),
+            onSelected: (id) => setState(() {
+              // The picked people belong to the old group.
+              if (id != _groupId) _people.clear();
+              _groupId = id;
+            }),
           ),
         ],
         if (group != null) ...[
+          const SizedBox(height: AppSpacing.sectionGap),
+          SegmentedToggle<bool>(
+            options: const [(false, 'Eşit böl'), (true, 'Kişiye özel')],
+            selected: _custom,
+            onChanged: (custom) => setState(() => _custom = custom),
+          ),
+          if (_custom)
+            MemberChecklist(
+              members: group.currentMembers,
+              me: _me ?? '',
+              selected: _people,
+              onToggle: (id) => setState(
+                () =>
+                    _people.contains(id) ? _people.remove(id) : _people.add(id),
+              ),
+            ),
           const SizedBox(height: 8),
-          Text(_splitPreview(group), style: AppTextStyles.small),
+          if (_peopleOk)
+            Text(_splitPreview(group), style: AppTextStyles.small)
+          else
+            _onlyMeHint(),
         ],
       ],
     );
   }
 
+  /// "Kişiye özel" with nobody else picked: a group expense makes no sense.
+  Widget _onlyMeHint() {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            _people.isEmpty
+                ? 'Kimler için olduğunu seç.'
+                : 'Sadece sen seçildin: bu senin giderin.',
+            style: AppTextStyles.small,
+          ),
+        ),
+        if (_people.isNotEmpty)
+          TextButton(
+            onPressed: () => setState(() => _owner = ExpenseOwner.me),
+            child: const Text('Sadece bana'),
+          ),
+      ],
+    );
+  }
+
+  /// "Kişiye özel": "Ev · 2 kişi · senin payın ₺5,01". Otherwise
   /// "3 kişi · kişi başı ₺213,33", or with leftover kuruş (they go to the
   /// payer, like add_group_expense): "3 kişi · senin payın ₺213,34,
   /// diğerleri ₺213,33".
   String _splitPreview(GroupDetails group) {
+    final picked = _peopleFor(group);
+    final me = _me;
+    if (picked != null && me != null) {
+      final head = '${group.group.name} · ${picked.length} kişi';
+      if (_amountKurus == 0) return '$head · eşit bölünür';
+      final shares = peopleSplit(_amountKurus, picked, me);
+      return '$head · senin payın ${formatKurus(shares[me] ?? 0)}';
+    }
     final count = group.currentMembers.length;
     final people = '${group.group.name} · $count kişi';
     if (_amountKurus == 0) return '$people · eşit bölünür';

@@ -130,6 +130,51 @@ ReceiptSplit splitReceipt(List<ScannedItem> items, {int discountKurus = 0}) {
   return ReceiptSplit(mine: part(false), shared: part(true));
 }
 
+/// Task 38: the per-member shares of the group expense of a receipt with
+/// "Kişi…" items, the same numbers save_receipt (0019) saves:
+///
+/// 1. The group amount is [ReceiptSplit.sharedKurus] (the 0011 discount
+///    rule between Ben and the group, unchanged).
+/// 2. Each shared item of a kuruş for n people ([ScannedItem.sharedWith],
+///    or every one of [memberIds] for an "Ortak" item): each gets a ~/ n,
+///    the leftover a % n goes to [payerId]. Summed per member = their side.
+/// 3. share = group amount × side ~/ shared item total; the leftover kuruş
+///    go to [payerId].
+///
+/// Every one of [memberIds] is in the result (0 when on no item). Empty when
+/// there is no group part.
+Map<String, int> customReceiptShares(
+  List<ScannedItem> items, {
+  required int discountKurus,
+  required String payerId,
+  required List<String> memberIds,
+}) {
+  final groupKurus = splitReceipt(
+    items,
+    discountKurus: discountKurus,
+  ).sharedKurus;
+  if (groupKurus == 0) return {};
+  final sides = <String, int>{for (final id in memberIds) id: 0};
+  void add(String id, int kurus) => sides[id] = (sides[id] ?? 0) + kurus;
+  var sharedTotal = 0;
+  for (final item in items) {
+    if (!item.shared) continue;
+    final people = item.sharedWith ?? memberIds;
+    final a = item.totalKurus;
+    sharedTotal += a;
+    for (final id in people) {
+      add(id, a ~/ people.length);
+    }
+    add(payerId, a % people.length);
+  }
+  final shares = <String, int>{
+    for (final e in sides.entries) e.key: groupKurus * e.value ~/ sharedTotal,
+  };
+  final given = shares.values.fold(0, (a, b) => a + b);
+  shares[payerId] = (shares[payerId] ?? 0) + groupKurus - given;
+  return shares;
+}
+
 /// The items as `save_receipt` (0010) expects them in its `p_items` jsonb.
 List<Map<String, Object?>> receiptItemRows(List<ScannedItem> items) => [
   for (final (i, item) in items.indexed)
@@ -141,5 +186,7 @@ List<Map<String, Object?>> receiptItemRows(List<ScannedItem> items) => [
       'total_kurus': item.totalKurus,
       'category_key': item.category.key,
       'is_shared': item.shared,
+      // "Kişi…" only (0019); without it the item is Ben or Ortak as before.
+      'shared_with': ?item.sharedWith,
     },
 ];

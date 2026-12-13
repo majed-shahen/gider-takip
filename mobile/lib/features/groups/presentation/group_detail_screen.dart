@@ -167,7 +167,11 @@ class _GroupBody extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _HeroCard(details: details, myNet: details.netOf(me)),
+        _HeroCard(
+          details: details,
+          myNet: details.netOf(me),
+          myShare: details.monthOwedKurus[me] ?? 0,
+        ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () =>
@@ -247,12 +251,22 @@ class _GroupBody extends ConsumerWidget {
   }
 }
 
-/// "Toplamda sana borçlular ₺415,00" and this month's spending.
+/// "Toplamda sana borçlular ₺415,00", this month's spending and my share
+/// of it.
 class _HeroCard extends ConsumerWidget {
-  const _HeroCard({required this.details, required this.myNet});
+  const _HeroCard({
+    required this.details,
+    required this.myNet,
+    required this.myShare,
+  });
 
   final GroupDetails details;
   final int myNet;
+
+  /// My shares of this month's group expenses. Shown instead of the
+  /// mockup's "kişi başı" (total / members), which is wrong once shares
+  /// aren't equal (task 38, "Kişi…").
+  final int myShare;
 
   static const double _padding = 18;
 
@@ -264,9 +278,6 @@ class _HeroCard extends ConsumerWidget {
       _ => 'Hesaplar denk',
     };
     final total = details.monthTotalKurus;
-    final people = details.currentMembers.length;
-    // Rounded to whole lira, like the mockup's "kişi başı ₺3.647".
-    final perPerson = people == 0 ? 0 : _roundToLira(total, people);
     final month = trMonthName(ref.watch(currentMonthProvider));
     final faded = AppTextStyles.labelRegular.copyWith(
       color: AppColors.surface.withValues(alpha: 0.85),
@@ -290,18 +301,12 @@ class _HeroCard extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             '$month ortak harcama: ${formatKurusCompact(total)}'
-            ' · kişi başı ${formatKurus(perPerson, showDecimals: false)}',
+            ' · senin payın ${formatKurus(myShare)}',
             style: faded,
           ),
         ],
       ),
     );
-  }
-
-  /// [total] / [people], rounded to the nearest lira (in kuruş).
-  static int _roundToLira(int total, int people) {
-    final share = (total + people ~/ 2) ~/ people;
-    return (share + 50) ~/ 100 * 100;
   }
 }
 
@@ -534,11 +539,23 @@ class _MembersCard extends ConsumerWidget {
                   MemberAvatar(name: m.displayName, color: memberColor(i)),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      m.userId == me ? '${m.displayName} (sen)' : m.displayName,
-                      style: AppTextStyles.bodyStrong,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.userId == me
+                              ? '${m.displayName} (sen)'
+                              : m.displayName,
+                          style: AppTextStyles.bodyStrong,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        // Task 38: shares need not be equal any more.
+                        Text(
+                          'Bu ay payı ${formatKurus(details.monthOwedKurus[m.userId] ?? 0)}',
+                          style: AppTextStyles.small,
+                        ),
+                      ],
                     ),
                   ),
                   if (m.isOwner)

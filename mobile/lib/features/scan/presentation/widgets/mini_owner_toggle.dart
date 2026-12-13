@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
-/// The compact "Ben | Ortak" switch on each Tarama Sonucu row
-/// (ScanResult.dc.html): the selected side is filled, dark for "Ben" and
-/// green for "Ortak".
+/// The compact "Ben | Ortak | Kişi…" switch on each Tarama Sonucu row
+/// (ScanResult.dc.html): the selected side is filled, dark for "Ben",
+/// green for "Ortak" and dark green for "Kişi…" (task 38: chosen members,
+/// shown as "2 kişi").
 ///
-/// "Ortak" items need a group (docs/database.md, decision 2). Without
-/// [onChanged] (no group) "Ortak" is dimmed and tapping it calls
+/// "Ortak" and "Kişi…" items need a group (docs/database.md, decision 2).
+/// Without [onChanged] (no group) both are dimmed and tapping them calls
 /// [onDisabledTap], so the screen can explain why.
 class MiniOwnerToggle extends StatelessWidget {
   const MiniOwnerToggle({
@@ -16,13 +17,21 @@ class MiniOwnerToggle extends StatelessWidget {
     required this.shared,
     required this.onChanged,
     required this.onDisabledTap,
+    this.peopleCount,
+    this.onPeople,
   });
 
-  /// The item is "Ortak".
+  /// The item is "Ortak" or "Kişi…".
   final bool shared;
+
+  /// "Kişi…": how many people the item is for. Null for Ben / Ortak.
+  final int? peopleCount;
 
   /// Called with the new value; null when "Ortak" can't be chosen.
   final ValueChanged<bool>? onChanged;
+
+  /// "Kişi…" tapped (opens the member picker). Used only with [onChanged].
+  final VoidCallback? onPeople;
   final VoidCallback onDisabledTap;
 
   static const double _trackRadius = 10;
@@ -49,10 +58,17 @@ class MiniOwnerToggle extends StatelessWidget {
           ),
           _segment(
             'Ortak',
-            selected: shared,
+            selected: shared && peopleCount == null,
             fill: AppColors.primary,
             enabled: onChanged != null,
             onTap: onChanged == null ? onDisabledTap : () => onChanged(true),
+          ),
+          _segment(
+            peopleCount == null ? 'Kişi…' : '$peopleCount kişi',
+            selected: peopleCount != null,
+            fill: AppColors.primaryDark,
+            enabled: onChanged != null,
+            onTap: onChanged == null ? onDisabledTap : onPeople,
           ),
         ],
       ),

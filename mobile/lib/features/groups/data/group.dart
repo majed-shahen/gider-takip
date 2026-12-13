@@ -59,6 +59,7 @@ class GroupDetails {
     required this.members,
     required this.balances,
     required this.monthPaidKurus,
+    this.monthOwedKurus = const {},
   });
 
   final Group group;
@@ -70,6 +71,11 @@ class GroupDetails {
   /// This month's group expenses per payer (user id → kuruş), for
   /// "Kasım: ₺10.940" and "Kim ne kadar ödedi?".
   final Map<String, int> monthPaidKurus;
+
+  /// This month's shares of the group expenses per member (user id →
+  /// kuruş), for "Bu ay payı" on Üyeler (task 38: shares need not be
+  /// equal any more).
+  final Map<String, int> monthOwedKurus;
 
   List<GroupMember> get currentMembers => [
     for (final m in members)

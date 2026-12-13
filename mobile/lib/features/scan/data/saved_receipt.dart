@@ -5,9 +5,21 @@ import 'scanned_receipt.dart';
 /// receipt detail on Geçmiş. The content is a [ScannedReceipt], so the
 /// same math (splitReceipt) and widgets work on it.
 class SavedReceipt {
-  const SavedReceipt({required this.receipt, this.imagePath});
+  const SavedReceipt({
+    required this.receipt,
+    this.imagePath,
+    this.groupId,
+    this.groupMemberIds = const {},
+  });
 
   final ScannedReceipt receipt;
+
+  /// The group of the receipt's group expense, if it has one.
+  final String? groupId;
+
+  /// Everyone with a share in that group expense: the members when it was
+  /// saved. A "Kişi…" item for all of them is shown as "Ortak".
+  final Set<String> groupMemberIds;
 
   /// The photo in the private receipts bucket, if one was kept.
   final String? imagePath;
@@ -21,12 +33,19 @@ SavedReceipt savedReceiptFromRow(Map<String, dynamic> row) {
     for (final item in (row['receipt_items'] as List<dynamic>? ?? []))
       item as Map<String, dynamic>,
   ]..sort((a, b) => (a['position'] as int).compareTo(b['position'] as int));
-  final expenses = row['expenses'] as List<dynamic>? ?? const [];
-  final badge = expenses.isEmpty
-      ? null
-      : (expenses.first as Map<String, dynamic>)['badge'] as String?;
+  final expenses = [
+    for (final e in row['expenses'] as List<dynamic>? ?? const [])
+      e as Map<String, dynamic>,
+  ];
+  final badge = expenses.isEmpty ? null : expenses.first['badge'] as String?;
+  final groupExpense = expenses.where((e) => e['group_id'] != null).firstOrNull;
   return SavedReceipt(
     imagePath: row['image_path'] as String?,
+    groupId: groupExpense?['group_id'] as String?,
+    groupMemberIds: {
+      for (final s in groupExpense?['expense_shares'] as List<dynamic>? ?? [])
+        (s as Map<String, dynamic>)['user_id'] as String,
+    },
     receipt: ScannedReceipt(
       status: ScanStatus.ok,
       merchant: row['merchant_name'] as String,
@@ -45,8 +64,31 @@ SavedReceipt savedReceiptFromRow(Map<String, dynamic> row) {
             // numeric arrives as a JSON number (int or double).
             quantity: (item['quantity'] as num?)?.toDouble(),
             shared: item['is_shared'] as bool? ?? false,
+            sharedWith: switch (item['shared_with']) {
+              final List<dynamic> ids => [for (final id in ids) id as String],
+              _ => null,
+            },
           ),
       ],
     ),
   );
+}
+
+/// Who a saved receipt item is for (task 38): "Ben", "Ortak", or the names
+/// of its people ("Sen, Muhammed"). A "Kişi…" list of everyone in
+/// [groupMemberIds] reads "Ortak". [nameOf] gives a member's name.
+String itemOwnerLabel(
+  ScannedItem item, {
+  required Set<String> groupMemberIds,
+  required String? me,
+  required String Function(String userId) nameOf,
+}) {
+  final people = item.sharedWith;
+  if (!item.shared) return 'Ben';
+  if (people == null ||
+      (people.length == groupMemberIds.length &&
+          groupMemberIds.containsAll(people))) {
+    return 'Ortak';
+  }
+  return [for (final id in people) id == me ? 'Sen' : nameOf(id)].join(', ');
 }

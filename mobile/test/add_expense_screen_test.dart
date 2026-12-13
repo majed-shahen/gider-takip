@@ -157,6 +157,43 @@ void main() {
       expect(saveEnabled(tester), isTrue);
     });
 
+    testWidgets('Kişiye özel: only the picked share; only me is blocked', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      backend.groups.groups.removeAt(1); // only Kuzeykent Evi is left
+      await pumpApp(tester, backend: backend);
+      await tester.tap(find.byTooltip('Gider ekle'));
+      await tester.pumpAndSettle();
+      await enterAmount(tester, '300');
+      await tester.tap(find.text('Market'));
+      await tester.pump();
+      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Kişiye özel'));
+
+      // Only me: no group expense, "Sadece bana" offered.
+      await tapVisible(tester, find.text('Majed (sen)'));
+      expect(
+        find.text('Sadece sen seçildin: bu senin giderin.'),
+        findsOneWidget,
+      );
+      expect(saveEnabled(tester), isFalse);
+
+      await tapVisible(tester, find.text('Ahmet'));
+      expect(
+        find.text('Kuzeykent Evi · 2 kişi · senin payın ₺150,00'),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.text('Kaydet'));
+
+      expect(backend.expenses.lastPeople, [testUserId, 'user-ahmet']);
+      expect(backend.expenses.groupRows.single.shares, {
+        testUserId: 15000,
+        'user-ahmet': 15000,
+        'user-yusuf': 0,
+      });
+    });
+
     testWidgets('"Ortak gider ekle" in a group opens the form for it', (
       tester,
     ) async {

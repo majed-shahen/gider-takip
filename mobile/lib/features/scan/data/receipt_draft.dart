@@ -80,6 +80,22 @@ class ReceiptDraft {
   ReceiptDraft setShared(int index, bool shared) =>
       _copy(items: [...items]..[index] = items[index].withShared(shared));
 
+  /// Item [index] becomes "Kişi…": shared with [people] (user ids).
+  ReceiptDraft setPeople(int index, List<String> people) => _copy(
+    items: [...items]..[index] = items[index].withShared(true, people: people),
+  );
+
+  /// Every "Kişi…" item back to "Ortak" (another group was picked: the
+  /// people of the old one aren't in it).
+  ReceiptDraft clearPeople() => hasPeople
+      ? _copy(
+          items: [
+            for (final i in items)
+              i.sharedWith == null ? i : i.withShared(true),
+          ],
+        )
+      : this;
+
   ReceiptDraft removeItem(int index) =>
       _copy(items: [...items]..removeAt(index));
 
@@ -107,6 +123,9 @@ class ReceiptDraft {
 
   /// Some items are "Ortak": saving needs a group.
   bool get hasShared => items.any((i) => i.shared);
+
+  /// Some items are "Kişi…": the group expense gets per-member shares.
+  bool get hasPeople => items.any((i) => i.sharedWith != null);
 
   /// "Benim payım" / "Ortak".
   ReceiptSplit get split => splitReceipt(items, discountKurus: discountKurus);

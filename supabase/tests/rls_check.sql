@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0018). The last statement shows a table:
+-- run it once (after migrations 0001–0019). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -87,6 +87,11 @@ declare
   v_rec3   uuid;     -- 0018: A's personal recurring item
   v_r8     uuid := gen_random_uuid();  -- 0018: Ben + Ortak receipt
   v_r9     uuid := gen_random_uuid();  -- 0018: personal-only receipt
+  v_g7     uuid;     -- 0019: "TEST Ev 7" (A owner, B, C)
+  v_code7  text;
+  v_e7     uuid;     -- 0019: A's custom receipt's group expense
+  v_r10    uuid := gen_random_uuid();  -- 0019: receipt with "Kişi…" items
+  v_r11    uuid := gen_random_uuid();  -- 0019: picks a non-member
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -1760,6 +1765,110 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'A refunded run can''t be used to save a report', 'error: ai_report_not_claimed', coalesce(v, 'NULL')));
+
+    -- ---- 13l. Split between chosen members (0019) ---------------------------
+    -- "TEST Ev 7": A, B, C. A's receipt (March 2020, discount ₺3):
+    --   Şampuan 40,00 for B · Pizza 30,01 for A+B · Deterjan 30,00 Ortak ·
+    --   Ekmek 10,00 Ben. Ben 973; group 9728 → A 2434, B 6322, C 972.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g7 := public.create_group('TEST Ev 7');
+      select g.invite_code into v_code7 from public.groups g where g.id = v_g7;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code7);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code7);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform public.save_receipt(v_r10, 'TEST Kişi', null, '2020-03-15 12:00+03', 10701, 300, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Şampuan', 'total_kurus', 4000,
+                             'category_key', 'kisiselBakim', 'is_shared', true,
+                             'shared_with', jsonb_build_array(v_b)),
+          jsonb_build_object('position', 2, 'name', 'Pizza', 'total_kurus', 3001,
+                             'category_key', 'yemeIcme', 'is_shared', true,
+                             'shared_with', jsonb_build_array(v_a, v_b)),
+          jsonb_build_object('position', 3, 'name', 'Deterjan', 'total_kurus', 3000,
+                             'category_key', 'temizlik', 'is_shared', true),
+          jsonb_build_object('position', 4, 'name', 'Ekmek', 'total_kurus', 1000,
+                             'category_key', 'market', 'is_shared', false)),
+        v_g7);
+      select e.id into v_e7 from public.expenses e where e.receipt_id = v_r10 and e.group_id is not null;
+      select (select e.amount_kurus from public.expenses e where e.receipt_id = v_r10 and e.group_id is null)::text
+          || '|' || (select e.amount_kurus from public.expenses e where e.id = v_e7)::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_e7 and s.user_id = v_a)::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_e7 and s.user_id = v_b)::text
+          || '|' || (select s.share_kurus from public.expense_shares s where s.expense_id = v_e7 and s.user_id = v_c)::text
+      into v;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Kişi… receipt: Ben|group|A|B|C shares (discount split per item)', '973|9728|2434|6322|972', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(v_r11, 'TEST Kişi 2', null, now(), 1000, 0, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Kalem', 'total_kurus', 1000,
+                             'category_key', 'diger', 'is_shared', true,
+                             'shared_with', jsonb_build_array(gen_random_uuid()))),
+        v_g7);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A can''t pick a non-member for a Kişi… item', 'error: member_not_in_group', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.add_group_expense_shares(v_g7, 'TEST yanlış', 1000, v_market,
+        jsonb_build_object(v_a::text, 500, v_b::text, 400));
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Custom shares must add up to the amount', 'error: shares_must_sum_to_amount', coalesce(v, 'NULL')));
+
+    -- Gider Ekle "Kişiye özel": ₺10,01 for A + B (leftover to A, C 0).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_del := public.add_group_expense_shares(v_g7, 'TEST kişiye özel', 1001, v_market,
+        jsonb_build_object(v_a::text, 501, v_b::text, 500));
+      select string_agg(s.share_kurus::text, '|' order by
+               case s.user_id when v_a then 1 when v_b then 2 else 3 end)
+      into v
+      from public.expense_shares s where s.expense_id = v_del;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Kişiye özel expense: A|B|C shares', '501|500|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(c.key || ':' || t.total_kurus, ',' order by c.key collate "C") into v
+      from public.monthly_category_totals t
+      join public.categories c on c.id = t.category_id
+      where t.month = '2020-03-01';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B''s budget counts only the items B is on', 'kisiselBakim:3822,temizlik:1000,yemeIcme:1500', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select string_agg(c.key || ':' || t.total_kurus, ',' order by c.key collate "C") into v
+      from public.monthly_category_totals t
+      join public.categories c on c.id = t.category_id
+      where t.month = '2020-03-01';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'C''s budget: only the Ortak item', 'temizlik:972', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin
