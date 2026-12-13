@@ -9,7 +9,14 @@ class FakeNotifications implements LocalNotifications {
   /// What Android's dialog answers.
   NotificationPermission requestAnswer = NotificationPermission.granted;
 
-  bool xiaomi = false;
+  /// A maker known to stop background work (Xiaomi, Samsung...).
+  bool knownBrand = false;
+
+  /// What the phone remembers about the background dialog.
+  bool backgroundAsked = false;
+
+  int batteryRequests = 0;
+  int backgroundSettingsOpened = 0;
 
   /// The payload of the notification that "started the app".
   String? launch;
@@ -79,5 +86,14 @@ class FakeNotifications implements LocalNotifications {
   Future<void> openSettings() async => settingsOpened++;
 
   @override
-  Future<bool> isXiaomi() async => xiaomi;
+  Future<void> requestBatteryExemption() async => batteryRequests++;
+
+  @override
+  Future<bool> shouldAskBackground() async => knownBrand && !backgroundAsked;
+
+  @override
+  Future<void> markBackgroundAsked() async => backgroundAsked = true;
+
+  @override
+  Future<void> openBackgroundSettings() async => backgroundSettingsOpened++;
 }

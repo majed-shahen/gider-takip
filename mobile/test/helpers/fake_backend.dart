@@ -14,6 +14,7 @@ import 'package:mobile/features/budget/providers/budget_providers.dart';
 import 'package:mobile/features/categories/providers/categories_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
+import 'package:mobile/features/notifications/data/reminder_settings.dart';
 import 'package:mobile/features/notifications/providers/notification_providers.dart';
 import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
@@ -254,6 +255,15 @@ class FakeProfileRepository implements ProfileRepository {
   Future<void> updateBillReminders(String userId, bool enabled) async {
     if (failWrites) throw StateError('offline');
     rows[userId] = rows[userId]!.copyWith(billRemindersEnabled: enabled);
+  }
+
+  @override
+  Future<void> updateReminderSettings(
+    String userId,
+    ReminderSettings settings,
+  ) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(reminderSettings: settings);
   }
 }
 

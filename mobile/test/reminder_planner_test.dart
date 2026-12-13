@@ -7,6 +7,7 @@ import 'package:mobile/features/groups/data/group.dart';
 import 'package:mobile/features/notifications/data/local_notifications.dart';
 import 'package:mobile/features/notifications/data/notification_ids.dart';
 import 'package:mobile/features/notifications/data/reminder_planner.dart';
+import 'package:mobile/features/notifications/data/reminder_settings.dart';
 
 const me = 'user-me';
 const ayse = 'user-ayse';
@@ -68,6 +69,7 @@ List<PlannedReminder> plan({
   String? myId = me,
   bool enabled = true,
   required DateTime now,
+  ReminderSettings settings = ReminderSettings.defaults,
 }) => planReminders(
   bills: bills,
   recurring: recurring,
@@ -75,6 +77,7 @@ List<PlannedReminder> plan({
   myId: myId,
   enabled: enabled,
   now: now,
+  settings: settings,
 );
 
 void main() {
@@ -84,14 +87,17 @@ void main() {
         bills: [bill('b1', DateTime(2026, 12, 20))],
         now: DateTime(2026, 12, 12, 9),
       );
-      expect([for (final r in result) r.at], [
-        DateTime(2026, 12, 17, 10),
-        DateTime(2026, 12, 20, 10),
-      ]);
-      expect([for (final r in result) r.body], [
-        'Elektrik faturası 3 gün sonra — ₺300',
-        'Elektrik faturası bugün son gün — ₺300',
-      ]);
+      expect(
+        [for (final r in result) r.at],
+        [DateTime(2026, 12, 17, 10), DateTime(2026, 12, 20, 10)],
+      );
+      expect(
+        [for (final r in result) r.body],
+        [
+          'Elektrik faturası 3 gün sonra — ₺300',
+          'Elektrik faturası bugün son gün — ₺300',
+        ],
+      );
       expect(result.first.title, billReminderTitle);
     });
 
@@ -99,9 +105,10 @@ void main() {
       final due = DateTime(2026, 12, 13);
       // Due tomorrow: only "bugün son gün".
       expect(
-        plan(bills: [bill('b1', due)], now: DateTime(2026, 12, 12, 9)).map(
-          (r) => r.at,
-        ),
+        plan(
+          bills: [bill('b1', due)],
+          now: DateTime(2026, 12, 12, 9),
+        ).map((r) => r.at),
         [DateTime(2026, 12, 13, 10)],
       );
       // The due day after 10:00: nothing.
@@ -205,10 +212,10 @@ void main() {
         recurring: [rent(day: 15)],
         now: DateTime(2026, 12, 12),
       );
-      expect([for (final r in result) r.at], [
-        DateTime(2026, 12, 14, 10),
-        DateTime(2027, 1, 14, 10),
-      ]);
+      expect(
+        [for (final r in result) r.at],
+        [DateTime(2026, 12, 14, 10), DateTime(2027, 1, 14, 10)],
+      );
       expect(result.first.body, 'Kira yarın — ₺8.000');
       expect(result.first.title, recurringReminderTitle);
     });
@@ -225,20 +232,14 @@ void main() {
 
     test('day 31 falls on Feb 28, so the reminder is Feb 27', () {
       expect(
-        plan(
-          recurring: [rent(day: 31)],
-          now: DateTime(2027, 2, 1),
-        ).first.at,
+        plan(recurring: [rent(day: 31)], now: DateTime(2027, 2, 1)).first.at,
         DateTime(2027, 2, 27, 10),
       );
     });
 
     test('due on the 1st: the last day of the previous month', () {
       expect(
-        plan(
-          recurring: [rent(day: 1)],
-          now: DateTime(2026, 12, 12),
-        ).first.at,
+        plan(recurring: [rent(day: 1)], now: DateTime(2026, 12, 12)).first.at,
         DateTime(2026, 12, 31, 10),
       );
     });
@@ -266,6 +267,87 @@ void main() {
           now: DateTime(2026, 12, 12),
         ),
         isEmpty,
+      );
+    });
+  });
+
+  group('reminder settings (task 40)', () {
+    test('every 2 days from 10 before, at 09:00 and 20:00', () {
+      final result = plan(
+        bills: [bill('b1', DateTime(2026, 12, 20))],
+        now: DateTime(2026, 12, 1),
+        settings: const ReminderSettings(
+          daysBefore: 10,
+          everyDays: 2,
+          times: [1200, 540],
+        ),
+      );
+      expect(result, hasLength(12));
+      expect(
+        [for (final r in result.take(3)) r.at],
+        [
+          DateTime(2026, 12, 10, 9),
+          DateTime(2026, 12, 10, 20),
+          DateTime(2026, 12, 12, 9),
+        ],
+      );
+      expect(result.first.body, 'Elektrik faturası 10 gün sonra — ₺300');
+      expect(result.last.at, DateTime(2026, 12, 20, 20));
+      expect(result.last.body, 'Elektrik faturası bugün son gün — ₺300');
+    });
+
+    test('rolls back over the month end, the due day always included', () {
+      // 2027: Feb has 28 days. 5 before Mar 1 = Feb 24, then every 2.
+      expect(
+        plan(
+          bills: [bill('b1', DateTime(2027, 3, 1))],
+          now: DateTime(2027, 2, 1),
+          settings: const ReminderSettings(
+            daysBefore: 5,
+            everyDays: 2,
+            times: [600],
+          ),
+        ).map((r) => r.at),
+        [
+          DateTime(2027, 2, 24, 10),
+          DateTime(2027, 2, 26, 10),
+          DateTime(2027, 2, 28, 10),
+          DateTime(2027, 3, 1, 10),
+        ],
+      );
+    });
+
+    test('a time already past today is skipped, the later one kept', () {
+      expect(
+        plan(
+          bills: [bill('b1', DateTime(2026, 12, 13))],
+          now: DateTime(2026, 12, 12, 12),
+          settings: const ReminderSettings(
+            daysBefore: 1,
+            everyDays: 1,
+            times: [540, 1200],
+          ),
+        ).map((r) => r.at),
+        [
+          DateTime(2026, 12, 12, 20),
+          DateTime(2026, 12, 13, 9),
+          DateTime(2026, 12, 13, 20),
+        ],
+      );
+    });
+
+    test('a recurring item: the day before, at the earliest time', () {
+      expect(
+        plan(
+          recurring: [rent(day: 15)],
+          now: DateTime(2026, 12, 12),
+          settings: const ReminderSettings(
+            daysBefore: 3,
+            everyDays: 3,
+            times: [1200, 545],
+          ),
+        ).first.at,
+        DateTime(2026, 12, 14, 9, 5),
       );
     });
   });

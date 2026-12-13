@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0020). The last statement shows a table:
+-- run it once (after migrations 0001–0021). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -2072,6 +2072,89 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'delete_category: moved|refs left|now Diğer|limit keeps', '2|0|4|temizlik', coalesce(v, 'NULL')));
+
+    -- ---- 13n. Reminder settings (0021) -----------------------------------
+    -- A saves their own settings (the app's direct update).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles
+      set reminder_days_before = 10, reminder_every_days = 2, reminder_times = '{540,1200}'
+      where id = v_a;
+      select reminder_days_before::text || '|' || reminder_every_days::text || '|' || reminder_times::text
+      into v from public.profiles where id = v_a;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'A saves reminder settings (days|every|times)', '10|2|{540,1200}', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v from public.profiles
+      where id = v_a and reminder_times is not null;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t read A''s reminder settings', '0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles
+      set reminder_days_before = 1, reminder_every_days = 1, reminder_times = '{0}'
+      where id = v_a;
+      reset role;
+      select reminder_days_before::text || '|' || reminder_every_days::text || '|' || reminder_times::text
+      into v from public.profiles where id = v_a;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'B can''t change A''s reminder settings (A''s unchanged)', '10|2|{540,1200}', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles set reminder_days_before = 15 where id = v_a;
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Reminder days before 15 is refused', 'error: profiles_reminder_days_check', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles set reminder_days_before = 3, reminder_every_days = 4 where id = v_a;
+      v := 'saved';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Reminder "every" above "days before" is refused', 'error: profiles_reminder_every_check', coalesce(v, 'NULL')));
+
+    -- Empty, 4 times, a duplicate, 09:07: each must fail on its own.
+    declare
+      bad  text[] := array['{}', '{540,600,660,720}', '{540,540}', '{547}'];
+      t    text;
+      out  text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      foreach t in array bad loop
+        begin
+          update public.profiles set reminder_times = t::smallint[] where id = v_a;
+          out := out || 'saved'::text;
+        exception when check_violation then
+          out := out || (case when sqlerrm like '%profiles_reminder_times_check%'
+                              then 'refused' else sqlerrm end);
+        end;
+      end loop;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Bad reminder times refused (empty|4 times|duplicate|09:07)', 'refused|refused|refused|refused',
+      coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

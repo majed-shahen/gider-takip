@@ -99,10 +99,14 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - **No server push:** another member paying a group bill cancels my reminder only when my app
   next starts or comes back (it then fetches the bills). If I don't open the app, the reminder
   still arrives. Real push would need FCM and a server function.
-- **Inexact time:** reminders come at about 10:00; Android may delay them a few minutes (Doze).
-- **Xiaomi / MIUI** (and some other brands) can stop background work: without "Otomatik
-  başlatma" and "Kısıtlama yok" for the battery, reminders after a reboot and the closed-app bank
-  notification may not come. Profil shows this hint on Xiaomi phones only.
+- **Inexact time:** reminders come at about the chosen time; Android may delay them a few
+  minutes (Doze).
+- **Background work (task 40):** after the notification permission the app asks Android to ignore
+  battery optimizations, and on Xiaomi/Samsung/Huawei/Oppo/Vivo/OnePlus shows one dialog that
+  opens the maker's autostart screen. The vendor screens differ between OS versions; if none
+  opens, the app's details page opens. Some phones may still delay reminders.
+- **Alarm cap:** at most 60 reminders are scheduled (the nearest); the rest follow on the next app
+  start or resume. With 14 days, every day and 3 times, one bill alone uses 45.
 - **Bank SMS when the app is closed:** only a notification; the candidate is added when the app is
   opened (it reads the inbox). Bank *app* notifications (not SMS) are still not read.
 - Recurring items: the next 2 months are scheduled; opening the app at least once a month keeps
@@ -124,6 +128,11 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 - AI scanning only picks built-in categories; the user moves items to a custom one by hand.
 - Another group member's custom category shows as "Diğer" (RLS does not let me read it).
 - "Kişisel verileri sıfırla" keeps custom categories (group rows may still use them).
+
+### From task 40 (reminder settings), known limits
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is restricted on Google Play to some app types; fine for
+  the sideloaded APK.
+- iOS: no background flow (notifications are Android only anyway).
 
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
@@ -238,6 +247,13 @@ the app's camera takes full-size photos. No more prompt changes for now.
 
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
+
+000. Task 40 (after 0020): run 0021 in the SQL editor, then `rls_check.sql` (expected 142 / 142).
+   No function redeploy. Build and install the APK. Phone test: Profil → turn "Son ödeme günü
+   hatırlat" off and on → notification permission → Android's battery dialog → (Xiaomi, Samsung…)
+   "Bildirimlerin zamanında gelmesi…" once → Aç opens the autostart screen. "Hatırlatma ayarları"
+   → 10 gün önce, 2 günde bir, 09:00 + 20:00 → Kaydet → the summary shows it; reinstall → still
+   there. Add a bill due in 2 days with a time 5 minutes ahead → the notification arrives.
 
 00. Task 39 (after 0019): in this order, 1) run 0020 in the SQL editor, 2) redeploy from the repo
    root (db.ts reads the new budget tables; the AI report fails until this is done):

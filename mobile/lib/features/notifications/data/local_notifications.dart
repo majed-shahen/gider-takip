@@ -56,9 +56,20 @@ abstract class LocalNotifications {
   /// The app's notification settings (after "don't ask again").
   Future<void> openSettings();
 
-  /// Xiaomi / Redmi / POCO, whose MIUI stops background work unless
-  /// autostart is allowed (Profil shows a hint).
-  Future<bool> isXiaomi();
+  /// Android's "ignore battery optimizations" dialog for this app (task
+  /// 40); completes when it closes. Nothing if already allowed.
+  Future<void> requestBatteryExemption();
+
+  /// True once on a phone whose maker is known to stop background work
+  /// (Xiaomi, Samsung, Huawei, Oppo, Vivo, OnePlus...) until the user
+  /// allows it on a vendor screen.
+  Future<bool> shouldAskBackground();
+
+  /// Remembers that the background dialog was shown ("Aç" or not).
+  Future<void> markBackgroundAsked();
+
+  /// The maker's autostart / background screen, or the app's details.
+  Future<void> openBackgroundSettings();
 }
 
 /// Turkey's zone. Turkey has stayed on UTC+3 since 2016, but the zone keeps
@@ -79,8 +90,9 @@ DateTime turkeyNow() {
 }
 
 /// flutter_local_notifications for showing and scheduling (it also puts the
-/// alarms back after a reboot); the permission and the Xiaomi check go
-/// through "payim/notify" in MainActivity.kt.
+/// alarms back after a reboot); the permission and the background
+/// settings go through "payim/notify" in MainActivity.kt. Those calls fail
+/// silently: a phone that can't open a screen just skips it.
 class PhoneNotifications implements LocalNotifications {
   static const _methods = MethodChannel('payim/notify');
 
@@ -225,6 +237,32 @@ class PhoneNotifications implements LocalNotifications {
   }
 
   @override
-  Future<bool> isXiaomi() async =>
-      _supported && (await _methods.invokeMethod<bool>('isXiaomi') ?? false);
+  Future<void> requestBatteryExemption() =>
+      _quietly(() => _methods.invokeMethod<void>('requestBatteryExemption'));
+
+  @override
+  Future<bool> shouldAskBackground() async {
+    var ask = false;
+    await _quietly(() async {
+      ask = await _methods.invokeMethod<bool>('shouldAskBackground') ?? false;
+    });
+    return ask;
+  }
+
+  @override
+  Future<void> markBackgroundAsked() =>
+      _quietly(() => _methods.invokeMethod<void>('markBackgroundAsked'));
+
+  @override
+  Future<void> openBackgroundSettings() =>
+      _quietly(() => _methods.invokeMethod<void>('openBackgroundSettings'));
+
+  /// Android only; any platform error is ignored.
+  Future<void> _quietly(Future<void> Function() call) async {
+    if (!_supported) return;
+    try {
+      await call();
+    } on PlatformException catch (_) {
+    } on MissingPluginException catch (_) {}
+  }
 }

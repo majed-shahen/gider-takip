@@ -24,7 +24,9 @@ import io.flutter.plugin.common.MethodChannel
  *  - "payim/sms/incoming": SMS that arrive while the app is open (the
  *    receiver is registered only while Dart listens).
  *  - "payim/notify" (task 35): the notification permission (status /
- *    request), openSettings, isXiaomi.
+ *    request), openSettings; task 40: requestBatteryExemption,
+ *    shouldAskBackground, markBackgroundAsked, openBackgroundSettings
+ *    (BackgroundWork.kt).
  * Messages are handed to Dart, which parses them on the phone and keeps only
  * amount, merchant, date and bank. Nothing here logs or stores a message.
  */
@@ -58,6 +60,8 @@ class MainActivity : FlutterActivity() {
                 .areNotificationsEnabled()
         },
     )
+
+    private val background = BackgroundWork(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -101,9 +105,15 @@ class MainActivity : FlutterActivity() {
                     startActivity(intent)
                     result.success(null)
                 }
-                "isXiaomi" -> {
-                    val brand = Build.MANUFACTURER.lowercase()
-                    result.success(brand in setOf("xiaomi", "redmi", "poco"))
+                "requestBatteryExemption" -> background.requestBatteryExemption(result)
+                "shouldAskBackground" -> result.success(background.shouldAsk())
+                "markBackgroundAsked" -> {
+                    background.markAsked()
+                    result.success(null)
+                }
+                "openBackgroundSettings" -> {
+                    background.openSettings()
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }
@@ -139,6 +149,12 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         unregister()
         super.onDestroy()
+    }
+
+    // The battery dialog's result (BackgroundWork, task 40).
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (background.onActivityResult(requestCode)) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(

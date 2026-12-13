@@ -20,6 +20,7 @@ import '../../bank/providers/bank_providers.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../../notifications/data/local_notifications.dart';
 import '../../notifications/presentation/notification_permission_flow.dart';
+import '../../notifications/presentation/reminder_settings_sheet.dart';
 import '../../notifications/providers/notification_providers.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/edit_income_sheet.dart';
@@ -281,12 +282,14 @@ Future<bool?> setBankReading(
   final saved = await profile.setBankReading(true);
   // Task 35: a bank SMS that arrives while the app is closed shows a
   // notification. Declined: reading still works when the app is opened.
+  // Task 40: then the background permissions, so it can notify on time.
   if (saved && context.mounted) {
-    await ensureNotificationPermission(
+    final allowed = await ensureNotificationPermission(
       context,
       ref,
       deniedMessage: bankNotificationsDeniedMessage,
     );
+    if (allowed && context.mounted) await ensureBackgroundWork(context, ref);
   }
   return saved;
 }
@@ -353,9 +356,9 @@ class _BankReadingCard extends ConsumerWidget {
   }
 }
 
-/// "Bildirimler" (task 35): the "Son ödeme günü hatırlat" switch (the same
-/// setting as on Faturalar), a line when Android's notifications are off,
-/// and on Xiaomi phones how to keep MIUI from blocking them.
+/// "Bildirimler" (tasks 35 and 40): the "Son ödeme günü hatırlat" switch
+/// (the same setting as on Faturalar), "Hatırlatma ayarları" with a summary,
+/// and a line when Android's notifications are off.
 class _NotificationsCard extends ConsumerWidget {
   const _NotificationsCard();
 
@@ -363,25 +366,34 @@ class _NotificationsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(billRemindersProvider);
     final loaded = ref.watch(profileProvider).hasValue;
+    final settings = ref.watch(reminderSettingsProvider);
     final permission = ref.watch(notificationPermissionProvider).value;
     final blocked =
         permission == NotificationPermission.denied ||
         permission == NotificationPermission.permanentlyDenied;
-    final xiaomi = ref.watch(isXiaomiProvider).value ?? false;
-    final hintStyle = AppTextStyles.labelRegular.copyWith(height: 1.45);
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'Son ödeme günü hatırlat',
-                    style: AppTextStyles.bodyStrong,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Son ödeme günü hatırlat',
+                        style: AppTextStyles.bodyStrong,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Faturalardan önce bildirim al.',
+                        style: AppTextStyles.labelRegular,
+                      ),
+                    ],
                   ),
                 ),
                 SavedSwitch(
@@ -391,14 +403,7 @@ class _NotificationsCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Faturalar son ödeme gününden 3 gün önce ve o gün, kira gibi '
-              'düzenli ödemeler bir gün önce saat 10:00 civarı bildirilir.',
-              style: hintStyle,
-            ),
-            if (enabled && blocked) ...[
-              const SizedBox(height: 6),
+            if (enabled && blocked)
               Row(
                 children: [
                   Expanded(
@@ -419,23 +424,44 @@ class _NotificationsCard extends ConsumerWidget {
                   ),
                 ],
               ),
-            ],
-            if (xiaomi) ...[
-              const SizedBox(height: 6),
-              Text(xiaomiHint, style: hintStyle),
-            ],
+            const SizedBox(height: 6),
+            const Divider(height: 1, color: AppColors.divider),
+            InkWell(
+              onTap: loaded ? () => showReminderSettingsSheet(context) : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Hatırlatma ayarları',
+                            style: AppTextStyles.bodyStrong,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            settings.summary,
+                            style: AppTextStyles.labelRegular,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 }
-
-/// MIUI stops apps in the background unless they're allowed to autostart.
-const xiaomiHint =
-    'Xiaomi telefonlarda bildirimlerin gelmesi için Ayarlar › Uygulamalar › '
-    "Payım'da Otomatik başlatma'yı aç ve pil tasarrufunu 'Kısıtlama yok' "
-    'yap.';
 
 class _SignOutButton extends ConsumerWidget {
   const _SignOutButton();

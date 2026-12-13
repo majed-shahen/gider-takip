@@ -36,6 +36,9 @@ One row per user, created automatically by a trigger (`handle_new_user`) when so
 | `monthly_income_kurus` | `bigint not null default 0` | `check (>= 0)` |
 | `bill_reminders_enabled` | `boolean not null default true` | "Son ödeme günü hatırlat" |
 | `bank_reading_enabled` | `boolean not null default false` | "Banka mesajlarını oku" |
+| `reminder_days_before` | `smallint not null default 3` | 0021: first bill reminder, 1–14 days before the due day |
+| `reminder_every_days` | `smallint not null default 3` | 0021: then every N days (1–7, ≤ days before); the due day always gets one |
+| `reminder_times` | `smallint[] not null default '{600}'` | 0021: 1–3 different times, minutes after midnight in 5-minute steps (`valid_reminder_times()`) |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 ### categories
@@ -518,6 +521,9 @@ erDiagram
         bigint monthly_income_kurus
         boolean bill_reminders_enabled
         boolean bank_reading_enabled
+        smallint reminder_days_before
+        smallint reminder_every_days
+        smallint_array reminder_times
     }
     categories {
         uuid id PK
@@ -703,6 +709,7 @@ fail for the items; the app saves the receipt first, then the items.
 | `monthlyIncomeProvider` | same (derived from `profileProvider`) | `profiles.monthly_income_kurus` |
 | `bankReadingEnabledProvider` | same (derived from `profileProvider`) | `profiles.bank_reading_enabled` |
 | `billRemindersProvider` | same (derived from `profileProvider`) | `profiles.bill_reminders_enabled` |
+| `reminderSettingsProvider` | same (derived from `profileProvider`) | `profiles.reminder_*` (0021) |
 
 All of the above are connected (Supabase steps 1–3).
 

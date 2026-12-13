@@ -3,11 +3,11 @@ import '../../bills/data/bill.dart';
 import '../../bills/data/recurring_logic.dart';
 import '../../groups/data/group.dart';
 import 'notification_ids.dart';
-
-/// Reminders arrive at 10:00 Turkey time.
-const reminderHour = 10;
+import 'reminder_settings.dart';
 
 /// Android keeps a limited number of alarms per app; this is far below it.
+/// The nearest ones are kept; the later ones are scheduled by a later
+/// re-plan (every app start and resume).
 const maxReminders = 60;
 
 /// How many upcoming months of a recurring item are scheduled. The app
@@ -33,13 +33,16 @@ class PlannedReminder {
   String toString() => 'PlannedReminder($at, $body)';
 }
 
-/// Every reminder to schedule now (task 35), soonest first:
-/// - an unpaid bill: 3 days before its due day and on the day, at 10:00
-///   ("Elektrik faturası 3 gün sonra — ₺300"). A group bill only while I'm
-///   a current member of its group, so every current member gets it.
-/// - a recurring item: the day before, at 10:00, with the same text and
-///   rule as the in-app card (recurringReminders): a personal one is mine,
-///   a shared one only reminds its payer while the payer is a member.
+/// Every reminder to schedule now (tasks 35 and 40), soonest first:
+/// - an unpaid bill: on each of [ReminderSettings.billDays] (from
+///   daysBefore before the due day, every everyDays days, and the due day),
+///   at each chosen time ("Elektrik faturası 3 gün sonra — ₺300"). A group
+///   bill only while I'm a current member of its group; every member's
+///   phone plans it with that member's own settings.
+/// - a recurring item: the day before, at the first chosen time, with the
+///   same text and rule as the in-app card (recurringReminders): a personal
+///   one is mine, a shared one only reminds its payer while the payer is a
+///   member.
 ///
 /// Times already past [now] (Turkey time) are left out, so a bill due
 /// tomorrow only gets its "bugün son gün" reminder. Nothing while the "Son
@@ -52,7 +55,9 @@ List<PlannedReminder> planReminders({
   required String? myId,
   required bool enabled,
   required DateTime now,
+  ReminderSettings settings = ReminderSettings.defaults,
 }) {
+  final times = settings.sorted().times;
   if (!enabled || myId == null) return const [];
   final plan = <PlannedReminder>[];
 
@@ -77,21 +82,27 @@ List<PlannedReminder> planReminders({
       if (group == null || !group.isCurrentMember(myId)) continue;
       groupName = group.group.name;
     }
-    final due = bill.dueDate;
-    // Day − 3 (not − 72 hours); DateTime rolls back into the previous
-    // month and year by itself (Mar 1 → Feb 26).
-    add(
-      'bill:${bill.id}:3d',
-      DateTime(due.year, due.month, due.day - 3, reminderHour),
-      billReminderTitle,
-      billReminderText(bill, daysLeft: 3, groupName: groupName),
+    final due = DateTime(
+      bill.dueDate.year,
+      bill.dueDate.month,
+      bill.dueDate.day,
     );
-    add(
-      'bill:${bill.id}:0d',
-      DateTime(due.year, due.month, due.day, reminderHour),
-      billReminderTitle,
-      billReminderText(bill, daysLeft: 0, groupName: groupName),
-    );
+    for (final day in settings.billDays(due)) {
+      // Calendar days (UTC dates, so no daylight-saving hour can skew it).
+      final daysLeft = DateTime.utc(
+        due.year,
+        due.month,
+        due.day,
+      ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+      for (final t in times) {
+        add(
+          'bill:${bill.id}:${_dateKey(day)}:${formatReminderTime(t)}',
+          DateTime(day.year, day.month, day.day, t ~/ 60, t % 60),
+          billReminderTitle,
+          billReminderText(bill, daysLeft: daysLeft, groupName: groupName),
+        );
+      }
+    }
   }
 
   for (final r in recurring) {
@@ -115,7 +126,13 @@ List<PlannedReminder> planReminders({
     ) {
       final month = DateTime(now.year, now.month + i);
       final due = dueDateInMonth(r, month.year, month.month);
-      final at = DateTime(due.year, due.month, due.day - 1, reminderHour);
+      final at = DateTime(
+        due.year,
+        due.month,
+        due.day - 1,
+        times.first ~/ 60,
+        times.first % 60,
+      );
       if (!at.isAfter(now)) continue;
       found++;
       add(
@@ -130,6 +147,11 @@ List<PlannedReminder> planReminders({
   plan.sort((a, b) => a.at.compareTo(b.at));
   return plan.length > maxReminders ? plan.sublist(0, maxReminders) : plan;
 }
+
+/// "2026-12-20".
+String _dateKey(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 const billReminderTitle = 'Fatura hatırlatması';
 const recurringReminderTitle = 'Ödeme hatırlatması';

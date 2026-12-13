@@ -3,23 +3,25 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
 /// A yes/no dialog: true only when [action] is tapped. [danger] paints the
-/// action red (leaving a group, stopping a recurring expense...).
+/// action red (leaving a group, stopping a recurring expense...). Without
+/// [message] only the title shows; [cancel] names the other button.
 Future<bool> showConfirmDialog(
   BuildContext context, {
   required String title,
-  required String message,
+  String? message,
   required String action,
+  String cancel = 'Vazgeç',
   bool danger = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(title),
-      content: Text(message),
+      content: message == null ? null : Text(message),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Vazgeç'),
+          child: Text(cancel),
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),

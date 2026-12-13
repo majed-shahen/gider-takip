@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../notifications/data/reminder_settings.dart';
 import '../data/data_reset_repository.dart';
 import '../data/profile.dart';
 import '../data/profile_repository.dart';
@@ -52,6 +53,17 @@ class ProfileNotifier extends AsyncNotifier<Profile?> {
     (profile) => profile.copyWith(billRemindersEnabled: enabled),
   );
 
+  /// "Hatırlatma ayarları" (task 40), saved sorted. Returns false if it
+  /// couldn't be saved.
+  Future<bool> setReminderSettings(ReminderSettings settings) {
+    assert(settings.isValid);
+    final sorted = settings.sorted();
+    return _update(
+      (repo, userId) => repo.updateReminderSettings(userId, sorted),
+      (profile) => profile.copyWith(reminderSettings: sorted),
+    );
+  }
+
   /// Writes first, then updates the state, so the screen never shows a
   /// value that isn't saved.
   Future<bool> _update(
@@ -99,6 +111,13 @@ final bankReadingEnabledProvider = Provider<bool>(
 /// Change it with [ProfileNotifier.setBillReminders].
 final billRemindersProvider = Provider<bool>(
   (ref) => ref.watch(profileProvider).value?.billRemindersEnabled ?? true,
+);
+
+/// When bill reminders arrive (task 40). The defaults while loading.
+final reminderSettingsProvider = Provider<ReminderSettings>(
+  (ref) =>
+      ref.watch(profileProvider).value?.reminderSettings ??
+      ReminderSettings.defaults,
 );
 
 /// The reset functions (migration 0014). Tests override this with a fake.

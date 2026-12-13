@@ -8,8 +8,8 @@ import '../providers/notification_providers.dart';
 
 /// Shown before Android's notification permission dialog.
 const notificationPermissionExplanation =
-    'Payım, faturanın son ödeme gününden 3 gün önce ve o gün, kira gibi '
-    'düzenli ödemelerden bir gün önce telefonuna bildirim gönderir. Banka '
+    'Payım, faturaların son ödeme gününden önce ve kira gibi düzenli '
+    'ödemelerden bir gün önce telefonuna bildirim gönderir. Banka '
     'mesajlarını okuma açıksa, uygulama kapalıyken gelen banka harcamalarını '
     'da haber verir.';
 
@@ -70,9 +70,34 @@ Future<bool> ensureNotificationPermission(
   }
 }
 
+/// Shown once on phones whose maker stops background work (task 40).
+const backgroundWorkTitle =
+    'Bildirimlerin zamanında gelmesi için arka planda çalışmaya izin ver';
+
+/// After the notification permission (task 40): Android's "ignore battery
+/// optimizations" dialog, then, once and only on a maker known to stop
+/// background work, a dialog that opens the maker's autostart screen.
+/// Never fails: a phone that can't open a screen just skips it.
+Future<void> ensureBackgroundWork(BuildContext context, WidgetRef ref) async {
+  final notifications = ref.read(localNotificationsProvider);
+  await notifications.requestBatteryExemption();
+  if (!context.mounted) return;
+  final ask = await notifications.shouldAskBackground();
+  if (!ask || !context.mounted) return;
+  final open = await showConfirmDialog(
+    context,
+    title: backgroundWorkTitle,
+    action: 'Aç',
+    cancel: 'Şimdi değil',
+  );
+  await notifications.markBackgroundAsked();
+  if (open) await notifications.openBackgroundSettings();
+}
+
 /// "Son ödeme günü hatırlat" (Profil and Faturalar). Turning it on asks for
 /// the notification permission first; declined: it stays off (null =
-/// cancelled, see SavedSwitch).
+/// cancelled, see SavedSwitch). Then the background permissions
+/// ([ensureBackgroundWork]).
 Future<bool?> setBillReminders(
   BuildContext context,
   WidgetRef ref,
@@ -86,5 +111,7 @@ Future<bool?> setBillReminders(
     deniedMessage: remindersDeniedMessage,
   );
   if (!allowed) return null;
-  return profile.setBillReminders(true);
+  final saved = await profile.setBillReminders(true);
+  if (saved && context.mounted) await ensureBackgroundWork(context, ref);
+  return saved;
 }

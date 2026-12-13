@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/utils/debug_log.dart';
+import '../../notifications/data/reminder_settings.dart';
 import 'profile.dart';
 
 /// Reads and writes the signed-in user's profile. The app uses
@@ -16,6 +17,9 @@ abstract class ProfileRepository {
   Future<void> updateBankReading(String userId, bool enabled);
 
   Future<void> updateBillReminders(String userId, bool enabled);
+
+  /// Saves [settings] (already valid; the database checks them again).
+  Future<void> updateReminderSettings(String userId, ReminderSettings settings);
 }
 
 /// public.profiles via PostgREST. RLS (0004_rls.sql) lets a user read and
@@ -37,7 +41,8 @@ class SupabaseProfileRepository implements ProfileRepository {
           .from(_table)
           .select(
             'display_name, monthly_income_kurus, '
-            'bank_reading_enabled, bill_reminders_enabled',
+            'bank_reading_enabled, bill_reminders_enabled, '
+            'reminder_days_before, reminder_every_days, reminder_times',
           )
           .eq('id', userId)
           .single();
@@ -47,6 +52,11 @@ class SupabaseProfileRepository implements ProfileRepository {
         monthlyIncomeKurus: row['monthly_income_kurus'] as int,
         bankReadingEnabled: row['bank_reading_enabled'] as bool,
         billRemindersEnabled: row['bill_reminders_enabled'] as bool,
+        reminderSettings: ReminderSettings(
+          daysBefore: row['reminder_days_before'] as int,
+          everyDays: row['reminder_every_days'] as int,
+          times: [for (final t in row['reminder_times'] as List) t as int],
+        ),
       );
     },
   );
@@ -85,6 +95,22 @@ class SupabaseProfileRepository implements ProfileRepository {
     () => _db
         .from(_table)
         .update({'bill_reminders_enabled': enabled})
+        .eq('id', userId),
+  );
+
+  @override
+  Future<void> updateReminderSettings(
+    String userId,
+    ReminderSettings settings,
+  ) => logErrors(
+    'ProfileRepository.updateReminderSettings',
+    () => _db
+        .from(_table)
+        .update({
+          'reminder_days_before': settings.daysBefore,
+          'reminder_every_days': settings.everyDays,
+          'reminder_times': settings.times,
+        })
         .eq('id', userId),
   );
 }

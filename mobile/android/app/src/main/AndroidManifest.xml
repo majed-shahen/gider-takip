@@ -17,6 +17,10 @@
          reminders back after the phone restarts. Reminders are inexact
          (allowWhileIdle), so no exact-alarm permission is needed. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Task 40: Android's "ignore battery optimizations" dialog, so reminders
+         and bank notifications arrive while the app is closed. Google Play
+         restricts it to some app types; fine for a sideloaded APK. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application
         android:label="Payım"
         android:name="${applicationName}"

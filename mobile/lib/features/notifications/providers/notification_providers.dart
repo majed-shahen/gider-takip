@@ -38,11 +38,6 @@ final notificationPermissionProvider =
       NotificationPermission
     >(NotificationPermissionNotifier.new);
 
-/// Xiaomi / Redmi / POCO: Profil shows the autostart hint.
-final isXiaomiProvider = FutureProvider<bool>(
-  (ref) => ref.read(localNotificationsProvider).isXiaomi(),
-);
-
 /// The screen a tapped notification asked for, until it's opened. Set by
 /// [notificationTapProvider]; opened by the App (or by the splash, which
 /// first goes Home so Back returns there).
@@ -87,8 +82,8 @@ final notificationTapProvider = Provider<void>((ref) {
 /// Keeps the scheduled bill and rent reminders equal to planReminders on
 /// the current data (task 35). Kept alive by App.
 ///
-/// - Re-plans whenever bills, recurring items, groups or the "Son ödeme
-///   günü hatırlat" switch change (paying a bill cancels its reminders,
+/// - Re-plans whenever bills, recurring items, groups, the "Son ödeme
+///   günü hatırlat" switch or the reminder settings (task 40) change (paying a bill cancels its reminders,
 ///   a new amount or day reschedules them).
 /// - When the app comes back, fetches bills and recurring items fresh: a
 ///   bill another member paid meanwhile is cancelled.
@@ -110,6 +105,7 @@ final reminderSyncProvider = Provider<void>((ref) {
   final bills = ref.watch(billsProvider);
   final recurring = ref.watch(recurringExpensesProvider);
   final groups = ref.watch(myGroupsProvider);
+  final settings = ref.watch(reminderSettingsProvider);
   // Never plan from half-loaded (or failed) data: it would cancel
   // reminders that are still due.
   if (!bills.hasValue || !recurring.hasValue || !groups.hasValue) return;
@@ -134,6 +130,7 @@ final reminderSyncProvider = Provider<void>((ref) {
         myId: session.$1,
         enabled: true,
         now: now(),
+        settings: settings,
       ),
     );
   }

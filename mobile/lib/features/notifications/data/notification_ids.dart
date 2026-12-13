@@ -2,7 +2,7 @@
 /// and in every isolate (String.hashCode doesn't promise that): FNV-1a,
 /// cut to 31 bits because Android ids are positive Java ints.
 ///
-/// Keys: `bill:<id>:3d`, `bill:<id>:0d`, `rec:<id>:<yyyy-mm>`,
+/// Keys: `bill:<id>:<yyyy-mm-dd>:<hh:mm>`, `rec:<id>:<yyyy-mm>`,
 /// `bank:<fingerprint>`. The same key replaces its notification instead of
 /// adding a second one.
 int notificationId(String key) {

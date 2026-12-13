@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/widgets/number_stepper.dart';
 import 'package:mobile/core/widgets/user_avatar.dart';
 import 'package:mobile/features/bank/data/sms_source.dart';
 import 'package:mobile/features/bank/presentation/bank_alert_screen.dart';
 import 'package:mobile/features/bills/presentation/bills_screen.dart';
 import 'package:mobile/features/home/presentation/home_screen.dart';
 import 'package:mobile/features/notifications/data/local_notifications.dart';
+import 'package:mobile/features/notifications/data/reminder_settings.dart';
 import 'package:mobile/features/notifications/presentation/notification_permission_flow.dart';
-import 'package:mobile/features/profile/presentation/profile_screen.dart';
+import 'package:mobile/features/notifications/presentation/reminder_settings_sheet.dart';
 import 'package:mobile/features/splash/presentation/splash_screen.dart';
 
 import 'helpers/fake_backend.dart';
@@ -165,16 +167,64 @@ void main() {
     expect(find.text('Telefon bildirimleri kapalı.'), findsNothing);
   });
 
-  testWidgets('the MIUI hint shows on Xiaomi phones', (tester) async {
-    await openProfile(tester, FakeBackend()..notifications.xiaomi = true);
-    await tester.scrollUntilVisible(find.text(xiaomiHint), 200);
-    expect(find.text(xiaomiHint), findsOneWidget);
+  testWidgets('turning reminders on asks for background work, the brand '
+      'dialog only once', (tester) async {
+    final backend = remindersOff();
+    backend.notifications.knownBrand = true;
+    await openProfile(tester, backend);
+
+    await tapRemindersSwitch(tester);
+    await tester.tap(find.text('İzin ver'));
+    await tester.pumpAndSettle();
+    expect(backend.notifications.batteryRequests, 1);
+    expect(find.text(backgroundWorkTitle), findsOneWidget);
+    await tester.tap(find.text('Aç'));
+    await tester.pumpAndSettle();
+    expect(backend.notifications.backgroundSettingsOpened, 1);
+    expect(remindersSaved(backend), isTrue);
+
+    // Off and on again: the battery dialog again, the brand dialog not.
+    await tapRemindersSwitch(tester);
+    await tapRemindersSwitch(tester);
+    expect(backend.notifications.batteryRequests, 2);
+    expect(find.text(backgroundWorkTitle), findsNothing);
   });
 
-  testWidgets('no MIUI hint on other phones', (tester) async {
-    await openProfile(tester, FakeBackend());
-    await tester.scrollUntilVisible(find.text('Dil'), 200); // past the card
-    expect(find.text(xiaomiHint), findsNothing);
+  testWidgets('Hatırlatma ayarları: the sheet saves and Profil shows it', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    await openProfile(tester, backend);
+    await tester.scrollUntilVisible(find.text('Hatırlatma ayarları'), 200);
+    expect(find.text('3 gün önce · 3 günde bir · 10:00'), findsOneWidget);
+    await tester.tap(find.text('Hatırlatma ayarları'));
+    await tester.pumpAndSettle();
+
+    // 3 → 4 days before, and a second time (11:00).
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(reminderDaysKey),
+        matching: find.byIcon(NumberStepper.upIcon),
+      ),
+    );
+    await tester.pump();
+    await tester.ensureVisible(find.text('Saat ekle'));
+    await tester.tap(find.text('Saat ekle'));
+    await tester.pump();
+    expect(find.textContaining('· 10:00 ve 11:00'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Kaydet'));
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.profiles.rows[testUserId]!.reminderSettings,
+      const ReminderSettings(daysBefore: 4, everyDays: 3, times: [600, 660]),
+    );
+    expect(
+      find.text('4 gün önce · 3 günde bir · 10:00, 11:00'),
+      findsOneWidget,
+    );
   });
 
   group('bank notifications', () {
@@ -200,9 +250,7 @@ void main() {
       expect(backend.profiles.rows[testUserId]!.bankReadingEnabled, isTrue);
     });
 
-    testWidgets('the bank switch controls the closed-app flag', (
-      tester,
-    ) async {
+    testWidgets('the bank switch controls the closed-app flag', (tester) async {
       final backend = FakeBackend();
       backend.sms.permission = SmsPermission.granted;
       await openProfile(tester, backend);
