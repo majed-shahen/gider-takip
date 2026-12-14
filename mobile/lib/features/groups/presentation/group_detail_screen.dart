@@ -308,8 +308,8 @@ class _HeroCard extends ConsumerWidget {
 }
 
 /// "Hesaplaşma" (task 42): every other member with the balance between us,
-/// person to person (no simplification): green "sana ₺X" (they owe me),
-/// red "senden ₺X" (I owe them), or "Hesap kapandı". A member who left is
+/// person to person (no simplification): green "sana +₺X" (they owe me),
+/// red "senden −₺X" (I owe them), or "Hesap kapandı". A member who left is
 /// listed only while something is open. Tap: their Hesap defteri.
 class _BalancesCard extends ConsumerWidget {
   const _BalancesCard({required this.details, required this.me});

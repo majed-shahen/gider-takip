@@ -45,8 +45,8 @@ void main() {
       find.text('$month ortak harcama: ₺10.940 · senin payın ₺3.646,67'),
       findsOneWidget,
     );
-    expect(find.text('sana ₺275'), findsOneWidget); // Ahmet
-    expect(find.text('sana ₺140'), findsOneWidget); // Yusuf
+    expect(find.text('sana +₺275'), findsOneWidget); // Ahmet
+    expect(find.text('sana +₺140'), findsOneWidget); // Yusuf
 
     expect(find.text('Kim ne kadar ödedi?'), findsOneWidget);
     expect(find.text('₺4.062'), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
 
     expect(find.text('Toplamda borcun'), findsOneWidget);
     expect(find.text('₺120,00'), findsOneWidget);
-    expect(find.text('senden ₺120'), findsOneWidget);
+    expect(find.text('senden −₺120'), findsOneWidget);
   });
 
   testWidgets('leaving with a balance: told to settle first, nothing sent', (
@@ -124,7 +124,7 @@ void main() {
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('sana ₺140'), findsOneWidget);
+    expect(find.text('sana +₺140'), findsOneWidget);
   });
 
   testWidgets('a member who is not the owner cannot remove anyone', (

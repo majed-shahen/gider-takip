@@ -352,7 +352,10 @@ class _LineRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                formatKurus(line.amountKurus),
+                // A paid (dimmed) line keeps its sign; a payment has none.
+                isPayment
+                    ? formatKurus(line.amountKurus)
+                    : signedOwed(line.amountKurus, toMe: line.owedToMe(me)),
                 style: AppTextStyles.control.copyWith(
                   fontWeight: FontWeight.w700,
                   color: amountColor,

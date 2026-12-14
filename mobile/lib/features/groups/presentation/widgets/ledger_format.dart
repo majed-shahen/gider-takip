@@ -4,14 +4,24 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money_format.dart';
 
 /// Hesap defteri colors (task 42): green when the other person owes me,
-/// red when I owe them. No +/− signs.
+/// red when I owe them, each with its sign too (+ / −).
 Color owedColor({required bool toMe}) =>
     toMe ? AppColors.primary : AppColors.danger;
 
-/// "sana ₺275" (they owe me), "senden ₺120" (I owe them), "Hesap kapandı".
+/// The real minus sign (U+2212), not a hyphen.
+const minusSign = '\u2212';
+
+/// "+₺216,26" (they owe me) / "−₺88,04" (I owe them), from a positive
+/// [kurus]; [compact] hides ",00".
+String signedOwed(int kurus, {required bool toMe, bool compact = false}) =>
+    '${toMe ? '+' : minusSign}'
+    '${compact ? formatKurusCompact(kurus) : formatKurus(kurus)}';
+
+/// "sana +₺275" (they owe me), "senden −₺120" (I owe them), "Hesap
+/// kapandı".
 String pairBalanceText(int balance) => switch (balance) {
-  > 0 => 'sana ${formatKurusCompact(balance)}',
-  < 0 => 'senden ${formatKurusCompact(-balance)}',
+  > 0 => 'sana ${signedOwed(balance, toMe: true, compact: true)}',
+  < 0 => 'senden ${signedOwed(-balance, toMe: false, compact: true)}',
   _ => 'Hesap kapandı',
 };
 
