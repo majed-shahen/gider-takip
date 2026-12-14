@@ -16,10 +16,12 @@
 --   * Pass rule: actual = expected. If expected starts with "error: ", the
 --     check passes only if the statement failed with that text in the message.
 --
--- Test users (must exist in Auth, with profiles):
---   A = eb5f0e90-4b2b-4c6e-9a41-f9d0c6ebaf54
---   B = 4f23be1b-aa02-4e43-9ce0-bed821129fe8
---   C = b8893da9-f69a-48e9-8861-4f81cb7881b2
+-- Test users (must exist in Auth, with profiles). They are looked up by
+-- email at the start; if one is missing the script stops with an error
+-- naming it, before any check runs:
+--   A = a@test.com
+--   B = b@test.com
+--   C = c@test.com
 
 drop table if exists rls_results;
 create temp table rls_results (
@@ -32,9 +34,9 @@ create temp table rls_results (
 
 do $$
 declare
-  v_a      constant uuid := 'eb5f0e90-4b2b-4c6e-9a41-f9d0c6ebaf54';
-  v_b      constant uuid := '4f23be1b-aa02-4e43-9ce0-bed821129fe8';
-  v_c      constant uuid := 'b8893da9-f69a-48e9-8861-4f81cb7881b2';
+  v_a      uuid;     -- test user A (a@test.com), looked up below
+  v_b      uuid;     -- test user B (b@test.com)
+  v_c      uuid;     -- test user C (c@test.com)
   v_market uuid;     -- built-in "market" category
   v_g      uuid;     -- the test group
   v_code   text;     -- its invite code
@@ -118,6 +120,31 @@ declare
   v        text;     -- the "actual" value of the current check
   res      jsonb := '[]';  -- collected results: [name, expected, actual]
 begin
+  -- =========================================================================
+  -- Find the test users by email. Outside the test block on purpose: a
+  -- missing user stops the whole script with this message instead of being
+  -- recorded as one failed check.
+  -- =========================================================================
+  select u.id into v_a from auth.users u where lower(u.email) = 'a@test.com';
+  select u.id into v_b from auth.users u where lower(u.email) = 'b@test.com';
+  select u.id into v_c from auth.users u where lower(u.email) = 'c@test.com';
+
+  if v_a is null or v_b is null or v_c is null then
+    raise exception 'Missing test user(s) in Auth: %',
+      concat_ws(', ',
+        case when v_a is null then 'a@test.com (A)' end,
+        case when v_b is null then 'b@test.com (B)' end,
+        case when v_c is null then 'c@test.com (C)' end)
+      using hint = 'Create them in Dashboard > Authentication > Users > Add user, then run this file again.';
+  end if;
+
+  -- Profiles are made by the on_auth_user_created trigger (0002); a user
+  -- without one can't do anything in the app, so the checks would be wrong.
+  if (select count(*) from public.profiles p where p.id in (v_a, v_b, v_c)) <> 3 then
+    raise exception 'A test user has no row in public.profiles (expected 3 for a@, b@, c@test.com)'
+      using hint = 'Delete the user in Authentication > Users and add it again, so the trigger creates its profile.';
+  end if;
+
   -- =========================================================================
   -- Test block: everything in here is undone at the end.
   -- =========================================================================
