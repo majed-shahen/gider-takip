@@ -9,9 +9,17 @@ import '../theme/app_text_styles.dart';
 /// Bottom navigation bar from docs/design/screens/Home.dc.html:
 /// four tabs plus a raised "Gider ekle" button in the middle.
 class AppBottomNav extends StatelessWidget {
-  const AppBottomNav({super.key, required this.navigationShell});
+  const AppBottomNav({
+    super.key,
+    required this.navigationShell,
+    this.groupsBadge = 0,
+  });
 
   final StatefulNavigationShell navigationShell;
+
+  /// Task 44b: how many entries wait for my approval (red badge on Ortak
+  /// Ev); 0 hides it.
+  final int groupsBadge;
 
   static const double _barHeight = 84;
   static const double _bottomPadding = 14;
@@ -55,6 +63,7 @@ class AppBottomNav extends StatelessWidget {
           _NavTab(
             icon: Icons.group_outlined,
             label: 'Ortak Ev',
+            badge: groupsBadge,
             selected: current == 2,
             onTap: () => _onTabTap(2),
           ),
@@ -76,12 +85,16 @@ class _NavTab extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// A red count on the icon; 0 hides it.
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +103,7 @@ class _NavTab extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
+      value: badge > 0 ? '$badge onay bekliyor' : null,
       child: InkResponse(
         onTap: onTap,
         radius: 32,
@@ -102,7 +116,12 @@ class _NavTab extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: color),
+              Badge(
+                isLabelVisible: badge > 0,
+                label: Text('$badge'),
+                backgroundColor: AppColors.danger,
+                child: Icon(icon, size: 24, color: color),
+              ),
               const SizedBox(height: 3),
               Text(
                 label,

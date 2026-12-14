@@ -16,6 +16,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../data/group.dart';
 import '../data/groups_repository.dart';
+import '../data/approval.dart';
 import '../data/ledger.dart';
 import '../providers/groups_providers.dart';
 import 'widgets/ledger_entry_sheet.dart';
@@ -294,6 +295,15 @@ class _LineRow extends StatelessWidget {
     final subtitle = isPayment
         ? (line.owedToMe(me) ? 'Sen ödedin' : '$otherName ödedi')
         : line.subtitle;
+    final reason = line.rejectReason;
+    final status = switch (line.approval) {
+      ApprovalState.approved => null,
+      ApprovalState.pending => 'Onay bekliyor',
+      ApprovalState.rejected =>
+        reason == null || reason.isEmpty
+            ? 'Reddedildi'
+            : 'Reddedildi · $reason',
+    };
     final amountColor = isPayment
         ? AppColors.textSecondary
         : owedColor(toMe: line.owedToMe(me));
@@ -326,6 +336,17 @@ class _LineRow extends StatelessWidget {
                     ),
                     if (subtitle != null)
                       Text(subtitle, style: AppTextStyles.small),
+                    // Task 44b: listed, but counts only once approved.
+                    if (status != null)
+                      Text(
+                        status,
+                        style: AppTextStyles.small.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: line.approval == ApprovalState.rejected
+                              ? AppColors.dangerText
+                              : AppColors.warningText,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -341,7 +362,9 @@ class _LineRow extends StatelessWidget {
                 const SizedBox(width: AppSpacing.minTouch)
               else
                 IconButton(
-                  tooltip: line.paid
+                  tooltip: !line.counts
+                      ? 'Onaydan sonra işaretlenebilir'
+                      : line.paid
                       ? 'Ödenmedi yap'
                       : 'Ödendi olarak işaretle',
                   onPressed: canToggle ? onToggle : null,
@@ -351,6 +374,9 @@ class _LineRow extends StatelessWidget {
                         : Icons.radio_button_unchecked,
                   ),
                   color: AppColors.primary,
+                  // Task 45: greyed while waiting for approval / rejected
+                  // (and wherever it can't be tapped).
+                  disabledColor: AppColors.inputBorder,
                 ),
             ],
           ),

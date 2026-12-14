@@ -21,7 +21,24 @@ abstract final class AppRoutes {
   static const budget = '/budget';
   static const bankAlert = '/bank-alert';
   static const profile = '/profile';
+  static const notifications = '/notifications';
   static const categories = '/profile/categories';
+
+  /// Ortak Ev scrolled to the approval card [key] (`expense:<id>`), which
+  /// is highlighted (Bildirimler, task 45).
+  static String groupsApprovalPath(String key) =>
+      '$groups?approval=${Uri.encodeQueryComponent(key)}';
+
+  /// Faturalar with the pay sheet of [billId] open.
+  static String billsPayPath(String billId) =>
+      '$bills?pay=${Uri.encodeQueryComponent(billId)}';
+
+  /// Faturalar scrolled to "Her ay otomatik".
+  static const billsRecurringPath = '$bills?section=recurring';
+
+  /// Bütçe scrolled to the limit [limitId], highlighted.
+  static String budgetLimitPath(String limitId) =>
+      '$budget?limit=${Uri.encodeQueryComponent(limitId)}';
 
   static String groupDetailPath(String groupId) => '/groups/$groupId';
 

@@ -100,6 +100,9 @@ class SupabaseExpenseRepository implements ExpenseRepository {
             .select(_sharedColumns)
             .not('group_id', 'is', null)
             .eq('expense_shares.user_id', userId)
+            // Task 44b: a part waiting for approval counts nowhere (0024).
+            .eq('approval', 'approved')
+            .eq('expense_shares.approval', 'approved')
             .order('spent_at', ascending: false)
             .order('created_at', ascending: false);
         return [for (final row in rows) expenseFromRow(row)];

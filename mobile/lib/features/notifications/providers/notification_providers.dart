@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/providers/auth_provider.dart';
 import '../../bills/providers/bills_providers.dart';
+import '../../groups/data/approval.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/local_notifications.dart';
@@ -140,6 +141,44 @@ final reminderSyncProvider = Provider<void>((ref) {
   // Offline on resume: the fetch fails and the reminders stay as they are.
   final lifecycle = AppLifecycleListener(
     onResume: () => sync(fresh: true).ignore(),
+  );
+  ref.onDispose(lifecycle.dispose);
+});
+
+/// Task 44b: no server push yet. On start and whenever the app comes back,
+/// "Onay bekleyen N kayıt var" if something new waits for my answer (the
+/// same items don't notify twice while the app runs). Kept alive by App.
+final approvalNotifyProvider = Provider<void>((ref) {
+  final session = ref.watch(userSessionProvider);
+  if (session == null) return;
+  var shown = <String>{};
+
+  Future<void> check() async {
+    final List<ApprovalItem> items;
+    try {
+      items = await ref.read(approvalsProvider.future);
+    } on Object {
+      return; // Offline: try again on the next resume.
+    }
+    if (!ref.mounted) return;
+    final fresh = newPendingKeys(items, shown);
+    final waiting = [
+      for (final i in items)
+        if (i.isMineToAnswer) i.key,
+    ];
+    shown = waiting.toSet();
+    if (fresh.isEmpty) return;
+    await ref
+        .read(localNotificationsProvider)
+        .showApprovals(count: waiting.length);
+  }
+
+  check().ignore();
+  final lifecycle = AppLifecycleListener(
+    onResume: () {
+      ref.invalidate(approvalsProvider);
+      check().ignore();
+    },
   );
   ref.onDispose(lifecycle.dispose);
 });

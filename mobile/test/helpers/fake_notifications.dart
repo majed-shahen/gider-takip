@@ -1,5 +1,7 @@
 import 'package:mobile/features/notifications/data/local_notifications.dart';
 import 'package:mobile/features/notifications/data/reminder_planner.dart';
+import 'package:mobile/features/notifications/data/notification_center.dart';
+import 'package:mobile/features/notifications/data/notification_center_repository.dart';
 
 /// Phone notifications in tests: what is scheduled and shown, the
 /// permission, and taps. Default: allowed, so switches turn on silently.
@@ -72,6 +74,13 @@ class FakeNotifications implements LocalNotifications {
       ..add((id: id, title: title, body: body));
   }
 
+  /// The counts of the "Onay bekleyen" notifications shown (task 44b).
+  final approvalCounts = <int>[];
+
+  @override
+  Future<void> showApprovals({required int count}) async =>
+      approvalCounts.add(count);
+
   @override
   Future<NotificationPermission> status() async => permission;
 
@@ -96,4 +105,24 @@ class FakeNotifications implements LocalNotifications {
 
   @override
   Future<void> openBackgroundSettings() async => backgroundSettingsOpened++;
+}
+
+/// my_notifications / mark_notifications_seen (task 45), in memory.
+class FakeNotificationCenter implements NotificationCenterRepository {
+  /// What my_notifications returns.
+  final rows = <ServerNotification>[];
+
+  /// The server's now when Bildirimler is opened.
+  DateTime Function() clock = DateTime.now;
+
+  int markSeenCalls = 0;
+
+  @override
+  Future<List<ServerNotification>> fetch() async => [...rows];
+
+  @override
+  Future<DateTime> markSeen() async {
+    markSeenCalls++;
+    return clock();
+  }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/user_avatar.dart';
+import '../../../notifications/presentation/widgets/notification_bell.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -29,6 +30,8 @@ class HomeHeader extends StatelessWidget {
             ],
           ),
         ),
+        const NotificationBell(),
+        const SizedBox(width: 10),
         UserAvatar(
           name: userName,
           semanticLabel: 'Profil',

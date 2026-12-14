@@ -15,6 +15,7 @@ import 'package:mobile/features/categories/providers/categories_providers.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
 import 'package:mobile/features/notifications/data/reminder_settings.dart';
+import 'package:mobile/features/notifications/providers/notification_center_providers.dart';
 import 'package:mobile/features/notifications/providers/notification_providers.dart';
 import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
@@ -96,6 +97,7 @@ class FakeBackend {
   late final bank = FakeBankRepository(expenses);
   final sms = FakeSmsSource();
   final notifications = FakeNotifications();
+  final notificationCenter = FakeNotificationCenter();
   late final reports = FakeReportRepository(
     currentUserId: () => auth.currentUser?.id,
   );
@@ -124,6 +126,7 @@ class FakeBackend {
     bankRepositoryProvider.overrideWithValue(bank),
     smsSourceProvider.overrideWithValue(sms),
     localNotificationsProvider.overrideWithValue(notifications),
+    notificationCenterRepositoryProvider.overrideWithValue(notificationCenter),
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
     clockProvider.overrideWithValue(() => clock()),

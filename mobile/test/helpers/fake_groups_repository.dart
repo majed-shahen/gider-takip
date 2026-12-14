@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'package:mobile/features/groups/data/approval.dart';
 import 'package:mobile/features/groups/data/group.dart';
 import 'package:mobile/features/groups/data/groups_repository.dart';
 import 'package:mobile/features/groups/data/ledger.dart';
@@ -77,6 +78,14 @@ class FakeGroupsRepository with FakeCalls implements GroupsRepository {
 
   final groups = <FakeGroup>[];
   int _nextId = 1;
+
+  /// Task 44b: my_approvals by user id.
+  final approvals = <String, List<ApprovalItem>>{};
+
+  /// respond_approval / resubmit_expense calls, in order.
+  final responses =
+      <({ApprovalKind kind, String id, bool approve, String? reason})>[];
+  final resubmitted = <String>[];
 
   /// Invite codes handed out by [createGroup], in order.
   static const newCodes = ['P4YM2K', 'R8TV3N', 'W5XZ6H'];
@@ -254,6 +263,37 @@ class FakeGroupsRepository with FakeCalls implements GroupsRepository {
         (group.nets[line.creditorId] ?? 0) - line.amountKurus;
     group.nets[line.debtorId] =
         (group.nets[line.debtorId] ?? 0) + line.amountKurus;
+  }
+
+  @override
+  Future<List<ApprovalItem>> fetchApprovals() async {
+    await before();
+    return [...?approvals[_caller()]];
+  }
+
+  @override
+  Future<void> respondApproval({
+    required ApprovalKind kind,
+    required String id,
+    required bool approve,
+    String? reason,
+  }) async {
+    await before();
+    final list = approvals[_caller()] ?? [];
+    final i = list.indexWhere((a) => a.id == id && a.isMineToAnswer);
+    if (i < 0) throw const PostgrestException(message: 'nothing_to_approve');
+    list.removeAt(i);
+    responses.add((kind: kind, id: id, approve: approve, reason: reason));
+  }
+
+  @override
+  Future<void> resubmitExpense(String expenseId) async {
+    await before();
+    final list = approvals[_caller()] ?? [];
+    final i = list.indexWhere((a) => a.id == expenseId && a.isRejectedOutgoing);
+    if (i < 0) throw const PostgrestException(message: 'nothing_to_resubmit');
+    list.removeAt(i);
+    resubmitted.add(expenseId);
   }
 
   @override

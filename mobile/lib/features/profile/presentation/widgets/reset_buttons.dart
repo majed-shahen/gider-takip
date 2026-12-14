@@ -23,9 +23,12 @@ const _personalResetMessage =
     'fişlerin yalnızca ortak kısmı kalır.';
 
 /// The Turkish message for a failed reset.
-String resetErrorMessage(Object error) => error is SettleBeforeReset
-    ? settleBeforeResetMessage(error.groupName)
-    : saveErrorMessageFor(error);
+String resetErrorMessage(Object error) => switch (error) {
+  SettleBeforeReset(:final groupName) => settleBeforeResetMessage(groupName),
+  PendingApprovalsBeforeReset(:final groupName) =>
+    pendingApprovalsBeforeResetMessage(groupName),
+  _ => saveErrorMessageFor(error),
+};
 
 void _showSnackBar(BuildContext context, String message) {
   ScaffoldMessenger.of(context)

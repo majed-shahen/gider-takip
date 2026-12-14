@@ -3,6 +3,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../expenses/providers/expenses_provider.dart';
+import '../data/approval.dart';
 import '../data/group.dart';
 import '../data/ledger.dart';
 import '../data/groups_repository.dart';
@@ -162,5 +164,52 @@ Future<void> saveLedgerEntry(
 
 Future<void> deleteLedgerEntry(WidgetRef ref, String id) async {
   await ref.read(groupsRepositoryProvider).deleteLedgerEntry(id);
+  ref.invalidate(myGroupsProvider);
+}
+
+/// Task 44b: what waits for my answer and what I entered that waits for
+/// (or was rejected by) someone else. Reloads with the groups.
+final approvalsProvider = FutureProvider<List<ApprovalItem>>((ref) async {
+  final session = ref.watch(userSessionProvider);
+  if (session == null) return const [];
+  ref.watch(myGroupsProvider);
+  return ref.read(groupsRepositoryProvider).fetchApprovals();
+});
+
+/// How many wait for my Onayla / Reddet: the badge on the Ortak Ev tab.
+/// 0 while loading or after an error.
+final pendingApprovalCountProvider = Provider<int>(
+  (ref) =>
+      ref
+          .watch(approvalsProvider)
+          .value
+          ?.where((a) => a.isMineToAnswer)
+          .length ??
+      0,
+);
+
+/// Onayla / Reddet on [item], then reload what it changes: balances,
+/// the ledger, my expenses (Home, Bütçe, Rapor) and the list itself.
+Future<void> respondToApproval(
+  WidgetRef ref,
+  ApprovalItem item, {
+  required bool approve,
+  String? reason,
+}) async {
+  await ref
+      .read(groupsRepositoryProvider)
+      .respondApproval(
+        kind: item.kind,
+        id: item.id,
+        approve: approve,
+        reason: reason,
+      );
+  ref.invalidate(myGroupsProvider);
+  ref.invalidate(expensesProvider);
+}
+
+/// "Tekrar gönder" on a rejected expense I entered.
+Future<void> resubmitRejectedExpense(WidgetRef ref, ApprovalItem item) async {
+  await ref.read(groupsRepositoryProvider).resubmitExpense(item.id);
   ref.invalidate(myGroupsProvider);
 }

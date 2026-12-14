@@ -168,11 +168,11 @@ void main() {
   testWidgets('a loader is shown while the limits load', (tester) async {
     final backend = FakeBackend();
     final gate = Completer<void>();
-    await pumpApp(tester, backend: backend);
+    // Held from the start: Home's bell (task 45) loads the limits too.
     backend.budget.gate = gate;
+    await pumpApp(tester, backend: backend);
     await tester.tap(find.byType(UserAvatar));
     await tester.pumpAndSettle();
-    // Budget hasn't been opened yet, so its limits load now.
     await tester.tap(find.text('Bütçe limitleri'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

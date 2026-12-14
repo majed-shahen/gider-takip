@@ -42,7 +42,8 @@ class SupabaseProfileRepository implements ProfileRepository {
           .select(
             'display_name, monthly_income_kurus, '
             'bank_reading_enabled, bill_reminders_enabled, '
-            'reminder_days_before, reminder_every_days, reminder_times',
+            'reminder_days_before, reminder_every_days, reminder_times, '
+            'notifications_seen_at',
           )
           .eq('id', userId)
           .single();
@@ -57,6 +58,10 @@ class SupabaseProfileRepository implements ProfileRepository {
           everyDays: row['reminder_every_days'] as int,
           times: [for (final t in row['reminder_times'] as List) t as int],
         ),
+        notificationsSeenAt: switch (row['notifications_seen_at']) {
+          final String at => DateTime.parse(at).toLocal(),
+          _ => null,
+        },
       );
     },
   );

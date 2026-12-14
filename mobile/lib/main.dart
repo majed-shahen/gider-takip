@@ -71,6 +71,8 @@ class App extends ConsumerWidget {
     // Bill and rent reminders on the phone, and notification taps (task 35).
     ref.listen(reminderSyncProvider, (_, _) {});
     ref.listen(notificationTapProvider, (_, _) {});
+    // "Onay bekleyen N kayıt var" on start and resume (task 44b).
+    ref.listen(approvalNotifyProvider, (_, _) {});
     // "Today" moves on at midnight and on resume (Home, Bütçe, Rapor…).
     ref.listen(todayRefreshProvider, (_, _) {});
     // A tapped notification opens its screen on top of the current one.
@@ -81,7 +83,9 @@ class App extends ConsumerWidget {
       final location = router.routeInformationProvider.value.uri.path;
       if (location == AppRoutes.splash) return;
       ref.read(pendingNotificationRouteProvider.notifier).take();
-      if (ref.read(authProvider) != null) router.push(route);
+      if (ref.read(authProvider) == null) return;
+      // Ortak Ev is a tab: switch to it instead of stacking a copy.
+      route == AppRoutes.groups ? router.go(route) : router.push(route);
     });
     return MaterialApp.router(
       title: 'Payım',

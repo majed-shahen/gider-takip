@@ -12,13 +12,18 @@ import '../../../core/widgets/empty_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/group.dart';
 import '../providers/groups_providers.dart';
+import 'widgets/approvals_section.dart';
 import 'widgets/create_group_sheet.dart';
 import 'widgets/group_card.dart';
 import 'widgets/join_group_sheet.dart';
 
 /// Ortak Ev — docs/design/screens/Groups.dc.html
 class GroupsScreen extends ConsumerWidget {
-  const GroupsScreen({super.key});
+  const GroupsScreen({super.key, this.highlightApproval});
+
+  /// `expense:<id>` / `ledger:<id>`: the approval card to scroll to and
+  /// highlight (a tap in Bildirimler, task 45).
+  final String? highlightApproval;
 
   // Gap between the blocks in the mockup.
   static const double _gap = 18;
@@ -87,6 +92,8 @@ class GroupsScreen extends ConsumerWidget {
             ),
           )
         else ...[
+          // Task 44b: what waits for my answer, at the very top.
+          ApprovalsSection(groups: groups, highlightKey: highlightApproval),
           _TotalsCard(totals: totalBalances(groups, userId)),
           const SizedBox(height: _gap),
           Text(

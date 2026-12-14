@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/utils/debug_log.dart';
+import 'approval.dart';
 import 'group.dart';
 import 'ledger.dart';
 
@@ -52,6 +53,23 @@ abstract class GroupsRepository {
   /// Deletes my unpaid manual line (delete_ledger_entry).
   Future<void> deleteLedgerEntry(String id);
 
+  /// Task 44b (0024): what waits for my answer, and what I entered that
+  /// waits for (or was rejected by) someone else (my_approvals).
+  Future<List<ApprovalItem>> fetchApprovals();
+
+  /// Onayla / Reddet on my own part (respond_approval). [reason] only with
+  /// a rejection; empty = none.
+  Future<void> respondApproval({
+    required ApprovalKind kind,
+    required String id,
+    required bool approve,
+    String? reason,
+  });
+
+  /// "Tekrar gönder": a rejected expense I entered waits again
+  /// (resubmit_expense).
+  Future<void> resubmitExpense(String expenseId);
+
   /// The caller leaves the group (leave_group). From migration 0011 on the
   /// database refuses while their balance isn't 0 (settle_before_leaving).
   Future<void> leaveGroup(String groupId);
@@ -86,6 +104,9 @@ class SupabaseGroupsRepository implements GroupsRepository {
           'group_id, user_id, amount_kurus, expense_shares(user_id, share_kurus)',
         )
         .not('group_id', 'is', null)
+        // Task 44b: only approved parts count (0024).
+        .eq('approval', 'approved')
+        .eq('expense_shares.approval', 'approved')
         .gte('spent_at', monthStart.toUtc().toIso8601String());
     final results = await Future.wait<Object?>([
       groups,
@@ -187,6 +208,41 @@ class SupabaseGroupsRepository implements GroupsRepository {
   Future<void> deleteLedgerEntry(String id) => logErrors(
     'GroupsRepository.deleteLedgerEntry',
     () => _db.rpc('delete_ledger_entry', params: {'p_id': id}),
+  );
+
+  @override
+  Future<List<ApprovalItem>> fetchApprovals() =>
+      logErrors('GroupsRepository.fetchApprovals', () async {
+        final rows = await _db.rpc('my_approvals');
+        return [
+          for (final r in (rows as List).cast<Map<String, dynamic>>())
+            approvalFromRow(r),
+        ];
+      });
+
+  @override
+  Future<void> respondApproval({
+    required ApprovalKind kind,
+    required String id,
+    required bool approve,
+    String? reason,
+  }) => logErrors(
+    'GroupsRepository.respondApproval',
+    () => _db.rpc(
+      'respond_approval',
+      params: {
+        'p_kind': kind.name,
+        'p_id': id,
+        'p_approve': approve,
+        'p_reason': approve ? null : reason?.trim(),
+      },
+    ),
+  );
+
+  @override
+  Future<void> resubmitExpense(String expenseId) => logErrors(
+    'GroupsRepository.resubmitExpense',
+    () => _db.rpc('resubmit_expense', params: {'p_id': expenseId}),
   );
 
   @override
@@ -306,10 +362,22 @@ String? groupErrorCode(Object error) {
         'only_owner_can_remove',
         'only_payer_can_undo',
         'only_owner_edits_recurring',
+        // Task 44b (0024).
+        'pending_approvals_before_leaving',
+        'line_not_approved',
+        'nothing_to_approve',
+        'nothing_to_resubmit',
+        'entry_not_found',
+        'reason_too_long',
       }.contains(code)
       ? code
       : null;
 }
+
+/// Task 44b: leaving (or "Her şeyi sıfırla") is refused while something in
+/// the group waits for approval.
+const pendingApprovalsMessage =
+    'Onay bekleyen kayıtlar var. Önce onları tamamla.';
 
 /// Leaving is refused while your balance in the group isn't ₺0.
 const settleBeforeLeavingMessage =
@@ -341,6 +409,13 @@ String groupErrorMessage(Object error) => error is SettleBeforeLeaving
         'line_paid' => 'Ödenmiş satır değiştirilemez.',
         'not_entry_creator' => 'Bu satırı yalnızca ekleyen değiştirebilir.',
         'member_not_in_group' => 'Bu kişi artık grubun üyesi değil.',
+        // Onay (0024).
+        'pending_approvals_before_leaving' => pendingApprovalsMessage,
+        'line_not_approved' => 'Onaylanmamış satır ödendi işaretlenemez.',
+        'nothing_to_approve' => 'Bu kayıt artık onay beklemiyor.',
+        'nothing_to_resubmit' => 'Bu kayıt zaten onay bekliyor.',
+        'entry_not_found' => 'Bu kayıt artık yok.',
+        'reason_too_long' => 'Neden en fazla 200 karakter olabilir.',
         'only_owner_edits_recurring' =>
           'Ortak tekrarlanan gideri yalnızca grup kurucusu değiştirebilir; '
               'ödeyen de grupta olmalı.',

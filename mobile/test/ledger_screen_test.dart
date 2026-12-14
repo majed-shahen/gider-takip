@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/core/router/app_routes.dart';
+import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/features/groups/data/approval.dart';
+import 'package:mobile/features/groups/data/ledger.dart';
 
 import 'helpers/amount_input.dart';
 import 'helpers/fake_backend.dart';
@@ -52,6 +57,42 @@ void main() {
       find.widgetWithIcon(IconButton, Icons.radio_button_unchecked),
     );
     expect(tick.onPressed, isNull);
+  });
+
+  testWidgets('task 45: a line waiting for approval has a grey, disabled ✓', (
+    tester,
+  ) async {
+    final fake = FakeBackend();
+    final ledger = fake.groups.groups.first.ledger;
+    final migros = ledger.first;
+    ledger[0] = LedgerLine(
+      key: migros.key,
+      kind: migros.kind,
+      date: migros.date,
+      label: migros.label,
+      amountKurus: migros.amountKurus,
+      creditorId: migros.creditorId,
+      debtorId: migros.debtorId,
+      paid: false,
+      expenseId: migros.expenseId,
+      part: migros.part,
+      createdBy: migros.creditorId,
+      approval: ApprovalState.pending,
+    );
+    await pumpApp(tester, backend: fake);
+    // A pending line doesn't count, so the pair row no longer shows ₺275.
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .go(AppRoutes.ledgerPath('group-kuzeykent', 'user-ahmet'));
+    await tester.pumpAndSettle();
+
+    final tick = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byTooltip('Onaydan sonra işaretlenebilir'),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(tick.onPressed, isNull);
+    expect(tick.disabledColor, AppColors.inputBorder);
   });
 
   testWidgets('"Satır ekle": "Ben ona borçluyum" adds a red line', (

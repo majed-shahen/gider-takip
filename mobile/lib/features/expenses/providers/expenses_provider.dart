@@ -142,14 +142,25 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
   /// Everything built on the list (Home, Bütçe, Rapor) follows by itself; a
   /// group expense also changes the group's balances, and a receipt's
   /// detail and photo may be gone.
-  Future<void> delete(Expense expense) async {
-    final photo = await _repo.delete(expense.id);
+  Future<void> delete(Expense expense) => deleteById(
+    expense.id,
+    group: expense.groupId != null,
+    receiptId: expense.receiptId,
+  );
+
+  /// [delete] by id, also for an expense that isn't on my list (task 44b:
+  /// a rejected group expense I entered). [group]: it's a group expense.
+  Future<void> deleteById(
+    String expenseId, {
+    required bool group,
+    String? receiptId,
+  }) async {
+    final photo = await _repo.delete(expenseId);
     state = AsyncData([
       for (final e in _current)
-        if (e.id != expense.id) e,
+        if (e.id != expenseId) e,
     ]);
-    if (expense.groupId != null) ref.invalidate(myGroupsProvider);
-    final receiptId = expense.receiptId;
+    if (group) ref.invalidate(myGroupsProvider);
     if (receiptId != null) ref.invalidate(savedReceiptProvider(receiptId));
     if (photo != null) {
       // Never throws: a photo left behind is only wasted space.

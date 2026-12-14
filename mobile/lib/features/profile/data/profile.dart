@@ -8,6 +8,7 @@ class Profile {
     this.bankReadingEnabled = false,
     this.billRemindersEnabled = true,
     this.reminderSettings = ReminderSettings.defaults,
+    this.notificationsSeenAt,
   });
 
   final String displayName;
@@ -24,17 +25,23 @@ class Profile {
   /// When bill reminders arrive (profiles.reminder_*, task 40).
   final ReminderSettings reminderSettings;
 
+  /// When Bildirimler was last opened, on any device
+  /// (profiles.notifications_seen_at, task 45). Null: never.
+  final DateTime? notificationsSeenAt;
+
   Profile copyWith({
     String? displayName,
     int? monthlyIncomeKurus,
     bool? bankReadingEnabled,
     bool? billRemindersEnabled,
     ReminderSettings? reminderSettings,
+    DateTime? notificationsSeenAt,
   }) => Profile(
     displayName: displayName ?? this.displayName,
     monthlyIncomeKurus: monthlyIncomeKurus ?? this.monthlyIncomeKurus,
     bankReadingEnabled: bankReadingEnabled ?? this.bankReadingEnabled,
     billRemindersEnabled: billRemindersEnabled ?? this.billRemindersEnabled,
     reminderSettings: reminderSettings ?? this.reminderSettings,
+    notificationsSeenAt: notificationsSeenAt ?? this.notificationsSeenAt,
   );
 }

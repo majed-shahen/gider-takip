@@ -64,6 +64,14 @@ class ProfileNotifier extends AsyncNotifier<Profile?> {
     );
   }
 
+  /// Bildirimler was opened: [seenAt] is the server's time of it (task 45).
+  void setNotificationsSeenAt(DateTime seenAt) {
+    final profile = state.value;
+    if (profile != null) {
+      state = AsyncData(profile.copyWith(notificationsSeenAt: seenAt));
+    }
+  }
+
   /// Writes first, then updates the state, so the screen never shows a
   /// value that isn't saved.
   Future<bool> _update(

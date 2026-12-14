@@ -29,11 +29,19 @@ import 'widgets/add_bill_sheet.dart';
 import 'widgets/mark_paid_sheet.dart';
 import 'widgets/recurring_detail_sheet.dart';
 import 'widgets/reminder_card.dart';
+import '../../../core/widgets/scroll_into_view.dart';
 import '../../../core/providers/today_provider.dart';
 
 /// Faturalar — docs/design/screens/Bills.dc.html
 class BillsScreen extends ConsumerWidget {
-  const BillsScreen({super.key});
+  const BillsScreen({super.key, this.payBillId, this.showRecurring = false});
+
+  /// Opens the pay sheet of this bill once it's loaded (Bildirimler, task
+  /// 45). Nothing if it's paid meanwhile.
+  final String? payBillId;
+
+  /// Scrolls to "Her ay otomatik" (Bildirimler: rent tomorrow).
+  final bool showRecurring;
 
   // Gap between the sections in the mockup.
   static const double _gap = 18;
@@ -93,10 +101,15 @@ class BillsScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (payBillId != null)
+          _OpenPaySheetOnce(bill: _unpaid(bills, payBillId!), groups: groups),
         const ReminderCard(bottomGap: _gap),
         const _SummaryCard(),
         const SizedBox(height: _gap),
-        Text('Her ay otomatik', style: AppTextStyles.label),
+        ScrollIntoView(
+          active: showRecurring,
+          child: Text('Her ay otomatik', style: AppTextStyles.label),
+        ),
         const SizedBox(height: _gap),
         _RowsCard(
           emptyText: 'Tekrarlanan gider yok',
@@ -262,6 +275,44 @@ class BillsScreen extends ConsumerWidget {
 
   static String _ownerLabel(ExpenseOwner owner) =>
       owner == ExpenseOwner.shared ? 'Ortak' : 'Bana';
+
+  static Bill? _unpaid(List<Bill> bills, String id) {
+    for (final b in bills) {
+      if (b.id == id && !b.isPaid) return b;
+    }
+    return null;
+  }
+}
+
+/// Opens the pay sheet of [bill] once, after the first frame.
+class _OpenPaySheetOnce extends StatefulWidget {
+  const _OpenPaySheetOnce({required this.bill, required this.groups});
+
+  final Bill? bill;
+  final List<GroupDetails> groups;
+
+  @override
+  State<_OpenPaySheetOnce> createState() => _OpenPaySheetOnceState();
+}
+
+class _OpenPaySheetOnceState extends State<_OpenPaySheetOnce> {
+  @override
+  void initState() {
+    super.initState();
+    final bill = widget.bill;
+    if (bill == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showMarkPaidSheet(
+        context,
+        bill,
+        group: groupById(widget.groups, bill.groupId),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Status text color: green when paid, orange when upcoming, red when late.

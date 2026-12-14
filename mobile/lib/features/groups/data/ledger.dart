@@ -1,3 +1,5 @@
+import 'approval.dart';
+
 /// Hesap defteri (task 42): the lines between me and one other member,
 /// from group_ledger (0022). No debt simplification: every line is between
 /// the one who paid (or lent) and one member.
@@ -19,6 +21,8 @@ class LedgerLine {
     this.entryId,
     this.detail,
     this.createdBy,
+    this.approval = ApprovalState.approved,
+    this.rejectReason,
   });
 
   /// `e:<expense>:<part>`, `m:<entry>` or `p:<settlement>` (set_line_paid).
@@ -51,6 +55,14 @@ class LedgerLine {
   final String? entryId;
   final String? createdBy;
 
+  /// Task 44b: a pending or rejected line is listed ("Onay bekliyor",
+  /// "Reddedildi") but counts nowhere.
+  final ApprovalState approval;
+  final String? rejectReason;
+
+  /// The line counts in the balance (approved).
+  bool get counts => approval == ApprovalState.approved;
+
   bool owedToMe(String me) => creditorId == me;
 
   /// + when the other person owes me, − when I owe them.
@@ -80,8 +92,10 @@ class LedgerLine {
   /// The merchant under an item line ("BİM").
   String? get subtitle => isItem ? label : null;
 
-  /// Only the person who is owed ticks ✓; never on an old payment.
-  bool canTogglePaid(String me) => kind != LedgerKind.payment && owedToMe(me);
+  /// Only the person who is owed ticks ✓; never on an old payment, nor on
+  /// a line that isn't approved yet.
+  bool canTogglePaid(String me) =>
+      kind != LedgerKind.payment && owedToMe(me) && counts;
 
   /// My own manual line, while unpaid: editable and deletable.
   bool canEdit(String me) =>
@@ -102,6 +116,8 @@ class LedgerLine {
     receiptId: receiptId,
     entryId: entryId,
     createdBy: createdBy,
+    approval: approval,
+    rejectReason: rejectReason,
   );
 }
 
@@ -121,12 +137,15 @@ LedgerLine ledgerLineFromRow(Map<String, dynamic> row) => LedgerLine(
   receiptId: row['receipt_id'] as String?,
   entryId: row['entry_id'] as String?,
   createdBy: row['created_by'] as String?,
+  approval: ApprovalState.fromName(row['approval'] as String?),
+  rejectReason: row['reject_reason'] as String?,
 );
 
-/// The balance between me and the other person: the unpaid lines (an old
-/// payment always counts). + they owe me, − I owe them.
-int pairBalance(Iterable<LedgerLine> lines, String me) =>
-    lines.where((l) => !l.paid).fold(0, (sum, l) => sum + l.signedFor(me));
+/// The balance between me and the other person: the unpaid approved lines
+/// (an old payment always counts). + they owe me, − I owe them.
+int pairBalance(Iterable<LedgerLine> lines, String me) => lines
+    .where((l) => !l.paid && l.counts)
+    .fold(0, (sum, l) => sum + l.signedFor(me));
 
 /// One month of the ledger.
 class LedgerMonth {

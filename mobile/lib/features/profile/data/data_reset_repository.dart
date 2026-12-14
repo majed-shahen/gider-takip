@@ -29,15 +29,31 @@ class SettleBeforeReset implements Exception {
 String settleBeforeResetMessage(String groupName) =>
     'Önce $groupName grubunda hesaplaş';
 
-/// [SettleBeforeReset] for the function's 'settle_before_reset' error (its
+/// Task 44b: refused while something waits for approval in [groupName].
+class PendingApprovalsBeforeReset implements Exception {
+  const PendingApprovalsBeforeReset(this.groupName);
+
+  final String groupName;
+
+  @override
+  String toString() => pendingApprovalsBeforeResetMessage(groupName);
+}
+
+String pendingApprovalsBeforeResetMessage(String groupName) =>
+    '$groupName grubunda onay bekleyen kayıtlar var. Önce onları tamamla.';
+
+/// [SettleBeforeReset] / [PendingApprovalsBeforeReset] for the function's
+/// 'settle_before_reset' / 'pending_approvals_before_leaving' error (its
 /// detail is the group's name); [error] itself for anything else.
 Object resetErrorFrom(Object error) {
-  if (error is PostgrestException &&
-      error.message.trim() == 'settle_before_reset') {
-    final details = error.details;
-    return SettleBeforeReset(details is String ? details : '');
-  }
-  return error;
+  if (error is! PostgrestException) return error;
+  final details = error.details;
+  final group = details is String ? details : '';
+  return switch (error.message.trim()) {
+    'settle_before_reset' => SettleBeforeReset(group),
+    'pending_approvals_before_leaving' => PendingApprovalsBeforeReset(group),
+    _ => error,
+  };
 }
 
 class SupabaseDataResetRepository implements DataResetRepository {

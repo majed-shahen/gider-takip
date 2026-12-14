@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/widgets/scroll_into_view.dart';
 import '../../../core/widgets/app_icon_button.dart';
 import '../../../core/widgets/async_state_view.dart';
 import '../../../core/widgets/dashed_border.dart';
@@ -18,7 +19,10 @@ import 'widgets/limit_sheet.dart';
 
 /// Bütçe limitleri — docs/design/screens/Budget.dc.html
 class BudgetScreen extends ConsumerWidget {
-  const BudgetScreen({super.key});
+  const BudgetScreen({super.key, this.highlightLimitId});
+
+  /// The limit to scroll to and highlight (Bildirimler, task 45).
+  final String? highlightLimitId;
 
   // Gap between the sections in the mockup.
   static const double _gap = 18;
@@ -80,9 +84,13 @@ class BudgetScreen extends ConsumerWidget {
         else
           for (final (i, budget) in progress.indexed) ...[
             if (i > 0) const SizedBox(height: 12),
-            _LimitCard(
-              budget: budget,
-              onTap: () => showLimitSheet(context, existing: budget.limit),
+            ScrollIntoView(
+              active: budget.limit.id == highlightLimitId,
+              child: _LimitCard(
+                budget: budget,
+                highlighted: budget.limit.id == highlightLimitId,
+                onTap: () => showLimitSheet(context, existing: budget.limit),
+              ),
             ),
           ],
         const SizedBox(height: _gap),
@@ -166,9 +174,14 @@ class _AlertBanner extends StatelessWidget {
 }
 
 class _LimitCard extends StatelessWidget {
-  const _LimitCard({required this.budget, required this.onTap});
+  const _LimitCard({
+    required this.budget,
+    required this.onTap,
+    this.highlighted = false,
+  });
 
   final CategoryBudget budget;
+  final bool highlighted;
   final VoidCallback onTap;
 
   static const double _barHeight = 10;
@@ -189,6 +202,12 @@ class _LimitCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: highlighted
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+              side: const BorderSide(color: AppColors.primary, width: 2),
+            )
+          : null,
       child: InkWell(
         onTap: onTap,
         child: Padding(

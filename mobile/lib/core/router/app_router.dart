@@ -21,7 +21,9 @@ import '../../features/report/presentation/report_screen.dart';
 import '../../features/scan/presentation/scan_review_screen.dart';
 import '../../features/scan/presentation/receipt_detail_screen.dart';
 import '../../features/scan/presentation/scan_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
+import '../../features/groups/providers/groups_providers.dart';
 import '../widgets/app_bottom_nav.dart';
 import 'app_routes.dart';
 
@@ -93,7 +95,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           state,
           Scaffold(
             body: navigationShell,
-            bottomNavigationBar: AppBottomNav(navigationShell: navigationShell),
+            // The badge: entries waiting for my approval (task 44b).
+            bottomNavigationBar: Consumer(
+              builder: (context, ref, _) => AppBottomNav(
+                navigationShell: navigationShell,
+                groupsBadge: ref.watch(pendingApprovalCountProvider),
+              ),
+            ),
           ),
         ),
         branches: [
@@ -117,7 +125,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.groups,
-                builder: (context, state) => const GroupsScreen(),
+                builder: (context, state) => GroupsScreen(
+                  highlightApproval: state.uri.queryParameters['approval'],
+                ),
                 routes: [
                   GoRoute(
                     path: ':groupId',
@@ -180,15 +190,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.bills,
-        builder: (context, state) => const BillsScreen(),
+        builder: (context, state) => BillsScreen(
+          payBillId: state.uri.queryParameters['pay'],
+          showRecurring: state.uri.queryParameters['section'] == 'recurring',
+        ),
       ),
       GoRoute(
         path: AppRoutes.budget,
-        builder: (context, state) => const BudgetScreen(),
+        builder: (context, state) =>
+            BudgetScreen(highlightLimitId: state.uri.queryParameters['limit']),
       ),
       GoRoute(
         path: AppRoutes.bankAlert,
         builder: (context, state) => const BankAlertScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: AppRoutes.profile,

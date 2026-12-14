@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0023). The last statement shows a table:
+-- run it once (after migrations 0001–0025). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -45,6 +45,14 @@ declare
   v_r2     uuid := gen_random_uuid();  -- A's scanned receipt (0010 save_receipt)
   v_rpay   uuid := gen_random_uuid();  -- 0023: A's receipt paid by B
   v_epay   uuid;     -- its group expense
+  v_ap1    uuid;     -- 0024: A's manual group expense (B, C must approve)
+  v_ap2    uuid;     -- 0024: A's receipt paid by B (B must approve)
+  v_aprc   uuid := gen_random_uuid();  -- 0024: that receipt
+  v_aple   uuid;     -- 0024: B's manual ledger line about A
+  v_apbill uuid;     -- 0024: a group bill paid with Öde
+  v_apb0   bigint;   -- 0024: B's net in group 7 before a step
+  v_apab0  bigint;   -- 0024: what B owes A (A's my_pair_balances) before
+  v_apm0   bigint;   -- 0024: B's market total this month before
   v_e2     uuid;     -- its personal expense
   v_items  jsonb;    -- its items, as the app sends them
   v_g2     uuid;     -- second test group (0011 app flows)
@@ -130,6 +138,13 @@ begin
     begin
       reset role;
       select id into v_market from public.categories where key = 'market';
+      -- 0024: the cases before section 13c were written for "everything
+      -- counts at once"; they run with the approval triggers off (every row
+      -- approved, like existing data). 13c turns them back on. The final
+      -- rollback undoes both.
+      alter table public.expenses disable trigger expense_approval_on_insert;
+      alter table public.expense_shares disable trigger share_approval_on_insert;
+      alter table public.ledger_entries disable trigger ledger_approval_on_write;
       -- A real Market limit of A's would refuse the test one (0020).
       delete from public.budgets b
       where b.user_id = v_a
@@ -2375,6 +2390,281 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'The payer (B) deletes it; A''s receipt photo isn''t returned to B (photo|left)',
       'null|0', coalesce(v, 'NULL')));
+
+    -- ---- 13c. Approval (0024) --------------------------------------------
+    -- Group 7 (A, B, C). Balances there aren't 0 from earlier checks, so the
+    -- checks compare before / after.
+    begin
+      reset role;
+      alter table public.expenses enable trigger expense_approval_on_insert;
+      alter table public.expense_shares enable trigger share_approval_on_insert;
+      alter table public.ledger_entries enable trigger ledger_approval_on_write;
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(t.total_kurus), 0) into v_apm0
+      from public.monthly_category_totals t
+      where t.category_id = v_market and t.month = v_month;
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      select coalesce(sum(gb.net_kurus), 0) into v_apb0
+      from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b;
+      select coalesce(sum(pb.balance_kurus), 0) into v_apab0
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+
+      -- ₺30 split equally: A, B, C ₺10 each.
+      v_ap1 := public.add_group_expense(v_g7, 'TEST onay', 3000, v_market);
+      select string_agg(s.approval, '|' order by
+               case s.user_id when v_a then 1 when v_b then 2 else 3 end)
+          || '|' || (select e.approval from public.expenses e where e.id = v_ap1)
+      into v
+      from public.expense_shares s where s.expense_id = v_ap1;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: a manual group expense waits for B and C (A|B|C|expense)',
+      'approved|pending|pending|approved', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select (coalesce(sum(gb.net_kurus), 0) - v_apb0)::text into v
+      from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b;
+      select v || '|' || (coalesce(sum(pb.balance_kurus), 0) - v_apab0)::text into v
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select v || '|' || (coalesce(sum(t.total_kurus), 0) - v_apm0)::text into v
+      from public.monthly_category_totals t
+      where t.category_id = v_market and t.month = v_month;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: a pending part counts nowhere (B net|A pair B|B market)',
+      '0|0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.respond_approval('expense', v_ap1, true);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: the creator can''t approve for B or C', 'error: nothing_to_approve', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.respond_approval('expense', v_ap1, true);
+      select string_agg(s.approval, '|' order by
+               case s.user_id when v_b then 1 else 2 end)
+      into v
+      from public.expense_shares s where s.expense_id = v_ap1 and s.user_id <> v_a;
+      select v || '|' || (coalesce(sum(t.total_kurus), 0) - v_apm0)::text into v
+      from public.monthly_category_totals t
+      where t.category_id = v_market and t.month = v_month;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      select v || '|' || (coalesce(sum(gb.net_kurus), 0) - v_apb0)::text into v
+      from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b;
+      select v || '|' || (coalesce(sum(pb.balance_kurus), 0) - v_apab0)::text into v
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: B approves only B''s part, which then counts (B|C|B market|B net|A pair B)',
+      'approved|pending|1000|-1000|1000', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.respond_approval('expense', v_ap1, false, '  TEST yanlış tutar ');
+      select s.approval || '|' || coalesce(s.reject_reason, 'null') into v
+      from public.expense_shares s where s.expense_id = v_ap1 and s.user_id = v_c;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform public.resubmit_expense(v_ap1);
+      select v || '|' || s.approval into v
+      from public.expense_shares s where s.expense_id = v_ap1 and s.user_id = v_c;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: C rejects with a reason; A sends it again (state|reason|after resubmit)',
+      'rejected|TEST yanlış tutar|pending', coalesce(v, 'NULL')));
+
+    -- A scans, B paid: the whole expense waits for B (0023 + 0024).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(gb.net_kurus), 0) into v_apb0
+      from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b;
+      v_ap2 := public.save_receipt(v_aprc, 'TEST Ödeyen onay', null, now(), 3000, 0, null, null,
+        jsonb_build_array(
+          jsonb_build_object('position', 1, 'name', 'Su', 'total_kurus', 3000,
+                             'category_key', 'market', 'is_shared', true)),
+        v_g7, p_paid_by => v_b);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform public.respond_approval('expense', v_ap2, true);
+      select e.approval || '|' || (
+               select (coalesce(sum(gb.net_kurus), 0) - v_apb0)::text
+               from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b)
+      into v
+      from public.expenses e where e.id = v_ap2;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.respond_approval('expense', v_ap2, true);
+      select v || '|' || e.approval || '|' || (
+               select (coalesce(sum(gb.net_kurus), 0) - v_apb0)::text
+               from public.group_balances gb where gb.group_id = v_g7 and gb.user_id = v_b)
+      into v
+      from public.expenses e where e.id = v_ap2;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: paid by B, entered by A: pending until B approves (state|B net, after B: state|B net)',
+      'pending|0|approved|2000', coalesce(v, 'NULL')));
+
+    -- B adds "A owes me ₺5"; A approves; B edits it → pending again.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select coalesce(sum(pb.balance_kurus), 0) into v_apab0
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v_aple := public.save_ledger_entry(null, v_g7, v_a, true, 500, 'TEST borç', current_date);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      select (select le.approval from public.ledger_entries le where le.id = v_aple)
+          || '|' || (coalesce(sum(pb.balance_kurus), 0) - v_apab0)::text
+      into v
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+      perform public.respond_approval('ledger', v_aple, true);
+      select v || '|' || (select le.approval from public.ledger_entries le where le.id = v_aple)
+          || '|' || (coalesce(sum(pb.balance_kurus), 0) - v_apab0)::text
+      into v
+      from public.my_pair_balances(v_g7) pb where pb.user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.save_ledger_entry(v_aple, v_g7, v_a, true, 600, 'TEST borç', current_date);
+      select v || '|' || le.approval into v
+      from public.ledger_entries le where le.id = v_aple;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: B''s ledger line waits for A; an edit sends it back (state|A pair B|state|A pair B|after edit)',
+      'pending|0|approved|-500|pending', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.set_line_paid(v_g7, v_a, 'm:' || v_aple, true);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: a pending line can''t be marked paid', 'error: line_not_approved', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, group_id, type, amount_kurus, due_date)
+      values (v_a, v_g7, 'elektrik', 3000, current_date)
+      returning id into v_apbill;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.mark_bill_paid(v_apbill, 'Elektrik', null);
+      select count(*) filter (where s.approval <> 'approved')::text || '|' || max(e.approval)
+      into v
+      from public.expenses e
+      join public.expense_shares s on s.expense_id = e.id
+      where e.bill_id = v_apbill;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: a group bill paid with Öde counts at once (not approved|expense)',
+      '0|approved', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.expenses set approval = 'pending' where id = v_ap1;
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: the app can''t change approval directly', 'error: approval_cannot_change', coalesce(v, 'NULL')));
+
+    -- C still has a pending part (A's resubmitted expense).
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.leave_group(v_g7);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Approval: leaving with a pending approval is refused',
+      'error: pending_approvals_before_leaving', coalesce(v, 'NULL')));
+
+    -- ---- 13d. Notification center (0025) ----------------------------------
+    -- C's share of A's expense waits again (A resent it in 13c): C rejects.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.respond_approval('expense', v_ap1, false, 'TEST bildirim');
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      select count(*)::text into v
+      from public.my_notifications() n
+      where n.kind = 'approval_rejected' and n.expense_id = v_ap1 and n.other_id = v_c
+        and n.reason = 'TEST bildirim' and n.event_at is not null;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      select v || '|' || count(*)::text into v
+      from public.my_notifications() n
+      where n.kind = 'approval_rejected' and n.expense_id = v_ap1;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      select v || '|' || count(*)::text into v
+      from public.my_notifications() n
+      where n.kind = 'approval_rejected' and n.expense_id = v_ap1;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Notifications: a rejection reaches only its creator (A|B|C)', '1|0|0', coalesce(v, 'NULL')));
+
+    -- B approved B's part of the same expense in 13c.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      select count(*)::text into v
+      from public.my_notifications() n
+      where n.kind = 'approval_approved' and n.expense_id = v_ap1 and n.other_id = v_b
+        and n.event_at is not null and n.amount_kurus = 1000;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Notifications: A sees that B approved, with the time', '1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      -- Two statements: a sub-select in the same statement as the call
+      -- reads the snapshot from before the function's UPDATE (the old
+      -- NULL). now() is the transaction's start, same as in the function.
+      v := public.mark_notifications_seen()::text;
+      select (v is not null and p.notifications_seen_at = now())::text
+      into v
+      from public.profiles p where p.id = v_a;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Notifications: A marks own notifications seen', 'true', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      with changed as (
+        update public.profiles set notifications_seen_at = now() - interval '1 day'
+        where id = v_a
+        returning 1
+      )
+      select count(*)::text into v from changed;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Notifications: B can''t change A''s last-seen time (rows)', '0', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin

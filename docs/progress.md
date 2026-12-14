@@ -134,6 +134,15 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
   the sideloaded APK.
 - iOS: no background flow (notifications are Android only anyway).
 
+### From task 44b (approval), known limits
+- **No server push for approvals yet:** "Onay bekleyen N kayıt var" is a local notification shown
+  when the app starts or comes back. Next step: real push (FCM + a server function on insert),
+  so the other person hears about a new entry at once.
+- A group expense can't be edited (only Sil), so "editing sends it back for approval" applies
+  to Hesap defteri lines; a rejected expense is sent again with "Tekrar gönder" or deleted.
+- When the payer deletes a receipt someone else entered, the receipt row and photo stay in the
+  creator's folder (task 44a).
+
 ### Before publishing
 - **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
 
@@ -335,6 +344,13 @@ Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 Built and covered by automated tests, but **not yet fully tested on a real phone / the real
 database**. Check each before the demo:
 
+- **Approval (task 44b):** 0024 run, `rls_check.sql` 155 → 166; two accounts: A adds an Ortak
+  expense → B sees "Onay bekleyenler", the red badge and (after reopening the app) the
+  notification; before B answers nothing changes in balances, Home, Bütçe, Rapor; Onayla counts
+  it; Reddet with a reason → A sees "Reddedildi" + reason, "Tekrar gönder"; a receipt A scanned
+  with B as payer waits for B; B's ledger line waits for A, an edit sends it back; Öde and rent
+  count at once; leaving / "Her şeyi sıfırla" refused while something is pending.
+
 - **Delete / edit (task 37):** 0018 run; edit and delete a manual and a bank expense (Geri al);
   delete a receipt with only Ben items (photo gone in Storage) and one with Ortak items (the
   other member still opens the receipt with the Ortak items); B can't delete A's group
@@ -360,3 +376,10 @@ database**. Check each before the demo:
 - **Shared rent (task 29):** two accounts, the payer opens first, no second expense.
 - **The whole shared-house flow** with two accounts (join, shared expense, Ödendi, Ortak receipt
   items, group bill, leaving).
+- **Notification center (task 45):** two accounts: B adds an expense → A's bell shows it → the
+  row opens Ortak Ev with the card highlighted; A rejects → B sees "reddetti · reason"; ✓ paid →
+  the debtor's row opens Hesap defteri; a bill inside the reminder window opens its pay sheet;
+  rent tomorrow (payer only) → "Her ay otomatik"; a budget limit at 80 % / 100 % → that limit;
+  opening Bildirimler on one phone clears the badge on the other after a resume. Limits: no server
+  push yet (refreshes on open, pull and resume); bill / rent / budget rows are derived on the
+  phone, so their "read" state follows their computed time.

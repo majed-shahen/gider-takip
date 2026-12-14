@@ -6,6 +6,7 @@ import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/router/app_routes.dart';
+import 'notification_ids.dart';
 import 'reminder_planner.dart';
 
 /// The notification permission on this phone (Android 13+ asks for it).
@@ -14,12 +15,18 @@ enum NotificationPermission { granted, denied, permanentlyDenied, unsupported }
 /// What a notification opens when tapped (its payload).
 const remindersPayload = 'bills';
 const bankPayload = 'bank';
+const approvalsPayload = 'approvals';
+
+/// The one "Onay bekleyen" notification (a new one replaces it).
+final approvalsNotificationId = notificationId('approvals');
 
 /// The screen a tapped notification opens: Faturalar for a reminder,
-/// Banka harcamaları for a bank SMS. Null for anything else.
+/// Banka harcamaları for a bank SMS, Ortak Ev for approvals (task 44b).
+/// Null for anything else.
 String? routeForPayload(String? payload) => switch (payload) {
   remindersPayload => AppRoutes.bills,
   bankPayload => AppRoutes.bankAlert,
+  approvalsPayload => AppRoutes.groups,
   _ => null,
 };
 
@@ -47,6 +54,10 @@ abstract class LocalNotifications {
     required String title,
     required String body,
   });
+
+  /// Task 44b: "Onay bekleyen [count] kayıt var"; opens Ortak Ev. Replaces
+  /// the earlier one.
+  Future<void> showApprovals({required int count});
 
   Future<NotificationPermission> status();
 
@@ -124,6 +135,17 @@ class PhoneNotifications implements LocalNotifications {
       importance: Importance.high,
       priority: Priority.high,
       visibility: NotificationVisibility.public,
+    ),
+  );
+
+  static const _approvals = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'approvals',
+      'Onay bekleyenler',
+      channelDescription: 'Ev arkadaşlarının senin için eklediği kayıtlar',
+      importance: Importance.high,
+      priority: Priority.high,
+      visibility: NotificationVisibility.private,
     ),
   );
 
@@ -215,6 +237,19 @@ class PhoneNotifications implements LocalNotifications {
       body: body,
       notificationDetails: _bank,
       payload: bankPayload,
+    );
+  }
+
+  @override
+  Future<void> showApprovals({required int count}) async {
+    if (!_supported) return;
+    await _ensureInit();
+    await _plugin.show(
+      id: approvalsNotificationId,
+      title: 'Onay bekleyen $count kayıt var',
+      body: 'Ortak Ev\'de onayla ya da reddet.',
+      notificationDetails: _approvals,
+      payload: approvalsPayload,
     );
   }
 
