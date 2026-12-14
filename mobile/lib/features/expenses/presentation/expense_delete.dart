@@ -8,6 +8,10 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../data/expense_actions.dart';
 import '../providers/expenses_provider.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../core/widgets/action_snack_bar.dart';
+
 /// The confirm dialog's title and text for deleting [expense].
 /// [otherReceiptSide]: its receipt also has the other side (Ben + Ortak).
 ({String title, String message}) deleteConfirmText(
@@ -78,6 +82,7 @@ Future<bool> confirmAndDeleteExpense(
   // The app-wide messenger and container: the sheet / screen this was
   // started from may be gone when "Geri al" is tapped.
   final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.maybeOf(context);
   final container = ProviderScope.containerOf(context, listen: false);
   void show(SnackBar bar) => messenger
     ..hideCurrentSnackBar()
@@ -93,20 +98,18 @@ Future<bool> confirmAndDeleteExpense(
     show(const SnackBar(content: Text('Silindi.')));
     return true;
   }
-  show(
-    SnackBar(
-      content: const Text('Silindi'),
-      action: SnackBarAction(
-        label: 'Geri al',
-        onPressed: () async {
-          try {
-            await container.read(expensesProvider.notifier).restore(expense);
-          } catch (error) {
-            show(SnackBar(content: Text(saveErrorMessageFor(error))));
-          }
-        },
-      ),
-    ),
+  showActionSnackBar(
+    messenger: messenger,
+    router: router,
+    message: 'Silindi',
+    actionLabel: 'Geri al',
+    onAction: () async {
+      try {
+        await container.read(expensesProvider.notifier).restore(expense);
+      } catch (error) {
+        show(SnackBar(content: Text(saveErrorMessageFor(error))));
+      }
+    },
   );
   return true;
 }

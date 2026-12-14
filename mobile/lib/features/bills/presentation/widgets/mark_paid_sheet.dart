@@ -14,6 +14,10 @@ import '../../../groups/data/groups_repository.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/widgets/action_snack_bar.dart';
+
 /// Bottom sheet for an unpaid bill with "Ödendi olarak işaretle".
 /// After marking, a SnackBar offers "Geri al" (only the payer sees it, so
 /// only the payer can undo a group bill, as the database requires).
@@ -65,6 +69,8 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
     if (_saving) return;
     // Kept so "Geri al" still works after this sheet is closed.
     final notifier = ref.read(billsProvider.notifier);
+    final messenger = ScaffoldMessenger.of(widget.screenContext);
+    final router = GoRouter.maybeOf(widget.screenContext);
     setState(() => _saving = true);
     try {
       await notifier.markPaid(_bill.id);
@@ -80,14 +86,12 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
     if (!mounted) return;
     Navigator.of(context).pop();
 
-    _showOnScreen(
-      SnackBar(
-        content: Text('${_bill.type.label} ödendi'),
-        action: SnackBarAction(
-          label: 'Geri al',
-          onPressed: () => _undo(notifier),
-        ),
-      ),
+    showActionSnackBar(
+      messenger: messenger,
+      router: router,
+      message: '${_bill.type.label} ödendi',
+      actionLabel: 'Geri al',
+      onAction: () => _undo(notifier),
     );
   }
 

@@ -62,6 +62,32 @@ void main() {
     expect(find.text('Ödendi'), findsNWidgets(3));
   });
 
+  testWidgets('"Geri al" has a ✕, goes after 5 s and when leaving Faturalar', (
+    tester,
+  ) async {
+    Future<void> pay(String bill) async {
+      await tester.tap(find.text(bill));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ödendi olarak işaretle'));
+      await tester.pumpAndSettle();
+    }
+
+    await openBills(tester);
+    await pay('Su');
+    expect(find.text('Geri al'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Geri al'), findsNothing);
+
+    // Back to Ana Sayfa: it doesn't follow.
+    await pay('İnternet');
+    expect(find.text('Geri al'), findsOneWidget);
+    await tester.tap(find.byTooltip('Geri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Geri al'), findsNothing);
+  });
+
   testWidgets('a paid bill appears on Home', (tester) async {
     await openBills(tester);
 
