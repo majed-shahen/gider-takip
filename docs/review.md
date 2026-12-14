@@ -148,8 +148,7 @@ Effort: S = under an hour, M = a few hours, L = a day or more.
 
 - [ ] **Release APK** (K1): `flutter build apk --release` from `mobile/`, install it on the demo
       phone, run section 4 on it.
-- [ ] **applicationId** is still `com.example.mobile` (`build.gradle.kts:22`). Fine for a
-      sideloaded demo; change it before any store upload (Google Play rejects `com.example.*`).
+- [x] **applicationId** is `com.majedshahen.payim` (Android and iOS).
 - [ ] **Signing**: release uses the debug key (`build.gradle.kts:39`). Fine for the demo.
 - [ ] **Supabase "Confirm email"**: decide.
   - **Off**: sign-up goes straight in. This is best for a live demo.

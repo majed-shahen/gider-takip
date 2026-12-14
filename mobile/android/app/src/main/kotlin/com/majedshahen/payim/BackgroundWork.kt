@@ -1,4 +1,4 @@
-package com.example.mobile
+package com.majedshahen.payim
 
 import android.app.Activity
 import android.content.ComponentName

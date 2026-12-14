@@ -144,7 +144,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
   creator's folder (task 44a).
 
 ### Before publishing
-- **applicationId:** Android still uses `com.example.mobile` (`applicationId` and `namespace` in `android/app/build.gradle.kts`). Change it to a real ID (e.g. `com.<name>.payim`) before publishing; Google Play rejects `com.example.*`. The iOS bundle ID needs the same change.
+- **applicationId:** done. Android `applicationId` and `namespace` and the iOS bundle ID are `com.majedshahen.payim` (Kotlin files in `kotlin/com/majedshahen/payim/`). macOS/Linux/Windows runners still say `com.example` (not built).
 
 ## Database (run and verified)
 
