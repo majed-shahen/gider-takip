@@ -320,29 +320,33 @@ class _BankReadingCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Banka mesajlarını oku',
-                    style: AppTextStyles.bodyStrong,
+            // The "nosms" build can't read SMS: only "Banka harcamaları"
+            // (with "SMS yapıştır") stays.
+            if (smsReadingBuild) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Banka mesajlarını oku',
+                      style: AppTextStyles.bodyStrong,
+                    ),
                   ),
-                ),
-                SavedSwitch(
-                  value: enabled,
-                  enabled: loaded,
-                  onSave: (on) => setBankReading(context, ref, on),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              "Sadece banka SMS'leri okunur ve telefonunda işlenir; mesajlar "
-              'sunucuya gönderilmez. Harcamalar sen onaylayınca eklenir. '
-              'Yalnızca Android.',
-              style: AppTextStyles.labelRegular.copyWith(height: 1.45),
-            ),
-            const SizedBox(height: 4),
+                  SavedSwitch(
+                    value: enabled,
+                    enabled: loaded,
+                    onSave: (on) => setBankReading(context, ref, on),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "Sadece banka SMS'leri okunur ve telefonunda işlenir; mesajlar "
+                'sunucuya gönderilmez. Harcamalar sen onaylayınca eklenir. '
+                'Yalnızca Android.',
+                style: AppTextStyles.labelRegular.copyWith(height: 1.45),
+              ),
+              const SizedBox(height: 4),
+            ],
             SettingsRow(
               title: 'Banka harcamaları',
               value: pending > 0 ? '$pending bekliyor' : null,

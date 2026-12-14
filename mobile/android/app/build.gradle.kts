@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -37,6 +39,26 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+}
+
+// "nosms" build: `flutter build apk --dart-define=SMS=false`. The same flag
+// hides the bank SMS switch in Dart (smsReadingBuild in sms_source.dart).
+// Flutter hands the --dart-define values to Gradle as the "dart-defines"
+// property: comma-separated, each one Base64-encoded.
+val smsReading = (findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.none { it == "SMS=false" }
+    ?: true
+
+// Without SMS: merge src/nosms/AndroidManifest.xml, which removes
+// READ_SMS, RECEIVE_SMS and BankSmsReceiver. The full build is unchanged.
+androidComponents {
+    onVariants { variant ->
+        if (!smsReading) {
+            variant.sources.manifests.addStaticManifestFile("src/nosms/AndroidManifest.xml")
         }
     }
 }

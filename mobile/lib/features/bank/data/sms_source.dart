@@ -3,6 +3,11 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
+/// False in the "nosms" build (`--dart-define=SMS=false`): that APK declares
+/// no SMS permission (android/app/build.gradle.kts), so the app treats SMS
+/// as unsupported and hides "Banka mesajlarını oku". "SMS yapıştır" works.
+const bool smsReadingBuild = bool.fromEnvironment('SMS', defaultValue: true);
+
 /// The SMS permission on this phone.
 enum SmsPermission { granted, denied, permanentlyDenied, unsupported }
 
@@ -48,7 +53,7 @@ class AndroidSmsSource implements SmsSource {
   static const _methods = MethodChannel('payim/sms');
   static const _events = EventChannel('payim/sms/incoming');
 
-  bool get _supported => Platform.isAndroid;
+  bool get _supported => smsReadingBuild && Platform.isAndroid;
 
   @override
   Future<SmsPermission> status() => _permission('status');

@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- "nosms" build only (dart-define SMS=false, see build.gradle.kts).
+         Google Play Protect blocks sideloaded APKs that
+         declare SMS permissions, so this build removes them and the receiver
+         that needs them. "SMS yapıştır" doesn't need any permission. -->
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove"/>
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove"/>
+    <application>
+        <receiver android:name=".BankSmsReceiver" tools:node="remove"/>
+    </application>
+</manifest>
