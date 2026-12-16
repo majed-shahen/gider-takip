@@ -5,6 +5,13 @@
 import { BILL_TYPES, DOCUMENT_TYPES, type ModelAnswer } from "./bill.ts";
 import { CATEGORY_KEYS } from "./receipt.ts";
 
+/** A failed model call. `code` is safe to log and to send to the app. */
+export class ModelError extends Error {
+  constructor(readonly code: "model_timeout" | "model_failed", detail: string) {
+    super(detail);
+  }
+}
+
 /**
  * What the model must return (enforced by Gemini's JSON mode).
  *

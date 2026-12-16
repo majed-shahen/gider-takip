@@ -80,7 +80,7 @@ The central table. Personal and group expenses.
 | `badge` | `text null` | Icon-tile text, e.g. "ŞOK" |
 | `source` | `expense_source not null default 'manual'` | |
 | `receipt_id` | `uuid null` | FK → `receipts` on delete set null |
-| `bill_id` | `uuid null` | FK → `bills` on delete cascade |
+| `bill_id` | `uuid null` | FK → `bills` on delete set null (0026): the payer's expense outlives the bill |
 | `recurring_id` | `uuid null` | FK → `recurring_expenses` on delete set null |
 | `recurring_month` | `date null` | Which month a recurring expense belongs to |
 | `created_at`, `updated_at` | `timestamptz` | |
@@ -105,7 +105,8 @@ Only for group expenses: how much of the expense each member owes.
 
 - PK: `(expense_id, user_id)`. Index: `(user_id)`.
 - The shares of an expense always add up to `amount_kurus`. This is guaranteed because group
-  expenses are only created through the `add_group_expense` function (section 1, Functions).
+  expenses are only created through functions (`create_group_expense`, `add_group_expense_shares`,
+  `record_group_recurring`; section 1, Functions).
 
 ### receipts
 A scanned receipt (header data). The line items are in `receipt_items`.
@@ -253,7 +254,8 @@ One limit = one amount for one or more categories.
 - Line links (0022, Hesap defteri): `expense_id` (FK → expenses **on delete cascade**) +
   `line_part` (`'all'` | `'ortak'` | a receipt item id), or `ledger_entry_id` (FK →
   ledger_entries on delete restrict). A linked settlement = "this line is paid"; it is made and
-  removed only by `set_line_paid` (the insert policy allows only unlinked rows). Unique:
+  removed only by `set_line_paid`. Since 0026 there is no insert policy at all, so nobody can
+  record a payment for themselves. Unique:
   `(expense_id, line_part, from_user_id)` and `(ledger_entry_id)`. Old unlinked rows show as
   "Ödeme" lines.
 
@@ -343,13 +345,14 @@ One row per AI report generation (migration 0016): the daily limit of 3 per user
 | `month` | `date not null` | The report's month, 1st of the month |
 | `created_at` | `timestamptz` | Counted from midnight in Turkey |
 | `refunded_at` | `timestamptz null` | Set by `refund_ai_report_run` when the model failed (0018): not counted |
+| `saved_at` | `timestamptz null` | Set by `save_ai_report` (0026): a saved run can't be refunded or used again |
 
-- Written only by `claim_ai_report_run` and `refund_ai_report_run`. The resets don't delete it, so resetting can't get
+- Written only by `claim_ai_report_run`, `refund_ai_report_run` and `save_ai_report`. The resets don't delete it, so resetting can't get
   around the limit.
 
 ### receipt_scans
 One row per scan attempt (migration 0010), written by the `scan-receipt` Edge Function **as the
-user**. Used for the daily scan limit and for the report's numbers (success rate, time, tokens).
+user**, only through `claim_receipt_scan` / `finish_receipt_scan` (0026). Used for the daily scan limit and for the report's numbers (success rate, time, tokens).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -358,16 +361,17 @@ user**. Used for the daily scan limit and for the report's numbers (success rate
 | `created_at` | `timestamptz` | |
 | `image_path` | `text not null` | The photo that was read |
 | `model` | `text not null` | e.g. `gemini-3.5-flash-lite` |
-| `status` | `text not null` | `ok`, `unreadable`, `not_receipt`, `failed` (model error, timeout, invalid answer) |
+| `status` | `text not null` | `pending` (claimed, the model is working or the function crashed; 0026), `ok`, `unreadable`, `not_receipt`, `failed` (model error, timeout, invalid answer) |
 | `duration_ms`, `input_tokens`, `output_tokens` | `integer null` | |
 | `error` | `text null` | Short reason when `failed` |
 
 - Index: `(user_id, created_at desc)`.
-- No update or delete policy, so a user can't reset the daily limit by deleting rows.
+- No write policies, so a user can't reset the daily limit by deleting rows.
 
 ### Storage
 - Bucket `receipts`, **private**. Path: `{user_id}/{receipt_id}.jpg`.
-  Only the owner can upload, read and delete files in their own `{user_id}/` folder.
+  Only the owner can upload, read and delete files in their own `{user_id}/` folder. A path with
+  `..` is refused (0026), also in `receipts.image_path` and `bills.image_path`.
 
 ### Views
 - **`group_balances`** — one row per (group, member):
@@ -409,7 +413,8 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   (`settle_before_leaving`, migration 0011), so nobody leaves with an open debt. Then sets the caller's `left_at`. If the caller was the owner, ownership
   moves to the **longest-standing current member** (earliest `joined_at`). If the caller was the
   last member, the group is **closed** (`groups.closed_at` is set; data is kept, nobody can join).
-- **`remove_member(group_id, user_id)`**: the owner removes another current member.
+- **`remove_member(group_id, user_id)`**: the owner removes another current member. The invite code
+  changes (0026), so the old one no longer works.
 - **`group_member_profiles(group_id default null)`** → `group_id, user_id, display_name, role, left_at`
   of the members of the caller's groups: current ones (`left_at` null) and, since 0011, members who
   left, so a removed member who still owes keeps a name in "Hesaplaşma". This is how the app gets co-members' names:
@@ -417,20 +422,28 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   `monthly_income_kurus` must stay private.
 - **`add_group_expense(...)`** → `expense_id`. Inserts the expense and its shares in one
   transaction. Split rule: **equal** between current members; leftover kuruş go to the payer
-  (₺100,00 / 3 → payer 3334, the others 3333 each). Used for manual shared expenses, the shared
-  part of a receipt, paid group bills and group recurring expenses.
+  (₺100,00 / 3 → payer 3334, the others 3333 each). Used for manual shared expenses, bank
+  expenses and the equally split part of a receipt. Since 0026 it refuses a bill or recurring id
+  (`bill_or_recurring_not_allowed`), because those expenses skip approval.
+- **`create_group_expense(...)`** (0026): the body of `add_group_expense`, plus a bill id. Private: no
+  client role may run it; `add_group_expense` and `mark_bill_paid` call it.
+- **Locking (0026):** every function that moves a group's balance locks the `groups` row first and
+  checks membership after it, so nobody can leave or be removed between the check and the write.
 - **`handle_new_user()`** trigger on `auth.users` → creates the `profiles` row.
 - **`mark_bill_paid(bill_id, title, badge)`** → `expense_id` and **`undo_bill_paid(bill_id)`**
   (migration 0009): the bill update and its expense in one transaction, so a paid bill never
-  lacks its expense. Security **invoker**: RLS and the guard triggers apply as for the app.
+  lacks its expense. Security **definer** since 0026, with the "bills: read" rule checked by hand
+  (`bill_not_found`); these are the only way to change a bill's paid state.
   Paying twice returns the same expense. Since 0011 a group bill creates a group expense through
-  `add_group_expense` (paid by the caller, equal split), and only whoever paid it can undo it
-  (`only_payer_can_undo`; only the creator may delete a group expense).
+  `create_group_expense` (paid by the caller, equal split), and only whoever paid it can undo it
+  (`only_payer_can_undo`). If the payer is also the person who added the bill, the other members
+  must approve their shares (0026); otherwise it counts at once.
 - **`save_receipt(id, merchant, badge, purchased_at, total, discount, image_path, ai_model, items jsonb, group_id default null)`**
   → `expense_id` (migration 0010; `group_id` since 0011). Saves the reviewed receipt, its items, the
   personal expense ("Ben" items) and, with a `group_id`, the group expense ("Ortak" items, through
   `add_group_expense`) in one transaction (decision 2). Each is skipped when ₺0. Returns the personal
-  expense, or the group one when every item is "Ortak". Security **invoker**, so RLS applies.
+  expense, or the group one when every item is "Ortak". Security **definer** since 0026 (receipt
+  items have no write policies); it checks the caller, the group and the photo folder itself.
   - Discount: split between the two sides in proportion to their item totals (rounded down);
     the leftover kuruş goes to the side with the larger total ("Ben" on a tie).
   - Each expense: title = merchant, amount = that side's items − its discount, category = that
@@ -440,11 +453,14 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   - Rejected: "Ortak" items without a group (`shared_items_need_group`), a group the caller isn't
     in (`not_a_member`), a photo outside the caller's folder, unknown category keys, no items, a
     ₺0 total.
-- **`receipt_scans_today()`** → the caller's scan attempts since midnight in Turkey (0010); the Edge
-  Function refuses a scan at its daily limit.
+- **`receipt_scans_today()`** → the caller's scan attempts since midnight in Turkey (0010).
+- **`claim_receipt_scan(image_path, model, limit default 30)`** (0026) → the scan's id. Counts the
+  scan **before** the model is asked, or raises `scan_daily_limit`. An advisory lock per user stops
+  parallel calls from passing together. **`finish_receipt_scan(id, status, duration_ms, …)`** writes
+  the result, once, only on the caller's own `pending` scan (`scan_not_found`).
 - **Edge Function `scan-receipt`** (`supabase/functions/scan-receipt/`): reads a photo from the
-  `receipts` bucket as the caller, asks the vision model, returns the receipt as kuruş and logs one
-  `receipt_scans` row. It saves nothing else; the app calls `save_receipt` after the user's review.
+  `receipts` bucket as the caller, claims a scan, asks the vision model, returns the receipt as
+  kuruş and finishes the `receipt_scans` row. It saves nothing else; the app calls `save_receipt` after the user's review.
   Details and error codes: `supabase/README.md`.
 - **Personal recurring expenses** need no function: the app inserts this month's missing ones
   with upsert "ignore duplicates" on the plain unique constraint `(recurring_id, recurring_month)`.
@@ -484,11 +500,11 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
 - **`refund_ai_report_run(month)`** (0018) → boolean. Called by the Edge Function when Gemini
   failed or timed out (`model_failed` / `model_timeout`): marks the caller's newest unrefunded
   run for that month from the last 10 minutes as refunded, so it doesn't count toward the 3.
-  Does nothing (false) when a report was saved after that run, so a successful report can't be
-  refunded.
+  Does nothing (false) for a run that was saved (`saved_at`, 0026), so a successful report can't be
+  refunded, not even after a data reset.
 - **`save_ai_report(month, insights jsonb)`** (0016, changed in 0018) → replaces the caller's
   cards of that month (1–4 items `{kind, title, text}`). Refused (`ai_report_not_claimed`)
-  without an unrefunded claim for the same month in the last 10 minutes. All three are security
+  without an unrefunded, unsaved claim for the same month in the last 10 minutes. All three are security
   **definer** (the tables have no write policies), take no user parameter and touch only
   `auth.uid()`'s rows; only `authenticated` may run them.
 - **`delete_expense(expense_id)`** (migration 0018) → `text`, a receipt photo path to delete, or
@@ -498,13 +514,15 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   A receipt expense: if the receipt's other side (Ben / Ortak) still exists, only this side's
   items go and the receipt keeps the other side's total and discount (same formula as
   `reset_personal_data`) and its photo; otherwise the receipt goes too (items by cascade) and
-  its photo path is returned. Shares go by cascade, so balances follow. Security **invoker**: the
-  "creator deletes" / receipt owner policies still apply. Editing a personal expense is a plain
+  its photo path is returned. Shares go by cascade, so balances follow. Security **definer** since
+  0026; it finds only expenses the caller can read. Editing a personal expense is a plain
   update through the "creator updates" policy.
 - **Guard triggers** for rules RLS can't express (it works on whole rows, not columns):
-  `guard_expense_update` (owner and group never change; a group expense's amount never changes)
-  and `guard_bill_update` (in a group, non-creators may only change the paid fields; `paid_by`
-  can only be yourself), and `guard_recurring_update` (0012: creator and group never change).
+  `guard_expense_update` (owner, group and the receipt / bill / recurring links never change; a
+  group expense's amount never changes), `guard_bill_update` (only the creator edits; the paid
+  fields change only through the two functions and the amount is fixed while paid, 0026),
+  `guard_recurring_update` (0012: creator and group never change) and
+  `guard_shopping_item_update` (0026: group and `added_by` never change).
 - **`set_updated_at()`** trigger → keeps `updated_at` current.
 - **Hesap defteri (0022):**
   - `group_ledger(group_id, other)` (invoker): every line between me and `other`. One line per
@@ -715,22 +733,22 @@ fail for the items; the app saves the receipt first, then the items.
 |---|---|---|---|---|
 | `profiles` | Own row only. Co-members' names come from `group_member_profiles()` | Only by the sign-up trigger | Own row | Never (deleting the auth user cascades) |
 | `categories` | Built-ins: every signed-in user. Custom: owner only | Only through `save_category` (custom, as yourself) | Only through `save_category`; built-ins never | Only through `delete_category` (own custom; its rows move to Diğer) |
-| `expenses` (personal) | Owner | As yourself | Owner | Owner (hard delete) |
-| `expenses` (group) | Any member of the group | Only through `add_group_expense`, as yourself, into a group you belong to | Creator only (title, note, category; not the amount, enforced by a trigger because RLS can't limit columns) | Creator only (hard delete; shares go with it) |
+| `expenses` (personal) | Owner | As yourself, without a bill (0026) | Owner, not the links (0026) | Owner (hard delete), not a bill's or a recurring item's (0026) |
+| `expenses` (group) | Any member of the group | Only through `add_group_expense`, as yourself, into a group you belong to | Creator only (title, note, category; not the amount or the links, enforced by a trigger because RLS can't limit columns) | Payer or creator (hard delete; shares go with it), not a bill's or a recurring item's (0026) |
 | `expense_shares` | Whoever can read the parent expense | Only through `add_group_expense` | Never | With the parent expense |
-| `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | Owner (the app uses `save_receipt`) | Owner | Owner |
-| `receipt_scans` | Owner | As yourself (the Edge Function, with the user's token) | Never | Never |
-| `bills`, `recurring_expenses` (personal) | Owner | As yourself | Owner | Owner |
-| `bills` (group) | Any member | Any member, as yourself | Any member can mark a bill paid; other changes creator only | Creator only |
+| `receipts`, `receipt_items` | Owner. Members of a group can read the items of a receipt linked to one of the group's expenses | `receipts`: owner (the app uses `save_receipt`). `receipt_items`: only through `save_receipt` (0026) | `receipts`: owner, `purchased_at` only. `receipt_items`: never (0026) | Only through `delete_expense` / the resets (0026) |
+| `receipt_scans` | Owner | Only through `claim_receipt_scan` (0026) | Only through `finish_receipt_scan` (0026) | Never |
+| `bills`, `recurring_expenses` (personal) | Owner | As yourself (bills: unpaid) | Owner (bills: paid state only through the functions, 0026) | Owner (bills: only while unpaid, 0026) |
+| `bills` (group) | Any member | Any member, as yourself, unpaid (0026) | Any member can pay it (`mark_bill_paid`); other changes creator only | Creator only, while unpaid (0026) |
 | `recurring_expenses` (group) | Any member | Group owner only, with a current member as payer (0012) | Group owner only; the payer must be a current member unless the item is being stopped | Group owner only |
 | `budgets`, `budget_categories` | Owner | Only through `save_budget` | Only through `save_budget` | Owner (`budgets`; its categories go with it) |
-| `groups` | Members | Through `create_group` | Owner, `name` column only | Owner (deletes everything in the group) |
+| `groups` | Members | Through `create_group` | Owner, `name` column only | Never (0026); it closes when the last member leaves |
 | `group_members` | Members of the same group | Only through `create_group` / `join_group` | Only through `leave_group` (yourself) / `remove_member` (owner), so nobody can make themselves owner | Never (soft leave instead) |
-| `settlements` | Members | A current member, and only if you are the `from` or the `to` user; the other person may have left (0011) | Never | Creator only (undo) |
+| `settlements` | Members | Only through `set_line_paid`, by the person who is owed (0026) | Never | Creator only (undo) |
 | `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
-| `shopping_list_items` | Members | Any member, as yourself | Any member (tick / untick) | Any member |
+| `shopping_list_items` | Members | Any member, as yourself | Any member, not the group or `added_by` (0026) | Any member |
 | `ai_insights` | Owner | Only through `save_ai_report` (0016) | Never | Only through `save_ai_report` / the resets |
-| `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Only through `refund_ai_report_run` (0018) | Never (account deletion only) |
+| `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Only through `refund_ai_report_run` (0018) / `save_ai_report` (0026) | Never (account deletion only) |
 | Storage `receipts` | Owner's own folder | Owner's own folder | — | Owner's own folder |
 
 ## 4. Current Riverpod providers → tables

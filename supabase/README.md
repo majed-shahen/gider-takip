@@ -28,11 +28,13 @@ paste the whole file and press **Run**:
 | 16 | `migrations/0016_ai_reports.sql` | The AI monthly report on Rapor: `ai_insights.title` + length limits; `ai_report_runs` (daily limit log); `claim_ai_report_run()` (3 a day, raises `ai_report_daily_limit`) and `save_ai_report()` (only after a claim) |
 | 17 | `migrations/0017_bank_sms.sql` | Bank SMS suggestions: `bank_transactions` drops `card_last4`, `message_hash` → `fingerprint`, adds `kind` (`purchase` / `online_otp`) and a check that refuses long numbers in the merchant; `save_bank_expense()` makes the expense and marks the suggestion `added` in one transaction |
 | 18 | `migrations/0018_expense_delete_ai_refund.sql` | Deleting expenses: `delete_expense()` (only the payer of a group expense; not a paid bill's or a recurring item's; a receipt keeps its other side, otherwise it goes and its photo path is returned). AI reports: `ai_report_runs.refunded_at`, `refund_ai_report_run()` (a failed generation doesn't count), `claim_ai_report_run` (3 counted, 6 attempts a day) and `save_ai_report` replaced |
+| 19–25 | `migrations/0019_…` to `0025_…` | Run them too, in order; each file explains itself at the top |
+| 26 | `migrations/0026_security_fixes.sql` | Fixes from [`docs/security-audit.md`](../docs/security-audit.md): payments, receipt items, the scan log and a bill's paid state are written only by functions; links between rows can't be changed; group functions lock the group before checking membership; a removed member's invite code stops working. **Redeploy `scan-receipt` right after it** |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006 and 0013–0018 are safe to run again.
+  with "already exists"). 0005, 0006, 0013–0018 and 0026 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions
@@ -45,8 +47,10 @@ saves the reviewed receipt with `save_receipt`.
 
 | File | What it does |
 |---|---|
-| `index.ts` | HTTP handler: checks the caller's token, the image path, the daily limit; downloads the photo; logs the attempt |
-| `model.ts` | The only Gemini-specific file: JSON schema + the call (40 s timeout) |
+| `index.ts` | Wires the real database and model into the handler |
+| `handler.ts` | The flow: token, image path, photo, then the scan is counted (`claim_receipt_scan`, 0026; 429 `daily_limit`) **before** the model is asked, and finished after it. An unexpected error is 500 `server_error` |
+| `db.ts` | Database and Storage calls as the user (no service-role key); every returned error is checked |
+| `model.ts`, `schema.ts` | The Gemini call (40 s timeout), the JSON schema |
 | `prompt.ts` | Instructions for Turkish receipts (abbreviations, lines to skip, weight lines, discounts) |
 | `amounts.ts` | `parseTurkishAmount("1.234,50")` → `123450`. The model returns amounts as printed; only this code turns them into kuruş |
 | `receipt.ts` | Model answer → app contract: item totals, warnings, date (Turkey time), badge, limits |

@@ -2,29 +2,15 @@
 // means rewriting this file; the prompt, the parsing and the handler stay.
 
 import { ApiError, GoogleGenAI } from "@google/genai";
-import type { ModelAnswer } from "./bill.ts";
+import type { ModelResult } from "./handler.ts";
 import { RECEIPT_PROMPT, todayNote } from "./prompt.ts";
-import { isModelAnswer, RECEIPT_SCHEMA } from "./schema.ts";
+import { isModelAnswer, ModelError, RECEIPT_SCHEMA } from "./schema.ts";
 import { MODEL_ID } from "../_shared/gemini.ts";
 
 /** The same model as monthly-report (functions/_shared/gemini.ts). */
 export { MODEL_ID };
 
 const TIMEOUT_MS = 40_000;
-
-
-/** A failed model call. `code` is safe to log and to send to the app. */
-export class ModelError extends Error {
-  constructor(readonly code: "model_timeout" | "model_failed", detail: string) {
-    super(detail);
-  }
-}
-
-export interface ModelResult {
-  answer: ModelAnswer;
-  inputTokens: number | null;
-  outputTokens: number | null;
-}
 
 export async function readReceipt(
   apiKey: string,

@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 13 December 2026
+Last updated: 16 December 2026
 
 ## Done (tasks 1–37)
 
@@ -48,6 +48,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 36 | Pre-demo review | `41303ec` | Read-only review: [`docs/review.md`](review.md) with the findings (Kritik 1, Önemli 4, Küçük 9), the cross-checks, a pre-demo checklist and a phone walkthrough. Docs only. |
 | 37 | Review fixes + delete / edit expenses | — (not committed) | **Ö1:** a bank SMS without a date in its text now has a fingerprint with the **day** (and no bank), so the inbox, the live SMS and a paste (no sender → "Banka") give one candidate; Ziraat (date in the text) keeps the minute. Two identical purchases on one day from such a bank count once (the second can be added in Gider Ekle). **Ö2:** `core/providers/today_provider.dart`: `todayProvider` (date only; changes only on a new day) and `currentMonthProvider`, refreshed by a timer just after midnight and on every resume (`todayRefreshProvider`, kept alive by App; the clock is injectable for tests). Home, Bütçe, Faturalar (statuses, "Kira yarın"), Geçmiş (Bugün/Dün, the month total), Rapor (default month, › limit), Ortak Ev (this month's totals) and the expense list use it; a new day that makes rent etc. due records it while the app stays open. **Ö3:** a failed AI report (`model_failed` / `model_timeout`) gives its run back (`refund_ai_report_run`), so only reports that worked count toward the 3 a day; at most 6 attempts a day in total, and a saved report can't be refunded. **Delete / edit:** tapping a non-receipt row (Geçmiş, Home) opens an expense detail sheet: personal manual or bank → **Düzenle** (Gider Ekle in edit mode: amount, category, title, date; "Gider güncellendi") and **Sil**; a personal receipt → Sil from the Fiş detail (a trash icon; the receipt, its items and photo go; with an Ortak side only my side goes and the group keeps its part); a group expense → Sil for the payer only ("Grup bakiyeleri değişecek."), others see no button; a paid bill → "Faturalar'dan 'Geri al' ile geri alabilirsin."; a recurring expense → "Tekrarlanan gider. Durdurmak için Faturalar > Her ay otomatik.". **"Silindi · Geri al"** only for a plain personal (manual / bank) expense (saved again with a new id); receipt and group deletes show "Silindi." without undo. The server enforces the rules (`delete_expense`). **Large amount:** over ₺20.000 (`core/utils/amount_check.dart`) Gider Ekle (add and edit), Tarama Sonucu, Faturayı kontrol et and BankAlert's Kaydet ask "Tutarı kontrol et" (Düzelt / Kaydet; a warning, not a block). **Docs:** database.md Decision 5 (no card digits, plain fingerprint) and the new functions, the 0005 comment in scan-receipt. **Database** `0018_expense_delete_ai_refund.sql`: `delete_expense()`, `ai_report_runs.refunded_at`, `refund_ai_report_run()`, `claim_ai_report_run` / `save_ai_report` replaced; `rls_check.sql` 14 new checks (117). Deno: 20 passing in monthly-report (5 new). Tests: 33 new (538 in total). |
 | — | UI text cleanup (by Antigravity) | — (not committed) | TDK spelling, unified terms (Kurucu, Tekrarlanan gider, Ortak Ev, Alacağın/Borcun…). |
+| 46 | Security fixes: database + `scan-receipt` | — (not committed) | Findings of [`docs/security-audit.md`](security-audit.md) (status of all 22 there): 12 fixed, 2 partly, 8 deferred, no false positives. `0026_security_fixes.sql`: money rows are written only by functions that check the caller. No direct `settlements`, `receipt_items` or `receipt_scans` writes; an expense's receipt / bill / recurring links are fixed; a bill's paid state changes only through Öde / Geri al, and a paid bill can't be deleted; group functions lock the group before the membership check; removing a member changes the invite code. `mark_bill_paid`, `undo_bill_paid`, `save_receipt` and `delete_expense` became security definer with the RLS checks written out. **New behavior:** a group bill paid by the person who added it waits for the others' approval. `scan-receipt`: the scan is counted before Gemini is asked; split into `handler.ts` / `db.ts` with tests. No app change, no new APK. `rls_check.sql` 170 → **192**, run on a local Postgres 17 with stand-ins for Supabase Auth and Storage; 593 Flutter and 84 Deno tests pass. |
 
 ## Not done yet
 
@@ -143,6 +144,14 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
   to Hesap defteri lines; a rejected expense is sent again with "Tekrar gönder" or deleted.
 - When the payer deletes a receipt someone else entered, the receipt row and photo stay in the
   creator's folder (task 44a).
+
+### From task 46 (security fixes), known limits
+- **Shared rent counts without approval** (SEC-02, accepted): only the group owner can create it.
+- **A rejected bill that its payer also added:** "Tekrar gönder" works, but Sil is refused for a
+  bill's expense and "Geri al" is only in the SnackBar right after paying. The app needs a way to undo
+  it later.
+- Audit findings not done: SEC-06, 10, 22 and the app-side SEC-11, 12, 16, 18, 19; also SEC-20
+  points 1, 3, 4 and SEC-21 point 4.
 
 ### Before publishing
 - **applicationId:** done. Android `applicationId` and `namespace` and the iOS bundle ID are `com.majedshahen.payim` (Kotlin files in `kotlin/com/majedshahen/payim/`). macOS/Linux/Windows runners still say `com.example` (not built).
@@ -257,6 +266,13 @@ the app's camera takes full-size photos. No more prompt changes for now.
 
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
+
+00000. **Task 46 (after 0025):** 1) run `0026_security_fixes.sql` in the SQL editor. 2) Right after
+   it, from the repo root: `npx.cmd supabase@3.4.0 functions deploy scan-receipt --use-api` (until
+   then the old function scans without counting toward the daily limit). 3) Run `rls_check.sql`
+   (expected **192 / 192**). No new APK. Phone test: scan and save a receipt; pay a personal bill and
+   undo it; pay a group bill you added → the others see it under "Onay bekleyenler"; tick a Hesap
+   defteri line ✓; remove a member → the group shows a new invite code.
 
 0000. Task 42 (after 0021): run 0022 in the SQL editor, then `rls_check.sql` (expected
    **151 / 151**; the "RLS is on" check now expects 19 tables). No function redeploy. Build and

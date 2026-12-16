@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0025). The last statement shows a table:
+-- run it once (after migrations 0001–0026). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -42,7 +42,7 @@ declare
   v_code   text;     -- its invite code
   v_e      uuid;     -- the shared test expense
   v_r      uuid;     -- A's test receipt (one shared item)
-  v_item   uuid;     -- its item (RETURNING tests the items read policy too)
+  v_item   uuid;     -- its item
   v_bill   uuid;     -- A's test bill (0009 payment functions)
   v_r2     uuid := gen_random_uuid();  -- A's scanned receipt (0010 save_receipt)
   v_rpay   uuid := gen_random_uuid();  -- 0023: A's receipt paid by B
@@ -115,6 +115,14 @@ declare
   v_r12    uuid := gen_random_uuid();  -- 0020: receipt with an item in it
   v_rec4   uuid;     -- 0020: recurring item in it
   v_diger  uuid;     -- built-in "diger" category
+  v_g9     uuid;     -- 0026: "TEST Ev 9" (A owner, B, C)
+  v_code9  text;
+  v_sbill  uuid;     -- 0026: A's bill there, paid by A
+  v_se     uuid;     -- 0026: its expense
+  v_srec   uuid;     -- 0026: the rent there
+  v_shop   uuid;     -- 0026: a shopping item there
+  v_scan   bigint;   -- 0026: A's claimed scan
+  v_sr     uuid := gen_random_uuid();  -- 0026: A's private receipt
   v_month  date := date_trunc('month', now() at time zone 'Europe/Istanbul')::date;
   v_rows   bigint;
   v        text;     -- the "actual" value of the current check
@@ -195,9 +203,12 @@ begin
       insert into public.receipts (user_id, merchant_name, purchased_at, total_kurus)
       values (v_a, 'TEST ŞOK', now(), 10000)
       returning id into v_r;
+      -- The item as admin: since 0026 only save_receipt writes items.
+      reset role;
       insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id, is_shared)
       values (v_r, 0, 'TEST Deterjan', 10000, v_market, true)
       returning id into v_item;
+      set local role authenticated;
 
       v_g := public.create_group('TEST Evi');
       select g.invite_code into v_code from public.groups g where g.id = v_g;
@@ -478,11 +489,12 @@ begin
       'Non-owner B cannot remove a member', 'error: only_owner_can_remove', coalesce(v, 'NULL')));
 
     -- ---- 10. Settlement -------------------------------------------------
+    -- Since 0026 only the person who is owed records a payment (✓ in Hesap
+    -- defteri): A marks the "Ortak" part of the receipt paid.
     begin
-      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       set local role authenticated;
-      insert into public.settlements (group_id, from_user_id, to_user_id, amount_kurus, created_by)
-      values (v_g, v_b, v_a, 3333, v_b);
+      perform public.set_line_paid(v_g, v_b, 'e:' || v_e || ':ortak', true);
       select string_agg(x.who || ':' || x.net, ', ' order by x.who) into v
       from (
         select case gb.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
@@ -507,10 +519,9 @@ begin
       'A cannot leave while still owed ₺33,33', 'error: settle_before_leaving', coalesce(v, 'NULL')));
 
     begin
-      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       set local role authenticated;
-      insert into public.settlements (group_id, from_user_id, to_user_id, amount_kurus, created_by)
-      values (v_g, v_c, v_a, 3333, v_c);
+      perform public.set_line_paid(v_g, v_c, 'e:' || v_e || ':ortak', true);
       select string_agg(x.who || ':' || x.net, ', ' order by x.who) into v
       from (
         select case gb.user_id when v_a then 'A' when v_b then 'B' when v_c then 'C' else '?' end as who,
@@ -726,8 +737,7 @@ begin
       v_scans_b := public.receipt_scans_today();
       perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
       v_scans_a := public.receipt_scans_today();
-      insert into public.receipt_scans (image_path, model, status, duration_ms)
-      values (v_a::text || '/' || v_r2::text || '.jpg', 'test-model', 'ok', 1200);
+      perform public.claim_receipt_scan(v_a::text || '/' || v_r2::text || '.jpg', 'test-model', 200);
       v := (public.receipt_scans_today() - v_scans_a)::text;
       perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
       v := v || '|' || (public.receipt_scans_today() - v_scans_b)::text
@@ -919,14 +929,15 @@ begin
       set local role authenticated;
       select -gb.net_kurus into v_rows
       from public.group_balances gb where gb.group_id = v_g2 and gb.user_id = v_b;
-      insert into public.settlements (group_id, from_user_id, to_user_id, amount_kurus, created_by)
-      values (v_g2, v_b, v_a, v_rows, v_a);
+      perform public.set_line_paid(v_g2, v_b, l.line_key, true)
+      from public.group_ledger(v_g2, v_b) l
+      where l.kind <> 'payment' and l.creditor_id = v_a and not l.paid;
       select v_rows::text || '|' || gb.net_kurus::text into v
       from public.group_balances gb where gb.group_id = v_g2 and gb.user_id = v_b;
     exception when others then v := 'ERROR: ' || sqlerrm;
     end;
     res := res || jsonb_build_array(jsonb_build_array(
-      'A marks the removed B''s debt paid (0011 settlements policy) (paid|B''s balance)',
+      'A marks the removed B''s debt paid (paid|B''s balance)',
       '7798|0', coalesce(v, 'NULL')));
 
     -- ---- 13e. Shared recurring expenses (0012) -------------------------
@@ -2094,8 +2105,10 @@ begin
       returning id into v_e9;
       insert into public.receipts (id, user_id, merchant_name, purchased_at, total_kurus)
       values (v_r12, v_a, 'TEST Kırtasiyeci', '2020-04-16 12:00+03', 500);
+      reset role;   -- items are written only by save_receipt (0026)
       insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id)
       values (v_r12, 0, 'TEST Defter', 500, v_cat);
+      set local role authenticated;
       insert into public.recurring_expenses (user_id, title, amount_kurus, day_of_month, category_id)
       values (v_a, 'TEST Kurs', 500, 5, v_cat)
       returning id into v_rec4;
@@ -2692,6 +2705,453 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'Notifications: B can''t change A''s last-seen time (rows)', '0', coalesce(v, 'NULL')));
+
+    -- ---- 13p. Security fixes (0026, docs/security-audit.md) ---------------
+    -- Each case tries an attack from the audit. Approval triggers are on
+    -- (13c). A new group "TEST Ev 9": A (owner), B, C, with a ₺30 electricity
+    -- bill, a rent paid by A and one shopping item, all added by A.
+    --
+    -- Attacks that must fail one by one each get an inner block, and their
+    -- results are collected in "out".
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_g9 := public.create_group('TEST Ev 9');
+      select g.invite_code into v_code9 from public.groups g where g.id = v_g9;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code9);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code9);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      insert into public.bills (user_id, group_id, type, amount_kurus, due_date)
+      values (v_a, v_g9, 'elektrik', 3000, current_date)
+      returning id into v_sbill;
+      insert into public.recurring_expenses (user_id, group_id, payer_id, title, amount_kurus, day_of_month, category_id)
+      values (v_a, v_g9, v_a, 'TEST Kira 9', 9000, 1, v_rent)
+      returning id into v_srec;
+      insert into public.shopping_list_items (group_id, name, added_by)
+      values (v_g9, 'TEST Süt', v_a)
+      returning id into v_shop;
+
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      begin
+        insert into public.settlements (group_id, from_user_id, to_user_id, amount_kurus, created_by)
+        values (v_g9, v_b, v_a, 1000, v_b);
+        v := 'inserted';
+      exception when others then v := 'ERROR: ' || sqlerrm;
+      end;
+    exception when others then v := 'SETUP FAILED: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-01: the debtor can''t record a payment themselves', 'error: row-level security', coalesce(v, 'NULL')));
+
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.add_group_expense(v_g9, 'TEST hack', 999900, v_market, p_bill_id => v_sbill);
+        out := out || 'added'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        perform public.add_group_expense(v_g9, 'TEST hack', 999900, v_market,
+                                         p_recurring_id => v_srec, p_recurring_month => v_month);
+        out := out || 'added'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-02: add_group_expense takes no bill or recurring id (bill|recurring)',
+      'bill_or_recurring_not_allowed|bill_or_recurring_not_allowed', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.create_group_expense(v_g9, 'TEST hack', 999900, v_market, now(),
+                                          null, null, 'manual', null, v_sbill);
+      v := 'added';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-02: the app can''t call the private create_group_expense',
+      'error: permission denied for function create_group_expense', coalesce(v, 'NULL')));
+
+    -- A added the bill and pays it: like a manual expense, it waits for B
+    -- and C. (A bill paid by someone else counts at once: last case of 13c.)
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_se := public.mark_bill_paid(v_sbill, 'TEST Elektrik 9', null);
+      select string_agg(s.approval, '|' order by
+               case s.user_id when v_a then 1 when v_b then 2 else 3 end)
+      into v
+      from public.expense_shares s where s.expense_id = v_se;
+      select v || '|' || gb.net_kurus::text into v
+      from public.group_balances gb where gb.group_id = v_g9 and gb.user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      perform public.respond_approval('expense', v_se, true);
+      select v || '|' || gb.net_kurus::text into v
+      from public.group_balances gb where gb.group_id = v_g9 and gb.user_id = v_b;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-02: a bill paid by the person who added it waits for the others (A|B|C|B net|B net after B approves)',
+      'approved|pending|pending|0|-1000', coalesce(v, 'NULL')));
+
+    -- B points an own group expense at A's private receipt (group members can
+    -- read a linked receipt), then at A's bill and rent.
+    declare
+      out text[] := '{}';
+      v_mine uuid;
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(v_sr, 'TEST gizli', null, now(), 1000, 0, null, null,
+        jsonb_build_array(jsonb_build_object('position', 1, 'name', 'TEST gizli ürün',
+          'total_kurus', 1000, 'category_key', 'market', 'is_shared', false)));
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      v_mine := public.add_group_expense(v_g9, 'TEST B kendi', 300, v_market);
+      begin
+        update public.expenses set receipt_id = v_sr where id = v_mine;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        update public.expenses set bill_id = v_sbill where id = v_mine;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        update public.expenses set recurring_id = v_srec, recurring_month = v_month where id = v_mine;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      out := out || (select count(*) from public.receipts r where r.id = v_sr)::text;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-03: an expense''s links can''t be changed (receipt|bill|recurring|A''s receipt visible to B)',
+      'expense_links_cannot_change|expense_links_cannot_change|expense_links_cannot_change|0', coalesce(v, 'NULL')));
+
+    -- Bill of "TEST Ev 9" is paid from here on.
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        update public.bills set paid_at = null, paid_by = null where id = v_sbill;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        update public.bills set amount_kurus = 1 where id = v_sbill;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-08: a paid bill can''t be marked unpaid or change its amount directly (paid|amount)',
+      'bill_paid_state_cannot_change|paid_bill_amount_cannot_change', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.bills (user_id, group_id, type, amount_kurus, due_date, paid_at, paid_by)
+      values (v_b, v_g9, 'su', 1000, current_date, now(), v_b);
+      v := 'inserted';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-08: a bill can''t be added as already paid', 'error: row-level security', coalesce(v, 'NULL')));
+
+    -- Two direct deletes by A, the payer: the bill's expense and the rent's.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.record_group_recurring();
+      select count(*)::text into v from public.expenses e
+      where e.recurring_id = v_srec or e.id = v_se;
+      delete from public.expenses where id = v_se;
+      get diagnostics v_rows = row_count;
+      v := v || '|' || v_rows::text;
+      delete from public.expenses where recurring_id = v_srec;
+      get diagnostics v_rows = row_count;
+      v := v || '|' || v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-17: a bill''s or a rent''s expense can''t be deleted directly (there|bill rows|rent rows)',
+      '2|0|0', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      delete from public.bills where id = v_sbill;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-04: a paid bill can''t be deleted (rows)', '0', coalesce(v, 'NULL')));
+
+    -- Even when the bill does go (its creator's account is deleted), the
+    -- expense stays, without the link.
+    begin
+      reset role;
+      delete from public.bills where id = v_sbill;
+      select count(*)::text || '|' || bool_and(e.bill_id is null)::text into v
+      from public.expenses e where e.id = v_se;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-04: the expense outlives its bill (expenses|link empty)', '1|true', coalesce(v, 'NULL')));
+
+    -- The limit is "one more than today's count", whatever A scanned today.
+    declare
+      out text[] := '{}';
+      v_limit integer;
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      v_limit := public.receipt_scans_today() + 1;
+      v_scan := public.claim_receipt_scan(v_a::text || '/test.jpg', 'test-model', v_limit);
+      out := out || 'claimed'::text;
+      begin
+        perform public.claim_receipt_scan(v_a::text || '/test2.jpg', 'test-model', v_limit);
+        out := out || 'claimed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-05: a scan is counted when it starts; the next one is over the limit (1st|2nd)',
+      'claimed|scan_daily_limit', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      insert into public.receipt_scans (image_path, model, status)
+      values (v_a::text || '/test.jpg', 'test-model', 'ok');
+      v := 'inserted';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-05: the scan log can''t be written directly', 'error: row-level security', coalesce(v, 'NULL')));
+
+    -- B can't finish A's scan; A can, once.
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.finish_receipt_scan(v_scan, 'failed', 1);
+        out := out || 'finished'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform public.finish_receipt_scan(v_scan, 'ok', 1200, 10, 20);
+      out := out || (select s.status from public.receipt_scans s where s.id = v_scan);
+      begin
+        perform public.finish_receipt_scan(v_scan, 'failed', 1);
+        out := out || 'finished'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-05: only the owner finishes a scan, once (B|A|A again)',
+      'scan_not_found|ok|scan_not_found', coalesce(v, 'NULL')));
+
+    -- A changes the items of a receipt already split with B and C.
+    declare
+      out text[] := '{}';
+      v_shared uuid := gen_random_uuid();
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.save_receipt(v_shared, 'TEST ortak fiş', null, now(), 3000, 0, null, null,
+        jsonb_build_array(jsonb_build_object('position', 1, 'name', 'TEST Deterjan',
+          'total_kurus', 3000, 'category_key', 'temizlik', 'is_shared', true)),
+        v_g9);
+      begin
+        insert into public.receipt_items (receipt_id, position, name, total_kurus, category_id, is_shared)
+        values (v_shared, 2, 'TEST hack', 100, v_market, true);
+        out := out || 'inserted'::text;
+      exception when others then
+        out := out || case when sqlerrm like '%row-level security%' then 'refused' else sqlerrm end;
+      end;
+      update public.receipt_items set total_kurus = 1 where receipt_id = v_shared;
+      get diagnostics v_rows = row_count;
+      out := out || v_rows::text;
+      delete from public.receipt_items where receipt_id = v_shared;
+      get diagnostics v_rows = row_count;
+      out := out || v_rows::text;
+      delete from public.receipts where id = v_shared;
+      get diagnostics v_rows = row_count;
+      out := out || v_rows::text;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-07: a saved receipt''s items are fixed (insert|rows updated|rows deleted|receipts deleted)',
+      'refused|0|0|0', coalesce(v, 'NULL')));
+
+    -- B saves a report, wipes B's data and asks for the refund.
+    declare
+      out text[] := '{}';
+      v_report jsonb := jsonb_build_array(
+        jsonb_build_object('kind', 'trend', 'title', 'Test.', 'text', 'Bir.'));
+    begin
+      reset role;
+      delete from public.ai_report_runs where user_id = v_b;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.claim_ai_report_run(date '2026-08-01');
+      perform public.save_ai_report(date '2026-08-01', v_report);
+      perform public.reset_personal_data();
+      out := out || public.refund_ai_report_run(date '2026-08-01')::text;
+      begin
+        perform public.save_ai_report(date '2026-08-01', v_report);
+        out := out || 'saved'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-09: no refund for a saved report after a data reset; one claim saves once (refunded|2nd save)',
+      'false|ai_report_not_claimed', coalesce(v, 'NULL')));
+
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        update public.shopping_list_items set added_by = v_b where id = v_shop;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        update public.shopping_list_items set group_id = v_g7 where id = v_shop;
+        out := out || 'changed'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      update public.shopping_list_items set is_done = true, done_by = v_b where id = v_shop;
+      get diagnostics v_rows = row_count;
+      out := out || v_rows::text;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-14: a shopping item keeps its group and who added it; ticking works (added_by|group|ticked)',
+      'shopping_item_owner_cannot_change|shopping_item_owner_cannot_change|1', coalesce(v, 'NULL')));
+
+    -- One session can't race itself, so this reads the function bodies
+    -- (without comments): the group lock comes before the membership check.
+    begin
+      reset role;
+      select count(*) filter (where x.lock_at > 0 and x.check_at > x.lock_at)::text
+          || '/' || count(*)::text
+      into v
+      from (
+        select strpos(s.src, 'for update') as lock_at,
+               (regexp_instr(s.src, 'is_group_(member|owner)')) as check_at
+        from (
+          select regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as src
+          from pg_proc p
+          where p.pronamespace = 'public'::regnamespace
+            and p.proname in ('create_group_expense', 'add_group_expense_shares', 'remove_member',
+                              'mark_bill_paid', 'undo_bill_paid',
+                              'save_ledger_entry', 'delete_ledger_entry')
+        ) s
+      ) x;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-15: money functions lock the group before checking membership', '7/7', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.receipts set image_path = v_a::text || '/other.jpg' where id = v_sr;
+      v := 'changed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-21: a saved receipt''s photo path can''t change', 'error: permission denied for table receipts', coalesce(v, 'NULL')));
+
+    declare
+      out text[] := '{}';
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      begin
+        perform public.save_receipt(gen_random_uuid(), 'TEST', null, now(), 3850, 0,
+                                    v_a::text || '/../' || v_b::text || '/x.jpg', null, v_items);
+        out := out || 'saved'::text;
+      exception when others then out := out || sqlerrm;
+      end;
+      begin
+        insert into public.bills (user_id, type, amount_kurus, due_date, image_path)
+        values (v_a, 'su', 1000, current_date, v_a::text || '/../' || v_b::text || '/x.jpg');
+        out := out || 'saved'::text;
+      exception when check_violation then out := out || 'refused'::text;
+      end;
+      v := array_to_string(out, '|');
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-21: a photo path with ".." is refused (receipt|bill)',
+      'image_not_in_own_folder|refused', coalesce(v, 'NULL')));
+
+    begin
+      reset role;
+      perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+      set local role anon;
+      perform public.valid_reminder_times('{540}'::smallint[]);
+      v := 'allowed';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-21: a signed-out caller can''t run valid_reminder_times',
+      'error: permission denied for function valid_reminder_times', coalesce(v, 'NULL')));
+
+    -- The owner deletes the group while B owes A.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      delete from public.groups where id = v_g9;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text || '|' || (select count(*) from public.groups g where g.id = v_g9)::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-13: the owner can''t delete a group (and its debts) directly (rows|still there)',
+      '0|1', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.remove_member(v_g9, v_c);
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      perform public.join_group(v_code9);
+      v := 'joined again';
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'SEC-13: a removed member can''t come back with the old invite code', 'error: invalid_invite_code', coalesce(v, 'NULL')));
 
     -- ---- 14. Admin checks -----------------------------------------------
     begin
