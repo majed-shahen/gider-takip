@@ -4,3 +4,8 @@ supabase/tests/receipt-photos/
 # Local Supabase CLI state (created by `supabase link`).
 supabase/.temp/
 supabase/.branches/
+
+# Environment files (never commit secrets; keep .env.example tracked).
+.env
+*.env
+!.env.example

@@ -180,7 +180,7 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** Regex scrubbing only checks contiguous `\d{5,}` on `bill.company` and is absent on receipt text fields.
 - **Suggested fix:** Switch to a paid/zero-data-retention Gemini tier before production and document third-party processing in a KVKK aydınlatma metni. Tighten scrubbing in both `bill.ts` and `receipt.ts` to strip/mask formatted digit sequences (e.g., digits separated by spaces/dashes totaling ≥ 6 digits).
 
-#### SEC-11 — Android `android:allowBackup` Not Disabled (Unencrypted Session Tokens)
+#### SEC-11 — Android `android:allowBackup` Not Disabled (Unencrypted Session Tokens) — **[Fixed]**
 - **Status:** **Deferred.** App-side, separate task.
 - **Severity:** Orta
 - **Confidence:** Emin
@@ -192,7 +192,7 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** Default Android manifest behavior backs up `SharedPreferences` unless explicitly disabled.
 - **Suggested fix:** Add `android:allowBackup="false"` to `<application>` in `AndroidManifest.xml` (and optionally pass a `flutter_secure_storage`-backed `LocalStorage` to `Supabase.initialize`).
 
-#### SEC-12 — Financial Details Exposed on Lock Screen (`NotificationVisibility.public`)
+#### SEC-12 — Financial Details Exposed on Lock Screen (`NotificationVisibility.public`) — **[Fixed]**
 - **Status:** **Deferred.** App-side, separate task.
 - **Severity:** Orta
 - **Confidence:** Emin
@@ -239,7 +239,7 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 
 ### Düşük
 
-#### SEC-16 — Dynamic Foreground SMS `BroadcastReceiver` Omits `BROADCAST_SMS` Sender Permission
+#### SEC-16 — Dynamic Foreground SMS `BroadcastReceiver` Omits `BROADCAST_SMS` Sender Permission — **[Fixed]**
 - **Status:** **Deferred.** App-side, separate task.
 - **Severity:** Düşük
 - **Confidence:** Emin
@@ -257,7 +257,7 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** `"expenses: payer or creator deletes"` does not check `bill_id is null and recurring_id is null`.
 - **Suggested fix:** Restrict direct `DELETE` on `public.expenses` to `bill_id is null and recurring_id is null` (and perform bill-undo deletion inside a `SECURITY DEFINER` `undo_bill_paid`).
 
-#### SEC-18 — `.env` Bundled Verbatim in APK Assets & Root `.gitignore` Missing `.env`
+#### SEC-18 — `.env` Bundled Verbatim in APK Assets & Root `.gitignore` Missing `.env` — **[Fixed]**
 - **Status:** **Deferred.** App-side, separate task.
 - **Severity:** Düşük
 - **Confidence:** Emin
@@ -266,7 +266,7 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** `flutter_dotenv` requires `.env` as a Flutter asset.
 - **Suggested fix:** Add `.env` / `*.env` (with `!.env.example`) to root `.gitignore`, and consider switching to `--dart-define-from-file` so `.env` is not bundled as a raw asset.
 
-#### SEC-19 — Unverified SMS Parser Fallback Regex Can Capture Preceding Text/PII into `merchant_raw`
+#### SEC-19 — Unverified SMS Parser Fallback Regex Can Capture Preceding Text/PII into `merchant_raw` — **[Fixed]**
 - **Status:** **Deferred.** App-side, separate task.
 - **Severity:** Düşük
 - **Confidence:** Muhtemel

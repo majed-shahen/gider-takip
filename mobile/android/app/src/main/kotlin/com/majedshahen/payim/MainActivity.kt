@@ -219,9 +219,15 @@ class MainActivity : FlutterActivity() {
         val filter = IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Sent by the system (protected broadcast); exported is required.
-            registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
+            registerReceiver(
+                r,
+                filter,
+                Manifest.permission.BROADCAST_SMS,
+                null,
+                Context.RECEIVER_EXPORTED,
+            )
         } else {
-            registerReceiver(r, filter)
+            registerReceiver(r, filter, Manifest.permission.BROADCAST_SMS, null)
         }
         receiver = r
     }

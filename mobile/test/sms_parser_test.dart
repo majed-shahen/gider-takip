@@ -187,6 +187,14 @@ void main() {
     });
   });
 
+  test('cleanMerchant strips Turkish bank greeting prefixes', () {
+    expect(cleanMerchant('Sayın Müşterimiz, MIGROS'), 'MIGROS');
+    expect(cleanMerchant('Sayin Musterimiz MIGROS KADIKOY'), 'MIGROS KADIKOY');
+    expect(cleanMerchant('Değerli Müşterimiz - ŞOK Market'), 'ŞOK MARKET');
+    expect(cleanMerchant('Sayın Ahmet Yılmaz, BİM'), 'BİM');
+    expect(cleanMerchant('Sayın Müşterimiz'), isNull);
+  });
+
   test('merchant titles: ASCII capitals read as plain letters', () {
     expect(merchantTitle('KENT KART ISLETME'), 'Kent Kart Isletme');
     expect(merchantTitle('MIGROS KADIKOY'), 'Migros Kadikoy');

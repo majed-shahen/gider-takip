@@ -278,11 +278,26 @@ BankPurchase? _purchase({
   );
 }
 
-/// Removes card masks ("**** 4417") and any run of 4+ digits (card,
-/// account, reference numbers), trims punctuation, upper case, at most 40
-/// characters. Null when nothing is left.
+final _greetingWithSep = RegExp(
+  r'^(?:say[ıiİI]n|de[ğgĞG]erli)\b[^,:\-–]{0,60}[,:\-–]\s*',
+  caseSensitive: false,
+);
+final _greetingPhrase = RegExp(
+  r'^(?:say[ıiİI]n\s+(?:de[ğgĞG]erli\s+)?m[üuÜU][şsŞS]terimiz'
+  r'|de[ğgĞG]erli\s+m[üuÜU][şsŞS]terimiz'
+  r'|say[ıiİI]n\s+kart\s+sahibi)\b[\s,:\-–]*',
+  caseSensitive: false,
+);
+
+/// Removes greeting prefixes ("Sayın Müşterimiz", "Sayın Ad Soyad,"), card
+/// masks ("**** 4417") and any run of 4+ digits (card, account, reference
+/// numbers), trims punctuation, upper case, at most 40 characters. Null when
+/// nothing is left.
 String? cleanMerchant(String raw) {
   var s = raw
+      .trim()
+      .replaceFirst(_greetingWithSep, '')
+      .replaceFirst(_greetingPhrase, '')
       .replaceAll(RegExp(r'\*+[\s\d]*'), ' ')
       .replaceAll(RegExp(r'\d{4,}'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')

@@ -123,7 +123,7 @@ class PhoneNotifications implements LocalNotifications {
       channelDescription: 'Son ödeme günü ve kira hatırlatmaları',
       importance: Importance.high,
       priority: Priority.high,
-      visibility: NotificationVisibility.public,
+      visibility: NotificationVisibility.private,
     ),
   );
 
@@ -134,7 +134,7 @@ class PhoneNotifications implements LocalNotifications {
       channelDescription: 'Uygulama kapalıyken gelen banka harcamaları',
       importance: Importance.high,
       priority: Priority.high,
-      visibility: NotificationVisibility.public,
+      visibility: NotificationVisibility.private,
     ),
   );
 
