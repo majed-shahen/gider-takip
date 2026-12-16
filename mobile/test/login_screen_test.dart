@@ -31,7 +31,7 @@ void main() {
     await tester.enterText(emailField(), 'majed');
     await tester.enterText(passwordField(), '123');
     await tester.pumpAndSettle();
-    expect(find.text('Geçerli bir e-posta adresi girin'), findsOneWidget);
+    expect(find.text('Geçerli bir e-posta adresi gir'), findsOneWidget);
     expect(find.text('Şifre en az 6 karakter olmalı'), findsOneWidget);
 
     // Still on Login.

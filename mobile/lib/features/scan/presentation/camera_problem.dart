@@ -24,7 +24,7 @@ CameraProblem cameraProblemFor(CameraException error) =>
 /// Turkish text shown in the preview area.
 String cameraProblemMessage(CameraProblem problem) => switch (problem) {
   CameraProblem.permissionDenied =>
-    "Kamera izni yok. Ayarlar > Uygulamalar > Payım > İzinler'den aç.",
+    "Kamera izni yok. Ayarlar › Uygulamalar › Payım › İzinler'den aç.",
   CameraProblem.noCamera =>
     'Kamera bulunamadı. Galeriden fotoğraf seçebilirsin.',
   CameraProblem.other => 'Kamera açılamadı. Galeriden fotoğraf seçebilirsin.',

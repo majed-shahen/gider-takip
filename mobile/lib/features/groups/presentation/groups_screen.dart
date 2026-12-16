@@ -141,8 +141,8 @@ class GroupsScreen extends ConsumerWidget {
     if (result == null || !context.mounted) return;
     final (group, outcome) = result;
     final message = switch (outcome) {
-      JoinResult.joined => '${group.name} grubuna katıldın.',
-      JoinResult.alreadyMember => 'Zaten ${group.name} grubundasın.',
+      JoinResult.joined => '${group.name} grubuna katıldın',
+      JoinResult.alreadyMember => 'Zaten ${group.name} grubundasın',
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

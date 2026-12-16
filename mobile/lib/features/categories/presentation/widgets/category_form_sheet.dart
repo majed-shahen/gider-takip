@@ -115,7 +115,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             const SizedBox(height: AppSpacing.sectionGap),
             LabeledTextField(
               label: 'Ad',
-              hint: 'Kırtasiye',
+              hint: 'Örn. Kırtasiye',
               controller: _name,
               validator: validateCategoryName,
               textCapitalization: TextCapitalization.sentences,

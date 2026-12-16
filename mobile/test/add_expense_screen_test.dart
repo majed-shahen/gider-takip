@@ -62,15 +62,15 @@ void main() {
     await openAddExpense(tester);
 
     await enterAmount(tester, '250');
-    await tester.tap(find.text('Yeme-İçme'));
+    await tester.tap(find.text('Yeme İçme'));
     await tester.pump();
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
 
     // Back on Home: the new expense is the newest row.
     expect(find.text('Son harcamalar'), findsOneWidget);
-    expect(find.text('Yeme-İçme'), findsOneWidget);
-    expect(find.text('Yeme-İçme · Elle eklendi'), findsOneWidget);
+    expect(find.text('Yeme İçme'), findsOneWidget);
+    expect(find.text('Yeme İçme · Elle eklendi'), findsOneWidget);
     expect(find.text('-₺250,00'), findsOneWidget);
 
     // Balance card: ₺22.000 − ₺13.680 − ₺250 = ₺8.070,00.
@@ -100,7 +100,7 @@ void main() {
       await enterAmount(tester, '640');
       await tester.tap(find.text('Market'));
       await tester.pump();
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
 
       // In two groups: one must be picked before saving.
       expect(find.text('Hangi grup?'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
       await tester.tap(find.byTooltip('Gider ekle'));
       await tester.pumpAndSettle();
 
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
       expect(find.text('Hangi grup?'), findsNothing);
       expect(
         find.text('Kuzeykent Evi · 3 kişi · eşit bölünür'),
@@ -168,7 +168,7 @@ void main() {
       await enterAmount(tester, '300');
       await tester.tap(find.text('Market'));
       await tester.pump();
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
       await tapVisible(tester, find.text('Kişiye özel'));
 
       // Only me: no group expense, "Sadece bana" offered.
@@ -198,7 +198,7 @@ void main() {
       tester,
     ) async {
       final backend = await pumpApp(tester);
-      await tester.tap(find.text('Ortak Ev'));
+      await tester.tap(find.text('Ortak Ev').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Yurt · Oda 204'));
       await tester.pumpAndSettle();
@@ -208,7 +208,7 @@ void main() {
       await enterAmount(tester, '100');
       await tester.tap(find.text('Market'));
       await tester.pump();
-      await tester.ensureVisible(find.text('Ortak ev'));
+      await tester.ensureVisible(find.text('Ortak Ev'));
       await tester.pumpAndSettle();
       expect(
         find.text('Yurt · Oda 204 · 2 kişi · kişi başı ₺50,00'),

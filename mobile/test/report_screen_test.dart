@@ -170,7 +170,7 @@ void main() {
   ) async {
     await openReport(tester, backend: emptyBackend());
 
-    expect(find.text('Bu ay harcama yok'), findsOneWidget);
+    expect(find.text('Bu ay gider yok'), findsOneWidget);
     expect(find.byType(SummaryCard), findsNothing);
     final button = find.widgetWithText(FilledButton, 'AI raporu oluştur');
     await scrollTo(tester, button);

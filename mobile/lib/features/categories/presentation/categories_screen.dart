@@ -140,7 +140,7 @@ class CategoriesScreen extends ConsumerWidget {
         title: '"${category.label}" silinsin mi?',
         message: count == 0
             ? 'Bu kategoride gider yok.'
-            : "Bu kategorideki $count gider 'Diğer'e taşınacak.",
+            : 'Bu kategorideki $count gider "Diğer" kategorisine taşınacak.',
         action: 'Sil',
         danger: true,
       );

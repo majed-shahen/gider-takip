@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: QuickActionTile(
                       icon: Icons.group_outlined,
-                      label: 'Ortak ev',
+                      label: 'Ortak Ev',
                       colors: CategoryColor.yemeIcme,
                       // go (not push) so it switches to the Ortak Ev tab.
                       onTap: () => context.go(AppRoutes.groups),
@@ -133,7 +133,7 @@ class _NoExpenses extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 20),
       child: EmptyState(
         icon: Icons.receipt_long_outlined,
-        title: 'Henüz harcama yok',
+        title: 'Henüz gider yok',
         message: '+ butonuyla ilk giderini ekle.',
       ),
     );

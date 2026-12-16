@@ -143,7 +143,7 @@ class _LegendRow extends StatelessWidget {
 /// "Geçen aya göre -%8" / "+%12" / "Geçen ayla aynı".
 String totalChangeText(ChangeDirection direction, int? percent) =>
     switch (direction) {
-      ChangeDirection.down => 'Geçen aya göre -%$percent',
+      ChangeDirection.down => 'Geçen aya göre −%$percent',
       ChangeDirection.up => 'Geçen aya göre +%$percent',
       _ => 'Geçen ayla aynı',
     };

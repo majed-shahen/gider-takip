@@ -220,7 +220,7 @@ class _GroupBody extends ConsumerWidget {
     final consequence = others.isEmpty
         ? 'Son üye sensin: grup kapanır ve kimse katılamaz.'
         : iAmOwner
-        ? 'Grup yöneticiliği ${others.first.displayName} adlı üyeye geçer.'
+        ? 'Grup kuruculuğu ${others.first.displayName} adlı üyeye geçer.'
         : 'Tekrar katılmak için davet kodu gerekir.';
 
     final confirmed = await showConfirmDialog(
@@ -243,7 +243,7 @@ class _GroupBody extends ConsumerWidget {
     ref.invalidate(expensesProvider);
     ref.invalidate(billsProvider);
     ref.invalidate(recurringExpensesProvider);
-    _showMessage(messenger, '${details.group.name} grubundan ayrıldın.');
+    _showMessage(messenger, '${details.group.name} grubundan ayrıldın');
     if (context.mounted) context.go(AppRoutes.groups);
   }
 }
@@ -564,7 +564,7 @@ class _MembersCard extends ConsumerWidget {
       await ref
           .read(myGroupsProvider.notifier)
           .removeMember(details.group.id, member.userId);
-      _showMessage(messenger, '${member.displayName} gruptan çıkarıldı.');
+      _showMessage(messenger, '${member.displayName} gruptan çıkarıldı');
     } catch (error) {
       _showMessage(messenger, groupErrorMessage(error));
     }

@@ -31,7 +31,7 @@ const bankInboxWindow = Duration(days: 30);
 
 /// What happened to a pasted SMS ("SMS yapıştır").
 enum PasteResult {
-  added('Harcama bulundu ve listeye eklendi.'),
+  added('Harcama bulundu ve listeye eklendi'),
   alreadyKnown('Bu mesaj zaten işlendi.'),
   transfer('Havale/EFT ve gelen para mesajları şimdilik eklenmiyor.'),
   noPurchase('Bu mesajda bir harcama bulunamadı.');

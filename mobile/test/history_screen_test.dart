@@ -131,7 +131,7 @@ void main() {
       expect(find.text('Deterjan · ₺60,00'), findsOneWidget);
       // Two item rows + two "Bütçene etkisi" rows (Market, Temizlik).
       expect(find.byType(CategoryTag), findsNWidgets(4));
-      expect(find.text('Ben'), findsWidgets);
+      expect(find.text('Sen'), findsWidgets);
       expect(find.text('Fiş indirimi'), findsOneWidget);
       expect(find.text('−₺6,00'), findsOneWidget);
       expect(find.text('Toplam'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_amountLine('Toplam', '₺30,00'), findsOneWidget);
-      expect(find.text('Sen'), findsNothing);
+      expect(_amountLine('Sen', '₺30,00'), findsNothing);
       expect(find.text('Ortak'), findsNothing);
     });
 

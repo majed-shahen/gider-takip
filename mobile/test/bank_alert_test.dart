@@ -155,7 +155,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Kaydet'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ortak ev'));
+    await tester.tap(find.text('Ortak Ev'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Yurt · Oda 204'));
     await tester.pumpAndSettle();
@@ -242,7 +242,7 @@ void main() {
     await pumpApp(tester, backend: backend);
     await openFromHome(tester);
 
-    await tester.tap(find.text('Yoksay'));
+    await tester.tap(find.text('Yok say'));
     await tester.pumpAndSettle();
     expect(backend.bank.of(testUserId).single.status, 'ignored');
     expect(find.text('Yeni banka harcaması yok'), findsOneWidget);
@@ -279,7 +279,7 @@ void main() {
     await tester.enterText(find.byType(TextField), ziraatOtp);
     await tester.tap(find.text('Oku'));
     await tester.pumpAndSettle();
-    expect(find.text('Harcama bulundu ve listeye eklendi.'), findsOneWidget);
+    expect(find.text('Harcama bulundu ve listeye eklendi'), findsOneWidget);
     expect(inBankAlert(find.text('Kent Kart Isletme')), findsOneWidget);
     expect(backend.bank.of(testUserId), hasLength(1));
   });

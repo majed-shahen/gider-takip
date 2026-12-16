@@ -87,7 +87,7 @@ void main() {
         _budget(72000, limit: 60000, category: ExpenseCategory.eglence),
       ], DateTime(2026, 11, 16));
 
-      expect(alert!.name, 'Yeme-İçme');
+      expect(alert!.name, 'Yeme İçme');
       expect(alert.percent, 86);
       expect(
         alert.message,
@@ -117,18 +117,18 @@ void main() {
           _budget(110000, limit: 150000),
           _budget(129000, limit: 150000),
         ),
-        "Yeme-İçme limitinin %86'sı kullanıldı",
+        "Yeme İçme limitinin %86'sı kullanıldı",
       );
     });
 
     test('warning → exceeded and ok → exceeded', () {
       expect(
         limitCrossedMessage(_budget(90000), _budget(104000)),
-        'Yeme-İçme limiti ₺40 aşıldı',
+        'Yeme İçme limiti ₺40 aşıldı',
       );
       expect(
         limitCrossedMessage(_budget(1000), _budget(104000)),
-        'Yeme-İçme limiti ₺40 aşıldı',
+        'Yeme İçme limiti ₺40 aşıldı',
       );
     });
 
@@ -249,7 +249,7 @@ void main() {
     });
 
     test('auto name, or the given one; messages use it', () {
-      expect(combined.displayName, 'Market + Yeme-İçme');
+      expect(combined.displayName, 'Market + Yeme İçme');
       expect(
         const BudgetLimit(
           name: 'Mutfak',
@@ -263,7 +263,7 @@ void main() {
           CategoryBudget(limit: combined, spentKurus: 70000),
           CategoryBudget(limit: combined, spentKurus: 85000),
         ),
-        "Market + Yeme-İçme limitinin %${trNumberSuffix(85)} kullanıldı",
+        "Market + Yeme İçme limitinin %${trNumberSuffix(85)} kullanıldı",
       );
     });
   });

@@ -80,7 +80,7 @@ class DuplicateSheet extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Banka mesajındaki tutar, aynı gün kaydettiğin bir harcamayla '
-            'eşleşiyor. İki kez sayılmasın mı?',
+            'eşleşiyor. Aynı harcama mı? Tek kayıt olarak birleştirebilirsin.',
             style: AppTextStyles.control.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w400,

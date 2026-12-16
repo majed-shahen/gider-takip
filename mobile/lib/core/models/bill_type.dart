@@ -8,7 +8,7 @@ enum BillType {
   elektrik('Elektrik', Icons.bolt_outlined, CategoryColor.fatura),
   su('Su', Icons.water_drop_outlined, CategoryColor.temizlik),
   dogalgaz(
-    'Doğalgaz',
+    'Doğal gaz',
     Icons.local_fire_department_outlined,
     CategoryColor.yemeIcme,
   ),

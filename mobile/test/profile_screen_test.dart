@@ -100,9 +100,9 @@ void main() {
     expect(find.text('+ Yeni limit ekle'), findsOneWidget);
     await goBack(tester);
 
-    await tester.tap(find.text('Sabit giderler ve faturalar'));
+    await tester.tap(find.text('Tekrarlanan giderler ve faturalar'));
     await tester.pumpAndSettle();
-    expect(find.text('Her ay otomatik'), findsOneWidget);
+    expect(find.text('Tekrarlanan giderler'), findsOneWidget);
   });
 
   testWidgets('sign out goes to Onboarding and keeps routes blocked', (
@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.text('Çıkış yap'));
     await tester.pumpAndSettle();
     expect(find.text('Çıkış yapılsın mı?'), findsOneWidget);
-    await tester.tap(find.text('İptal'));
+    await tester.tap(find.text('Vazgeç'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text('Başlayalım'), findsNothing);

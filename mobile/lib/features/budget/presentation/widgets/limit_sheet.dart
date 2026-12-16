@@ -251,7 +251,7 @@ class _TakenHint extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            "${category.label} zaten '${other.displayName}' limitinde",
+            '${category.label} zaten "${other.displayName}" limitinde',
             style: AppTextStyles.small,
           ),
         ),

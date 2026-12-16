@@ -83,8 +83,8 @@ class _ReportContent extends ConsumerWidget {
             padding: EdgeInsets.symmetric(vertical: 20),
             child: EmptyState(
               icon: Icons.bar_chart_outlined,
-              title: 'Bu ay harcama yok',
-              message: 'Harcama ekledikçe raporun burada oluşur.',
+              title: 'Bu ay gider yok',
+              message: 'Gider ekledikçe raporun burada oluşur.',
             ),
           )
         else ...[

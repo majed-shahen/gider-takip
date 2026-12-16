@@ -72,7 +72,7 @@ class BankTxCard extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: busy ? null : onIgnore,
-                    child: const Text('Yoksay'),
+                    child: const Text('Yok say'),
                   ),
                 ),
                 const SizedBox(width: 10),

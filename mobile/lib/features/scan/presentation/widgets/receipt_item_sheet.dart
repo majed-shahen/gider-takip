@@ -106,7 +106,7 @@ class _ReceiptItemSheetState extends State<ReceiptItemSheet> {
             child: TextField(
               controller: _name,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Süt 1L'),
+              decoration: const InputDecoration(hintText: 'Örn. Süt 1L'),
               onChanged: (_) => setState(() {}),
             ),
           ),

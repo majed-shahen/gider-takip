@@ -693,7 +693,7 @@ class _ReceiptCard extends StatelessWidget {
                     ),
                     if (date != null && draft.yearCorrected)
                       Text(
-                        'Yıl düzeltildi',
+                        'Yıl düzeltildi (fişte geçen yıl okunmuştu)',
                         style: AppTextStyles.labelRegular.copyWith(
                           color: AppColors.warningText,
                         ),

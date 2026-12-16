@@ -15,7 +15,7 @@ void main() {
     FakeBackend? backend,
   }) async {
     final fake = await pumpApp(tester, backend: backend);
-    await tester.tap(find.text('Ortak Ev'));
+    await tester.tap(find.text('Ortak Ev').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
@@ -45,8 +45,8 @@ void main() {
       find.text('$month ortak harcama: ₺10.940 · senin payın ₺3.646,67'),
       findsOneWidget,
     );
-    expect(find.text('sana +₺275'), findsOneWidget); // Ahmet
-    expect(find.text('sana +₺140'), findsOneWidget); // Yusuf
+    expect(find.text('Alacağın +₺275'), findsOneWidget); // Ahmet
+    expect(find.text('Alacağın +₺140'), findsOneWidget); // Yusuf
 
     expect(find.text('Kim ne kadar ödedi?'), findsOneWidget);
     expect(find.text('₺4.062'), findsOneWidget);
@@ -59,7 +59,7 @@ void main() {
 
     expect(find.text('Toplamda borcun'), findsOneWidget);
     expect(find.text('₺120,00'), findsOneWidget);
-    expect(find.text('senden −₺120'), findsOneWidget);
+    expect(find.text('Borcun −₺120'), findsOneWidget);
   });
 
   testWidgets('leaving with a balance: told to settle first, nothing sent', (
@@ -92,13 +92,13 @@ void main() {
     await tester.pumpAndSettle();
     // I'm the owner: ownership moves to the next member.
     expect(
-      find.text('Grup yöneticiliği Ahmet adlı üyeye geçer.'),
+      find.text('Grup kuruculuğu Ahmet adlı üyeye geçer.'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(TextButton, 'Ayrıl'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kuzeykent Evi grubundan ayrıldın.'), findsOneWidget);
+    expect(find.text('Kuzeykent Evi grubundan ayrıldın'), findsOneWidget);
     expect(find.text('Grupların'), findsOneWidget);
     expect(find.text('Kuzeykent Evi'), findsNothing);
     expect(kuzeykent.members[1].isOwner, isTrue); // Ahmet
@@ -117,14 +117,14 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Çıkar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Yusuf gruptan çıkarıldı.'), findsOneWidget);
+    expect(find.text('Yusuf gruptan çıkarıldı'), findsOneWidget);
     expect(remove, findsNothing);
     await tester.scrollUntilVisible(
       find.text('Yusuf (ayrıldı)'),
       -200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('sana +₺140'), findsOneWidget);
+    expect(find.text('Alacağın +₺140'), findsOneWidget);
   });
 
   testWidgets('a member who is not the owner cannot remove anyone', (

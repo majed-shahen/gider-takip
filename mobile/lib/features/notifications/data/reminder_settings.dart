@@ -57,7 +57,7 @@ class ReminderSettings {
     if (everyDays < minEveryDays ||
         everyDays > maxEveryDays ||
         everyDays > daysBefore) {
-      return 'Aralık, kaç gün önce olduğundan büyük olamaz.';
+      return 'Hatırlatma sıklığı, başlangıç gününden büyük olamaz.';
     }
     if (times.isEmpty || times.length > maxTimes) {
       return 'En az 1, en çok 3 saat seçilebilir.';

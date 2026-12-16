@@ -53,5 +53,5 @@ String scanErrorMessage(ScanError error) => switch (error) {
   ScanError.unsupportedImage =>
     'Bu fotoğraf biçimi desteklenmiyor. JPG ya da PNG seç.',
   ScanError.timeout || ScanError.failed => 'Fiş okunamadı, tekrar dene.',
-  ScanError.notSignedIn => 'Oturumun sona erdi. Çıkış yapıp tekrar giriş yap.',
+  ScanError.notSignedIn => 'Oturumun sona erdi. Tekrar giriş yap.',
 };

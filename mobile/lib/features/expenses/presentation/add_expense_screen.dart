@@ -439,7 +439,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OwnerToggle(
-          label: 'Bu gider kime ait?',
+          label: 'Kime ait?',
           selected: _owner,
           onChanged: groups.isEmpty
               ? null

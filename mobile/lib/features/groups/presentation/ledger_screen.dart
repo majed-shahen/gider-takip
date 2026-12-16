@@ -260,7 +260,7 @@ class _LedgerBody extends ConsumerWidget {
               if (total != null) _InfoRow('Toplam', formatKurus(total)),
             ],
             if (line.kind == LedgerKind.payment) _InfoRow('Ödeyen', payer),
-            _InfoRow('Bu satır', formatKurus(line.amountKurus)),
+            _InfoRow('Tutar', formatKurus(line.amountKurus)),
             if (line.paid) const _InfoRow('Durum', 'Ödendi'),
           ],
         ),
@@ -368,7 +368,7 @@ class _LineRow extends StatelessWidget {
                   tooltip: !line.counts
                       ? 'Onaydan sonra işaretlenebilir'
                       : line.paid
-                      ? 'Ödenmedi yap'
+                      ? 'Ödenmedi olarak işaretle'
                       : 'Ödendi olarak işaretle',
                   onPressed: canToggle ? onToggle : null,
                   icon: Icon(

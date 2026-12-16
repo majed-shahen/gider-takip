@@ -38,7 +38,7 @@ void main() {
   }
 
   Future<void> openOrtakEv(WidgetTester tester) async {
-    await tester.tap(find.text('Ortak Ev'));
+    await tester.tap(find.text('Ortak Ev').last);
     await tester.pumpAndSettle();
   }
 

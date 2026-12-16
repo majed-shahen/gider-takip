@@ -73,7 +73,7 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
       if (choice == DuplicateChoice.merge) {
         await _run(tx, () async {
           await _notifier.merge(tx, duplicate);
-          if (mounted) _snack('Birleştirildi · iki kez sayılmayacak.');
+          if (mounted) _snack('Birleştirildi · iki kez sayılmayacak');
         });
         return;
       }
@@ -90,7 +90,7 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
 
   Future<void> _ignore(BankTransaction tx) => _run(tx, () async {
     await _notifier.ignore(tx);
-    if (mounted) _snack('Yoksayıldı.');
+    if (mounted) _snack('Yok sayıldı');
   });
 
   Future<void> _paste() async {
@@ -202,7 +202,7 @@ class _ReadingInfo extends ConsumerWidget {
         'Bu telefonda SMS okunamıyor. Banka mesajını "SMS yapıştır" ile '
             'ekleyebilirsin.',
       _ when !enabled =>
-        'Banka mesajlarını okuma kapalı. Profil\'den açabilir ya da SMS '
+        "Banka SMS'lerini okuma kapalı. Profil'den açabilir ya da SMS "
             'yapıştırabilirsin.',
       SmsPermission.granted => null,
       _ =>

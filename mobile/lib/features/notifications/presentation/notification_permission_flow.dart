@@ -8,9 +8,9 @@ import '../providers/notification_providers.dart';
 
 /// Shown before Android's notification permission dialog.
 const notificationPermissionExplanation =
-    'Payım, faturaların son ödeme gününden önce ve kira gibi düzenli '
-    'ödemelerden bir gün önce telefonuna bildirim gönderir. Banka '
-    'mesajlarını okuma açıksa, uygulama kapalıyken gelen banka harcamalarını '
+    'Payım, faturaların son ödeme gününden önce ve kira gibi tekrarlanan '
+    'giderlerden bir gün önce telefonuna bildirim gönderir. Banka '
+    "SMS'lerini okuma açıksa, uygulama kapalıyken gelen banka harcamalarını "
     'da haber verir.';
 
 const remindersDeniedMessage =
@@ -42,7 +42,7 @@ Future<bool> ensureNotificationPermission(
         context,
         title: 'Bildirim izni kapalı',
         message:
-            'Android bu izni artık sormuyor. Ayarlar → Bildirimler '
+            'Android bu izni artık sormuyor. Ayarlar › Bildirimler '
             'bölümünden Payım için açabilirsin.',
         action: 'Ayarları aç',
       );

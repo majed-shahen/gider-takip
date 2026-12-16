@@ -251,7 +251,9 @@ List<AppNotification> buildNotifications({
           at: cross.at,
           icon: full ? Icons.warning_amber_rounded : Icons.pie_chart_outline,
           text: full
-              ? '${b.name} limiti doldu'
+              ? (b.spentKurus > b.limitKurus
+                    ? '${b.name} limiti aşıldı'
+                    : '${b.name} limiti doldu')
               : '${b.name} limitinin '
                     '%${trNumberSuffix(warningPercent)} kullanıldı',
           amountKurus: b.spentKurus,
@@ -301,7 +303,7 @@ AppNotification? _fromServer(
   final group = groupById(groups, s.groupId);
   if (group == null) return null;
   final name = group.memberOf(s.otherId)?.displayName ?? 'Bir üye';
-  final label = s.label.isEmpty ? 'Defter kaydı' : s.label;
+  final label = s.label.isEmpty ? 'Elle eklenen satır' : s.label;
   final ledger = s.otherId == null
       ? AppRoutes.groupDetailPath(group.group.id)
       : AppRoutes.ledgerPath(group.group.id, s.otherId!);

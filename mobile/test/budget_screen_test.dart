@@ -59,7 +59,7 @@ void main() {
 
   testWidgets('a new expense updates its card', (tester) async {
     await pumpApp(tester);
-    await addExpense(tester, digits: '100', category: 'Yeme-İçme');
+    await addExpense(tester, digits: '100', category: 'Yeme İçme');
 
     await tester.tap(find.byType(UserAvatar));
     await tester.pumpAndSettle();
@@ -113,20 +113,20 @@ void main() {
     await tester.pumpAndSettle();
 
     // Market is in its own limit: dimmed; a tap shows why, not selects.
-    expect(find.text("Market zaten 'Market' limitinde"), findsNothing);
+    expect(find.text('Market zaten "Market" limitinde'), findsNothing);
     await tester.tap(find.text('Market').last); // the chip, not the card
     await tester.pump();
-    expect(find.text("Market zaten 'Market' limitinde"), findsOneWidget);
+    expect(find.text('Market zaten "Market" limitinde'), findsOneWidget);
 
     // Kişisel bakım (₺490) + Sebze-Meyve (₺0) under one ₺1.000 limit.
     await tester.tap(find.text('Kişisel bakım'));
-    await tester.tap(find.text('Sebze-Meyve'));
+    await tester.tap(find.text('Sebze Meyve'));
     await enterAmount(tester, '1000');
     await tester.pump();
-    expect(find.text('Kişisel bakım + Sebze-Meyve'), findsOneWidget); // hint
+    expect(find.text('Kişisel bakım + Sebze Meyve'), findsOneWidget); // hint
     await tester.tap(find.text('Kaydet'));
     await tester.pumpAndSettle();
-    expect(find.text('Kişisel bakım + Sebze-Meyve'), findsOneWidget); // card
+    expect(find.text('Kişisel bakım + Sebze Meyve'), findsOneWidget); // card
     expect(find.text('₺510 kaldı'), findsOneWidget);
     expect(backend.budget.of(testUserId).last.categories, [
       ExpenseCategory.kisiselBakim,
@@ -238,9 +238,9 @@ void main() {
     testWidgets('shows when the category goes over the limit', (tester) async {
       await pumpApp(tester);
       // Yeme-İçme: ₺1.290 of ₺1.500 → +₺250 = ₺1.540.
-      await addExpense(tester, digits: '250', category: 'Yeme-İçme');
+      await addExpense(tester, digits: '250', category: 'Yeme İçme');
 
-      expect(find.text('Yeme-İçme limiti ₺40 aşıldı'), findsOneWidget);
+      expect(find.text('Yeme İçme limiti ₺40 aşıldı'), findsOneWidget);
     });
 
     testWidgets('no SnackBar when it was already over the limit', (

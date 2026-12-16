@@ -174,7 +174,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           OwnerToggle(
-            label: 'Bu gider kime ait?',
+            label: 'Kime ait?',
             selected: _isShared ? _owner : ExpenseOwner.me,
             onChanged: groups.isEmpty
                 ? null

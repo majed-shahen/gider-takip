@@ -8,7 +8,7 @@ void main() {
 
     expect(find.text('Ana Sayfa'), findsOneWidget);
     expect(find.text('Geçmiş'), findsOneWidget);
-    expect(find.text('Ortak Ev'), findsOneWidget);
+    expect(find.text('Ortak Ev'), findsNWidgets(2));
     expect(find.text('Rapor'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Gider ekle'));

@@ -399,10 +399,11 @@ String groupErrorMessage(Object error) => error is SettleBeforeLeaving
         'invalid_invite_code' =>
           'Bu kodla açık bir grup bulunamadı. Kodu kontrol et.',
         'group_name_required' => 'Grup adını yaz.',
-        'not_signed_in' => 'Oturumun kapanmış. Tekrar giriş yap.',
+        'not_signed_in' => 'Oturumun sona erdi. Tekrar giriş yap.',
         'not_a_member' => 'Bu kişi artık grubun üyesi değil.',
         'settle_before_leaving' => settleBeforeLeavingMessage,
-        'only_owner_can_remove' => 'Üyeleri yalnızca grubu kuran çıkarabilir.',
+        'only_owner_can_remove' =>
+          'Üyeleri yalnızca grup kurucusu çıkarabilir.',
         'only_payer_can_undo' => 'Bu faturayı yalnızca ödeyen geri alabilir.',
         // Hesap defteri (0022).
         'not_creditor' => 'Bu satırı yalnızca alacaklı olan işaretleyebilir.',

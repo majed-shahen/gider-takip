@@ -117,7 +117,7 @@ void main() {
     expect(
       [for (final n in list) (n.text, n.at)],
       [
-        ('Market limiti doldu', DateTime(2026, 12, 9, 20)),
+        ('Market limiti aşıldı', DateTime(2026, 12, 9, 20)),
         ("Market limitinin %80'i kullanıldı", DateTime(2026, 12, 5, 18)),
       ],
     );

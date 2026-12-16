@@ -121,7 +121,7 @@ void main() {
       await tester.tap(find.text('Sıfırla'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Verilerin sıfırlandı.'), findsOneWidget);
+      expect(find.text('Verilerin sıfırlandı'), findsOneWidget);
       // Profil loaded again: no income, no limits; the name stays.
       await _scrollToTop(tester);
       expect(find.text('₺22.000'), findsNothing);
@@ -173,7 +173,7 @@ void main() {
       await tester.tap(find.byTooltip('Geri'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Henüz harcama yok'), findsOneWidget);
+      expect(find.text('Henüz gider yok'), findsOneWidget);
     });
 
     testWidgets('Vazgeç changes nothing', (tester) async {
@@ -233,7 +233,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(_confirmLabel), findsNothing);
-      expect(find.text('Verilerin sıfırlandı.'), findsOneWidget);
+      expect(find.text('Verilerin sıfırlandı'), findsOneWidget);
       expect(backend.reset.everythingResets, 1);
       expect(
         backend.groups.groups.where((g) => g.hasCurrent(testUserId)),

@@ -17,7 +17,7 @@ void main() {
     FakeBackend? backend,
   }) async {
     final fake = await pumpApp(tester, backend: backend);
-    await tester.tap(find.text('Ortak Ev'));
+    await tester.tap(find.text('Ortak Ev').last);
     await tester.pumpAndSettle();
     return fake;
   }
@@ -183,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The group opens, with a SnackBar.
-    expect(find.text('Merkez Yurdu grubuna katıldın.'), findsOneWidget);
+    expect(find.text('Merkez Yurdu grubuna katıldın'), findsOneWidget);
     expect(find.text('Merkez Yurdu'), findsOneWidget);
     expect(find.text('Üyeler'), findsOneWidget);
     expect(
@@ -203,7 +203,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Katıl'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Zaten Kuzeykent Evi grubundasın.'), findsOneWidget);
+    expect(find.text('Zaten Kuzeykent Evi grubundasın'), findsOneWidget);
   });
 
   testWidgets('tapping a group opens its page', (tester) async {

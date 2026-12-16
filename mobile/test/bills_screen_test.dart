@@ -34,7 +34,7 @@ void main() {
     expect(find.text('₺475'), findsOneWidget);
     expect(find.text('Ev kirası'), findsOneWidget);
     expect(find.text("Her ayın 1'i · Ortak"), findsOneWidget);
-    for (final name in ['Elektrik', 'Su', 'İnternet', 'Doğalgaz']) {
+    for (final name in ['Elektrik', 'Su', 'İnternet', 'Doğal gaz']) {
       expect(find.text(name), findsOneWidget);
     }
     // Rent, Elektrik and Doğalgaz are paid.
@@ -181,14 +181,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Diğer'));
       await enterAmount(tester, '300');
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
 
       Finder saveButton() => find.widgetWithText(FilledButton, 'Kaydet');
       expect(find.text('Hangi grup?'), findsOneWidget);
       expect(tester.widget<FilledButton>(saveButton()).enabled, isFalse);
       await tapVisible(tester, find.text('Kuzeykent Evi'));
       expect(
-        find.text('Kuzeykent Evi · 3 kişi · ödeyen kişi eşit böler'),
+        find.text('Kuzeykent Evi · 3 kişi · ödendiğinde eşit bölünür'),
         findsOneWidget,
       );
       await tapVisible(tester, saveButton());
@@ -275,7 +275,7 @@ void main() {
     Future<void> openNewRecurring(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Fatura ekle'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Her ay tekrarlanan'));
+      await tester.tap(find.text('Tekrarlanan gider'));
       await tester.pumpAndSettle();
     }
 
@@ -285,11 +285,11 @@ void main() {
       final backend = await openBills(tester);
       await openNewRecurring(tester);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Ev kirası'),
+        find.widgetWithText(TextField, 'Örn. Ev kirası'),
         'Kira',
       );
       await enterAmount(tester, '300');
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
 
       // Majed owns only Kuzeykent Evi, so it's chosen by itself; he pays
       // by default.
@@ -336,7 +336,7 @@ void main() {
           'Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir.';
       await tester.ensureVisible(find.text(hint));
       expect(find.text(hint), findsOneWidget);
-      await tapVisible(tester, find.text('Ortak ev'));
+      await tapVisible(tester, find.text('Ortak Ev'));
       expect(find.text('Kim ödüyor?'), findsNothing);
     });
 

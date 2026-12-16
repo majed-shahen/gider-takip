@@ -14,7 +14,7 @@ String? validateEmail(String? value) {
   final email = value?.trim() ?? '';
   if (email.isEmpty) return 'E-posta gerekli';
   if (!_emailPattern.hasMatch(email)) {
-    return 'Geçerli bir e-posta adresi girin';
+    return 'Geçerli bir e-posta adresi gir';
   }
   return null;
 }
@@ -28,7 +28,7 @@ String? validatePassword(String? value) {
 }
 
 String? validatePasswordConfirm(String? value, String password) {
-  if (value == null || value.isEmpty) return 'Şifreyi tekrar girin';
+  if (value == null || value.isEmpty) return 'Şifreyi tekrar gir';
   if (value != password) return 'Şifreler eşleşmiyor';
   return null;
 }

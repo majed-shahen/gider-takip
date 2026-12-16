@@ -20,8 +20,8 @@ String signedOwed(int kurus, {required bool toMe, bool compact = false}) =>
 /// "sana +₺275" (they owe me), "senden −₺120" (I owe them), "Hesap
 /// kapandı".
 String pairBalanceText(int balance) => switch (balance) {
-  > 0 => 'sana ${signedOwed(balance, toMe: true, compact: true)}',
-  < 0 => 'senden ${signedOwed(-balance, toMe: false, compact: true)}',
+  > 0 => 'Alacağın ${signedOwed(balance, toMe: true, compact: true)}',
+  < 0 => 'Borcun ${signedOwed(-balance, toMe: false, compact: true)}',
   _ => 'Hesap kapandı',
 };
 

@@ -127,7 +127,7 @@ void main() {
       me: a,
       nameOf: (id) => {b: 'Muhammed', c: 'Ahmed'}[id]!,
     );
-    expect(label(items[3]), 'Ben');
+    expect(label(items[3]), 'Sen');
     expect(label(items[2]), 'Ortak');
     expect(label(items[2].withShared(true, people: members)), 'Ortak');
     expect(label(items[0]), 'Muhammed');

@@ -49,7 +49,7 @@ class ExpenseCategory {
   );
   static const yemeIcme = ExpenseCategory._(
     'yemeIcme',
-    'Yeme-İçme',
+    'Yeme İçme',
     Icons.restaurant_outlined,
     CategoryColor.yemeIcme,
   );
@@ -93,7 +93,7 @@ class ExpenseCategory {
   /// Mostly from receipt items (ScanResult.dc.html uses the market colors).
   static const sebzeMeyve = ExpenseCategory._(
     'sebzeMeyve',
-    'Sebze-Meyve',
+    'Sebze Meyve',
     Icons.eco_outlined,
     CategoryColor.market,
   );

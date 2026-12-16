@@ -20,9 +20,9 @@ enum ExpenseActions {
   none,
 }
 
-const billExpenseInfo = "Faturalar'dan 'Geri al' ile geri alabilirsin.";
+const billExpenseInfo = 'Faturalar\'dan "Geri al" ile geri alabilirsin.';
 const recurringExpenseInfo =
-    'Tekrarlanan gider. Durdurmak için Faturalar > Her ay otomatik.';
+    'Tekrarlanan gider. Durdurmak için Faturalar › Tekrarlanan giderler.';
 
 /// The same rules as delete_expense (0018, 0023), so the app never offers
 /// what the server refuses.

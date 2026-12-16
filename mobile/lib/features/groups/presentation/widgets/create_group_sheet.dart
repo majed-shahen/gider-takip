@@ -98,7 +98,7 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
             autofocus: true,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(hintText: 'Kuzeykent Evi'),
+            decoration: const InputDecoration(hintText: 'Örn. Kuzeykent Evi'),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _create(),
           ),

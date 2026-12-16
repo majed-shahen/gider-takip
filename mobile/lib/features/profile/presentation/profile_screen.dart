@@ -216,7 +216,7 @@ class _MoneyCard extends ConsumerWidget {
           onTap: () => context.push(AppRoutes.categories),
         ),
         SettingsRow(
-          title: 'Sabit giderler ve faturalar',
+          title: 'Tekrarlanan giderler ve faturalar',
           onTap: () => context.push(AppRoutes.bills),
           showDivider: false,
         ),
@@ -250,7 +250,7 @@ Future<bool?> setBankReading(
     case SmsPermission.unsupported:
       snack(
         "Banka SMS'leri yalnızca Android'de okunabilir. Banka harcamalarında "
-        "'SMS yapıştır' her telefonda çalışır.",
+        '"SMS yapıştır" her telefonda çalışır.',
       );
       return null;
     case SmsPermission.permanentlyDenied:
@@ -258,7 +258,7 @@ Future<bool?> setBankReading(
         context,
         title: 'SMS izni kapalı',
         message:
-            'Android bu izni artık sormuyor. Ayarlar → İzinler → SMS '
+            'Android bu izni artık sormuyor. Ayarlar › İzinler › SMS '
             'bölümünden açabilirsin.',
         action: 'Ayarları aç',
       );
@@ -298,11 +298,11 @@ Future<bool?> setBankReading(
 const bankPermissionExplanation =
     "Payım banka SMS'lerini sadece telefonunda okur. Mesajın kendisi, "
     'şifreler, kart ve hesap numaraları asla kaydedilmez; sadece tutar, '
-    'işyeri, tarih ve banka adı saklanır. Hiçbir şey sen onaylamadan '
+    'iş yeri, tarih ve banka adı saklanır. Hiçbir şey sen onaylamadan '
     'harcama olarak eklenmez.';
 
 const bankPermissionDeniedMessage =
-    "SMS izni verilmedi. Banka harcamalarında 'SMS yapıştır' ile yine "
+    'SMS izni verilmedi. Banka harcamalarında "SMS yapıştır" ile yine '
     'ekleyebilirsin.';
 
 class _BankReadingCard extends ConsumerWidget {
@@ -327,7 +327,7 @@ class _BankReadingCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Banka mesajlarını oku',
+                      "Banka SMS'lerini oku",
                       style: AppTextStyles.bodyStrong,
                     ),
                   ),
@@ -481,7 +481,7 @@ class _SignOutButton extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('İptal'),
+            child: const Text('Vazgeç'),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),

@@ -109,7 +109,7 @@ String itemOwnerLabel(
   required String Function(String userId) nameOf,
 }) {
   final people = item.sharedWith;
-  if (!item.shared) return 'Ben';
+  if (!item.shared) return 'Sen';
   if (people == null ||
       (people.length == groupMemberIds.length &&
           groupMemberIds.containsAll(people))) {

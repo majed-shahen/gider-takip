@@ -99,7 +99,7 @@ class _ReceiptInfoSheetState extends State<ReceiptInfoSheet> {
             child: TextField(
               controller: _merchant,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'ŞOK Market'),
+              decoration: const InputDecoration(hintText: 'Örn. ŞOK Market'),
               onChanged: (_) => setState(() {}),
             ),
           ),

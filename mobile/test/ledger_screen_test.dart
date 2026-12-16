@@ -18,7 +18,7 @@ void main() {
     String balance,
   ) async {
     final fake = await pumpApp(tester);
-    await tester.tap(find.text('Ortak Ev'));
+    await tester.tap(find.text('Ortak Ev').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text(group));
     await tester.pumpAndSettle();
@@ -30,17 +30,17 @@ void main() {
   testWidgets('the creditor ticks a line paid: dimmed, balance closed', (
     tester,
   ) async {
-    final fake = await openLedger(tester, 'Kuzeykent Evi', 'sana +₺275');
+    final fake = await openLedger(tester, 'Kuzeykent Evi', 'Alacağın +₺275');
 
     expect(find.text('Hesap defteri'), findsOneWidget);
-    expect(find.text('sana +₺275'), findsOneWidget);
+    expect(find.text('Alacağın +₺275'), findsOneWidget);
     expect(find.text('Migros'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Ödendi olarak işaretle'));
     await tester.pumpAndSettle();
 
     expect(find.text('Hesap kapandı'), findsOneWidget);
-    expect(find.byTooltip('Ödenmedi yap'), findsOneWidget);
+    expect(find.byTooltip('Ödenmedi olarak işaretle'), findsOneWidget);
     // The paid (dimmed) line keeps its sign.
     expect(find.text('+₺275,00'), findsOneWidget);
     final opacity = tester.widget<Opacity>(
@@ -52,9 +52,9 @@ void main() {
   });
 
   testWidgets('the debtor cannot tick their own line', (tester) async {
-    await openLedger(tester, 'Yurt · Oda 204', 'senden −₺120');
+    await openLedger(tester, 'Yurt · Oda 204', 'Borcun −₺120');
 
-    expect(find.text('senden −₺120'), findsOneWidget);
+    expect(find.text('Borcun −₺120'), findsOneWidget);
     expect(find.text('−₺120,00'), findsOneWidget); // the real minus sign
     final tick = tester.widget<IconButton>(
       find.widgetWithIcon(IconButton, Icons.radio_button_unchecked),
@@ -101,7 +101,7 @@ void main() {
   testWidgets('"Satır ekle": "Ben ona borçluyum" adds a red line', (
     tester,
   ) async {
-    await openLedger(tester, 'Kuzeykent Evi', 'sana +₺275');
+    await openLedger(tester, 'Kuzeykent Evi', 'Alacağın +₺275');
 
     await tester.tap(find.text('Satır ekle'));
     await tester.pumpAndSettle();
@@ -113,6 +113,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Çay'), findsOneWidget);
-    expect(find.text('sana +₺225'), findsOneWidget);
+    expect(find.text('Alacağın +₺225'), findsOneWidget);
   });
 }

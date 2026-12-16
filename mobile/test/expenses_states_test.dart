@@ -28,7 +28,7 @@ void main() {
       await pumpApp(tester, backend: _emptyAccount());
 
       expect(find.text('Son harcamalar'), findsOneWidget);
-      expect(find.text('Henüz harcama yok'), findsOneWidget);
+      expect(find.text('Henüz gider yok'), findsOneWidget);
       expect(find.text('+ butonuyla ilk giderini ekle.'), findsOneWidget);
     });
 
@@ -37,7 +37,7 @@ void main() {
       await tester.tap(find.text('Geçmiş'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Henüz harcama yok'), findsOneWidget);
+      expect(find.text('Henüz gider yok'), findsOneWidget);
     });
 
     testWidgets('Bills: no bills and no recurring expenses', (tester) async {
@@ -141,7 +141,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(OwnerToggle.noGroupHint), findsOneWidget);
-      await tester.tap(find.text('Ortak ev'));
+      await tester.tap(find.text('Ortak Ev'));
       await tester.pump();
 
       final toggle = tester.widget<SegmentedToggle<ExpenseOwner>>(

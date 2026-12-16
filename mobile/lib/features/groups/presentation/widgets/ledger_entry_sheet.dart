@@ -116,7 +116,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Satır silinsin mi?',
-      message: '${widget.otherName} da bu satırı artık görmez.',
+      message: 'Bu satır iki tarafın defterinden de silinir.',
       action: 'Sil',
       danger: true,
     );
@@ -160,7 +160,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
             maxLength: _maxNote,
             decoration: const InputDecoration(
               labelText: 'Not',
-              hintText: 'Ne için? (her dilde yazabilirsin)',
+              hintText: 'Ne için?',
             ),
           ),
           const SizedBox(height: 8),

@@ -14,7 +14,7 @@ import '../../providers/profile_providers.dart';
 /// What "Her şeyi sıfırla" asks the user to type.
 const resetConfirmWord = 'SIFIRLA';
 
-const _resetDoneMessage = 'Verilerin sıfırlandı.';
+const _resetDoneMessage = 'Verilerin sıfırlandı';
 
 const _personalResetMessage =
     'Silinecek: kişisel harcamaların, faturaların, tekrarlanan giderlerin, '

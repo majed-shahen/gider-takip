@@ -16,7 +16,7 @@ class OwnerToggle extends StatelessWidget {
     required this.label,
     this.selected = ExpenseOwner.me,
     this.onChanged,
-    this.hint = comingSoonHint,
+    this.hint = noGroupHint,
   });
 
   final String label;
@@ -27,9 +27,6 @@ class OwnerToggle extends StatelessWidget {
 
   /// Shown under the toggle while "Ortak ev" is disabled; null for none.
   final String? hint;
-
-  /// For forms that don't save shared items yet.
-  static const comingSoonHint = 'Ortak ev grupları yakında.';
 
   /// When the user isn't in any group.
   static const noGroupHint =
@@ -47,7 +44,7 @@ class OwnerToggle extends StatelessWidget {
           SegmentedToggle<ExpenseOwner>(
             options: const [
               (ExpenseOwner.me, 'Sadece bana'),
-              (ExpenseOwner.shared, 'Ortak ev'),
+              (ExpenseOwner.shared, 'Ortak Ev'),
             ],
             selected: enabled ? selected : ExpenseOwner.me,
             disabled: enabled ? const {} : const {ExpenseOwner.shared},

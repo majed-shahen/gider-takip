@@ -7,11 +7,11 @@ void main() {
   test('validateEmail', () {
     expect(validateEmail(''), 'E-posta gerekli');
     expect(validateEmail('   '), 'E-posta gerekli');
-    expect(validateEmail('majed'), 'Geçerli bir e-posta adresi girin');
-    expect(validateEmail('majed@mail'), 'Geçerli bir e-posta adresi girin');
+    expect(validateEmail('majed'), 'Geçerli bir e-posta adresi gir');
+    expect(validateEmail('majed@mail'), 'Geçerli bir e-posta adresi gir');
     expect(
       validateEmail('ma jed@mail.com'),
-      'Geçerli bir e-posta adresi girin',
+      'Geçerli bir e-posta adresi gir',
     );
     expect(validateEmail('majed@mail.com'), isNull);
     expect(validateEmail('  majed@mail.com  '), isNull);
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('validatePasswordConfirm and validateName', () {
-    expect(validatePasswordConfirm('', 'secret1'), 'Şifreyi tekrar girin');
+    expect(validatePasswordConfirm('', 'secret1'), 'Şifreyi tekrar gir');
     expect(
       validatePasswordConfirm('secret2', 'secret1'),
       'Şifreler eşleşmiyor',

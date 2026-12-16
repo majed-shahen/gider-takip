@@ -433,7 +433,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
           const SizedBox(height: 8),
           Text(
             '${group.group.name} · ${group.currentMembers.length} kişi · '
-            'ödeyen kişi eşit böler',
+            'ödendiğinde eşit bölünür',
             style: AppTextStyles.small,
           ),
         ],

@@ -202,7 +202,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           SegmentedToggle<_Kind>(
             options: const [
               (_Kind.bill, 'Fatura'),
-              (_Kind.recurring, 'Her ay tekrarlanan'),
+              (_Kind.recurring, 'Tekrarlanan gider'),
             ],
             selected: _kind,
             onChanged: (kind) => setState(() => _kind = kind),
@@ -218,7 +218,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
               child: TextField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Ev kirası'),
+                decoration: const InputDecoration(hintText: 'Örn. Ev kirası'),
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -297,7 +297,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           const SizedBox(height: 8),
           Text(
             '${group.group.name} · ${group.currentMembers.length} kişi · '
-            'ödeyen kişi eşit böler',
+            'ödendiğinde eşit bölünür',
             style: AppTextStyles.small,
           ),
         ],

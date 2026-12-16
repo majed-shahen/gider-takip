@@ -125,7 +125,7 @@ void main() {
   testWidgets('Ortak ev + a group saves a group bill', (tester) async {
     final backend = await _scan(tester, bill: _ckBill());
 
-    await _tapVisible(tester, find.text('Ortak ev'));
+    await _tapVisible(tester, find.text('Ortak Ev'));
     // Two groups: Kaydet waits for one to be picked.
     expect(find.text('Ortak fatura için bir grup seç.'), findsOneWidget);
     expect(_canSave(tester), isFalse);
@@ -210,7 +210,7 @@ void main() {
 
     await _tapVisible(tester, find.text('Fatura mı? Fatura olarak kontrol et'));
     expect(find.byType(BillResultScreen), findsOneWidget);
-    await _tapVisible(tester, find.text('Doğalgaz'));
+    await _tapVisible(tester, find.text('Doğal gaz'));
     // No due date on a receipt: the user picks it.
     await _tapVisible(tester, find.widgetWithText(TextField, 'Tarih seç'));
     await tester.tap(find.text('Tamam'));

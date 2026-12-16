@@ -194,12 +194,12 @@ void main() {
 
     await _tapRow(tester, 'Kafe Kampüs');
     expect(find.byType(ExpenseDetailSheet), findsOneWidget);
-    expect(find.text('Banka mesajı'), findsOneWidget);
+    expect(find.text("Banka SMS'i"), findsOneWidget);
     await tester.tap(find.text('Düzenle'));
     await tester.pumpAndSettle();
 
     expect(find.text('Gideri düzenle'), findsOneWidget);
-    expect(find.text('Bu gider kime ait?'), findsNothing);
+    expect(find.text('Kime ait?'), findsNothing);
     // ₺95 → ₺120, title → Kahve.
     await enterAmount(tester, '120', backspaces: 2);
     await tester.enterText(
@@ -290,7 +290,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Sil'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Silindi.'), findsOneWidget);
+    expect(find.text('Silindi'), findsOneWidget);
     expect(find.text('Geri al'), findsNothing);
     expect(find.text('Ortak deterjan'), findsNothing);
     expect(group.nets[testUserId], netBefore);
@@ -416,7 +416,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ReceiptDetailScreen), findsNothing);
-      expect(find.text('Silindi.'), findsOneWidget);
+      expect(find.text('Silindi'), findsOneWidget);
       // My Ben expense is gone; the group expense and its balance stay.
       expect(
         backend.expenses.of(testUserId).where((e) => e.receiptId == 'r-both'),
@@ -452,7 +452,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Sil'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Silindi.'), findsOneWidget);
+      expect(find.text('Silindi'), findsOneWidget);
       expect(backend.receipts.saved.containsKey('r-mine'), isFalse);
       expect(backend.receipts.deleted, ['$testUserId/r-mine.jpg']);
       expect(find.text('Migros Test'), findsNothing);

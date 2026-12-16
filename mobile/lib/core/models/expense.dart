@@ -7,7 +7,7 @@ export 'receipt_category_parts.dart' show CategoryItem;
 /// Where an expense came from.
 enum ExpenseSource {
   receipt('Fişten okundu', 'Fiş'),
-  bank('Banka mesajı', 'Banka'),
+  bank("Banka SMS'i", 'Banka'),
   manual('Elle eklendi', 'Elle');
 
   const ExpenseSource(this.label, this.shortLabel);

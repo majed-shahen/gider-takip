@@ -183,9 +183,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       padding: const EdgeInsets.only(top: 48),
       child: EmptyState(
         icon: hasExpenses ? Icons.search_off : Icons.receipt_long_outlined,
-        title: hasExpenses ? 'Sonuç bulunamadı' : 'Henüz harcama yok',
+        title: hasExpenses ? 'Sonuç bulunamadı' : 'Henüz gider yok',
         message: hasExpenses
-            ? 'Farklı bir arama veya filtre deneyin.'
+            ? 'Farklı bir arama veya filtre dene.'
             : '+ butonuyla ilk giderini ekle.',
       ),
     );

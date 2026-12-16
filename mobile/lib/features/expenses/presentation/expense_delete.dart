@@ -95,7 +95,7 @@ Future<bool> confirmAndDeleteExpense(
     return false;
   }
   if (!canUndoDelete(expense)) {
-    show(const SnackBar(content: Text('Silindi.')));
+    show(const SnackBar(content: Text('Silindi')));
     return true;
   }
   showActionSnackBar(

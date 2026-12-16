@@ -108,7 +108,7 @@ class BillsScreen extends ConsumerWidget {
         const SizedBox(height: _gap),
         ScrollIntoView(
           active: showRecurring,
-          child: Text('Her ay otomatik', style: AppTextStyles.label),
+          child: Text('Tekrarlanan giderler', style: AppTextStyles.label),
         ),
         const SizedBox(height: _gap),
         _RowsCard(
@@ -207,7 +207,7 @@ class BillsScreen extends ConsumerWidget {
       title: r.title,
       subtitle: !r.isShared
           ? '$day · ${_ownerLabel(r.owner)}'
-          : [day, 'Ortak', group?.group.name ?? 'grup', ?payer].join(' · '),
+          : [day, 'Ortak', group?.group.name ?? 'Grup', ?payer].join(' · '),
       amount: formatKurusCompact(r.amountKurus),
       caption: payerLeft ? payerLeftLabel : status.label,
       captionColor: payerLeft
@@ -259,7 +259,7 @@ class BillsScreen extends ConsumerWidget {
           ? bill.type.label
           : '${bill.type.label} · $company',
       subtitle: bill.isGroupBill
-          ? '$due · Ortak · ${group?.group.name ?? 'grup'}'
+          ? '$due · Ortak · ${group?.group.name ?? 'Grup'}'
           : due,
       amount: formatKurusCompact(bill.amountKurus),
       caption: payer == null ? status.label : '$payer ödedi',
