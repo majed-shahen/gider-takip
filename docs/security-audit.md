@@ -18,20 +18,21 @@
 
 ---
 
-## Status after task 46 (16 December 2026)
+## Status after fixes (16 December 2026)
 
-The database and Edge Function findings were checked against the code and fixed in
-`supabase/migrations/0026_security_fixes.sql` and `supabase/functions/scan-receipt/`. Each fix has
-cases in `supabase/tests/rls_check.sql` that try the attack (the SEC-15 case reads the functions'
-text, because one session cannot race itself; SEC-20 is covered by the Deno tests). The findings below describe the state **before**
-0026; each has a **Status** line.
+The database and Edge Function findings were fixed in
+`supabase/migrations/0026_security_fixes.sql` and `supabase/functions/scan-receipt/` (task 46),
+and the app/repo findings were fixed in `mobile/` and `.gitignore`. Each DB fix has cases in
+`supabase/tests/rls_check.sql` that try the attack (the SEC-15 case reads the functions' text,
+because one session cannot race itself; SEC-20 is covered by the Deno tests). The findings below
+describe the state **before** the fixes; each has a **Status** line.
 
 | Status | Count | Findings |
 |---|---:|---|
-| **Fixed** | 12 | SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-07, SEC-08, SEC-09, SEC-13, SEC-14, SEC-15, SEC-17 |
-| **Partly fixed** | 2 | SEC-20, SEC-21 |
+| **Fixed** | 15 | SEC-01, SEC-02, SEC-03, SEC-04, SEC-05, SEC-07, SEC-08, SEC-09, SEC-11, SEC-12, SEC-13, SEC-14, SEC-15, SEC-16, SEC-17 |
+| **Partly fixed** | 4 | SEC-18, SEC-19, SEC-20, SEC-21 |
 | **False positive** | 0 | — |
-| **Deferred** | 8 | SEC-06, SEC-10, SEC-11, SEC-12, SEC-16, SEC-18, SEC-19, SEC-22 |
+| **Deferred** | 3 | SEC-06, SEC-10, SEC-22 |
 
 **Remaining risk:** shared rent / recurring items are charged without approval (see SEC-02).
 
@@ -180,8 +181,8 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** Regex scrubbing only checks contiguous `\d{5,}` on `bill.company` and is absent on receipt text fields.
 - **Suggested fix:** Switch to a paid/zero-data-retention Gemini tier before production and document third-party processing in a KVKK aydınlatma metni. Tighten scrubbing in both `bill.ts` and `receipt.ts` to strip/mask formatted digit sequences (e.g., digits separated by spaces/dashes totaling ≥ 6 digits).
 
-#### SEC-11 — Android `android:allowBackup` Not Disabled (Unencrypted Session Tokens) — **[Fixed]**
-- **Status:** **Deferred.** App-side, separate task.
+#### SEC-11 — Android `android:allowBackup` Not Disabled (Unencrypted Session Tokens)
+- **Status:** **Fixed.** `android:allowBackup="false"` is set in `mobile/android/app/src/main/AndroidManifest.xml:28` (optional `flutter_secure_storage` remains unused).
 - **Severity:** Orta
 - **Confidence:** Emin
 - **Location:** `mobile/android/app/src/main/AndroidManifest.xml:24-27`, `mobile/lib/main.dart:37-40`
@@ -192,8 +193,8 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** Default Android manifest behavior backs up `SharedPreferences` unless explicitly disabled.
 - **Suggested fix:** Add `android:allowBackup="false"` to `<application>` in `AndroidManifest.xml` (and optionally pass a `flutter_secure_storage`-backed `LocalStorage` to `Supabase.initialize`).
 
-#### SEC-12 — Financial Details Exposed on Lock Screen (`NotificationVisibility.public`) — **[Fixed]**
-- **Status:** **Deferred.** App-side, separate task.
+#### SEC-12 — Financial Details Exposed on Lock Screen (`NotificationVisibility.public`)
+- **Status:** **Fixed.** `_reminders` and `_bank` in `mobile/lib/features/notifications/data/local_notifications.dart:126, 137` both use `NotificationVisibility.private`.
 - **Severity:** Orta
 - **Confidence:** Emin
 - **Location:** `mobile/lib/features/notifications/data/local_notifications.dart:119-139`, `mobile/lib/features/bank/background/bank_sms_background.dart:66-71`, `mobile/lib/features/notifications/data/reminder_planner.dart:161-166`
@@ -239,8 +240,8 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 
 ### Düşük
 
-#### SEC-16 — Dynamic Foreground SMS `BroadcastReceiver` Omits `BROADCAST_SMS` Sender Permission — **[Fixed]**
-- **Status:** **Deferred.** App-side, separate task.
+#### SEC-16 — Dynamic Foreground SMS `BroadcastReceiver` Omits `BROADCAST_SMS` Sender Permission
+- **Status:** **Fixed.** Both `registerReceiver()` branches in `mobile/android/app/src/main/kotlin/com/majedshahen/payim/MainActivity.kt:225, 230` pass `Manifest.permission.BROADCAST_SMS`.
 - **Severity:** Düşük
 - **Confidence:** Emin
 - **Location:** `mobile/android/app/src/main/kotlin/com/majedshahen/payim/MainActivity.kt:205-227`
@@ -257,8 +258,8 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** `"expenses: payer or creator deletes"` does not check `bill_id is null and recurring_id is null`.
 - **Suggested fix:** Restrict direct `DELETE` on `public.expenses` to `bill_id is null and recurring_id is null` (and perform bill-undo deletion inside a `SECURITY DEFINER` `undo_bill_paid`).
 
-#### SEC-18 — `.env` Bundled Verbatim in APK Assets & Root `.gitignore` Missing `.env` — **[Fixed]**
-- **Status:** **Deferred.** App-side, separate task.
+#### SEC-18 — `.env` Bundled Verbatim in APK Assets & Root `.gitignore` Missing `.env`
+- **Status:** **Partly fixed.** Root `.gitignore:9-11` ignores `.env` / `*.env` (`!.env.example`), but `mobile/pubspec.yaml:77` still bundles `- .env` verbatim as an APK asset via `flutter_dotenv`.
 - **Severity:** Düşük
 - **Confidence:** Emin
 - **Location:** `mobile/pubspec.yaml:74-77`, `.gitignore:1-6`
@@ -266,8 +267,8 @@ text, because one session cannot race itself; SEC-20 is covered by the Deno test
 - **Why it works:** `flutter_dotenv` requires `.env` as a Flutter asset.
 - **Suggested fix:** Add `.env` / `*.env` (with `!.env.example`) to root `.gitignore`, and consider switching to `--dart-define-from-file` so `.env` is not bundled as a raw asset.
 
-#### SEC-19 — Unverified SMS Parser Fallback Regex Can Capture Preceding Text/PII into `merchant_raw` — **[Fixed]**
-- **Status:** **Deferred.** App-side, separate task.
+#### SEC-19 — Unverified SMS Parser Fallback Regex Can Capture Preceding Text/PII into `merchant_raw`
+- **Status:** **Partly fixed.** `cleanMerchant()` (`mobile/lib/features/bank/data/sms_parser.dart:281-300`) strips punctuated greetings (`_greetingWithSep`) and fixed phrases (`Sayın Müşterimiz`, `Sayın Kart Sahibi`), but still fails on unpunctuated name greetings like `"Sayin AD SOYAD MIGROS isyerinde 100 TL harcama"`.
 - **Severity:** Düşük
 - **Confidence:** Muhtemel
 - **Location:** `mobile/lib/features/bank/data/sms_parser.dart:122-140, 284-294`
