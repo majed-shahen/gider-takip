@@ -141,9 +141,12 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (scan is ScanFound) {
       _draft = ReceiptDraft.fromScan(scan.receipt);
     } else {
-      // Opened directly (no scan): back to Fiş tara.
+      // Opened directly (no scan), or brought back by Android after the app
+      // was killed (task 49; Fiş tara below reopens the review): back to
+      // Fiş tara, keeping the screens under it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go(AppRoutes.scan);
+        if (!mounted) return;
+        context.canPop() ? context.pop() : context.go(AppRoutes.scan);
       });
     }
   }

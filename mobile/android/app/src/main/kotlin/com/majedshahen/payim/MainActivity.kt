@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.provider.Telephony
 import io.flutter.embedding.android.FlutterActivity
@@ -62,6 +63,21 @@ class MainActivity : FlutterActivity() {
     )
 
     private val background = BackgroundWork(this)
+
+    // Android launcher bug (task 49): after the APK installer's "Open"
+    // button, a later tap on the app icon can stack a second MainActivity
+    // (with a new Flutter engine = the splash) on top of the running one.
+    // That copy closes at once, so the running one comes back as it was.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val launch = intent
+        if (!isTaskRoot &&
+            launch?.action == Intent.ACTION_MAIN &&
+            launch.hasCategory(Intent.CATEGORY_LAUNCHER)
+        ) {
+            finish()
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

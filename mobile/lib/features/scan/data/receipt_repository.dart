@@ -28,6 +28,10 @@ abstract class ReceiptRepository {
   /// harmless (it's in the user's own private folder).
   Future<void> deletePhoto(String imagePath);
 
+  /// The uploaded photo's bytes, to show an open review again after Android
+  /// killed the app (task 49). Throws when it can't be downloaded.
+  Future<Uint8List> downloadPhoto(String imagePath);
+
   /// Saves the reviewed receipt, its items, the personal expense (Ben
   /// items) and the group expense of [groupId] (Ortak items, split equally)
   /// in one transaction (save_receipt, 0011). Returns the personal expense
@@ -121,6 +125,12 @@ class SupabaseReceiptRepository implements ReceiptRepository {
       logError('ReceiptRepository.deletePhoto', error, stack);
     }
   }
+
+  @override
+  Future<Uint8List> downloadPhoto(String imagePath) => logErrors(
+    'ReceiptRepository.downloadPhoto',
+    () => _db.storage.from(_bucket).download(imagePath),
+  );
 
   @override
   Future<String> save({

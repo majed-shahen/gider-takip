@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +32,7 @@ class ScanScreen extends ConsumerStatefulWidget {
 enum _CameraStatus { starting, ready, problem }
 
 class _ScanScreenState extends ConsumerState<ScanScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RestorationMixin {
   CameraController? _camera;
   _CameraStatus _status = _CameraStatus.starting;
   CameraProblem? _problem;
@@ -60,15 +62,53 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _camera?.dispose();
+    _pendingScan.dispose();
     super.dispose();
+  }
+
+  // --- An open review after Android killed the app (task 49) ---------------
+
+  /// The scan under review (PendingScan as JSON), saved by Android with
+  /// this screen while Tarama Sonucu / Faturayı kontrol et is open.
+  final _pendingScan = RestorableStringN(null);
+
+  @override
+  String get restorationId => 'scan';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_pendingScan, 'pending');
+    final saved = _pendingScan.value;
+    if (saved == null || ref.read(scanControllerProvider) is! ScanIdle) return;
+    // The app was killed during a review: open it again. The restored
+    // review route finds no scan and closes; the listener in build opens
+    // the review again once the photo is back (as after a normal scan).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(scanControllerProvider.notifier)
+          .restore(
+            PendingScan.fromJson(jsonDecode(saved) as Map<String, dynamic>),
+          );
+    });
+  }
+
+  /// Keeps [_pendingScan] in step with the scan: set while a review is
+  /// open, cleared once it is saved or left.
+  void _savePending(ScanState scan) {
+    if (scan is ScanRestoring) return;
+    final pending = ref.read(scanControllerProvider.notifier).pending;
+    _pendingScan.value = pending == null ? null : jsonEncode(pending.toJson());
   }
 
   /// The camera may run: no photo is being read or reviewed, and the user
   /// isn't taking a shot or in the gallery. (Coming back from the system
   /// gallery resumes the app; without this the live preview reappeared
   /// while the picked photo was being read.)
-  bool get _cameraAllowed =>
-      !_capturing && ref.read(scanControllerProvider) is! ScanWithPhoto;
+  bool get _cameraAllowed {
+    final scan = ref.read(scanControllerProvider);
+    return !_capturing && scan is! ScanWithPhoto && scan is! ScanRestoring;
+  }
 
   /// The camera is released in the background and opened again on return
   /// (also picks up a permission the user just allowed in Settings).
@@ -243,6 +283,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   @override
   Widget build(BuildContext context) {
     ref.listen(scanControllerProvider, (previous, next) {
+      _savePending(next);
       // The still photo replaces the preview: no camera while reading or
       // reviewing; back to the live camera when that's over.
       if (next is ScanWithPhoto) {
@@ -255,7 +296,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       if (next is ScanToReview && previous is! ScanToReview) _openResult();
     });
     final scan = ref.watch(scanControllerProvider);
-    final reading = scan is ScanReading;
+    final reading = scan is ScanReading || scan is ScanRestoring;
     final busy = reading || _capturing;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -322,7 +363,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   Widget _preview(ScanState scan) {
     final camera = _camera;
     final photo = scan is ScanWithPhoto ? scan.photo : null;
-    final reading = scan is ScanReading;
+    final reading = scan is ScanReading || scan is ScanRestoring;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppSpacing.heroCardRadius),
       child: ColoredBox(

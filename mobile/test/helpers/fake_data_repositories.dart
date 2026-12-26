@@ -730,12 +730,18 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   /// When set, scan() answers with this bill instead of [nextAnswer].
   ScannedBill? nextBill;
 
+  /// When set, scan() answers with this function JSON, parsed like the
+  /// real repository does (so the answer carries its JSON, task 49).
+  Map<String, dynamic>? nextJson;
+
   @override
   Future<ScanAnswer> scan(String imagePath) async {
     await before();
     scanned.add(imagePath);
     final error = scanError;
     if (error != null) throw error;
+    final json = nextJson;
+    if (json != null) return parseScanDocument(json);
     final bill = nextBill;
     return bill != null ? BillAnswer(bill) : ReceiptAnswer(nextAnswer);
   }
@@ -744,6 +750,13 @@ class FakeReceiptRepository with FakeCalls implements ReceiptRepository {
   Future<void> deletePhoto(String imagePath) async {
     photos.remove(imagePath);
     deleted.add(imagePath);
+  }
+
+  @override
+  Future<Uint8List> downloadPhoto(String imagePath) async {
+    await before();
+    if (!photos.contains(imagePath)) throw StateError('No photo $imagePath');
+    return Uint8List(10);
   }
 
   @override

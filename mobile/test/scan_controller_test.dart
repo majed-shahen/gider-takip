@@ -10,6 +10,7 @@ import 'package:mobile/features/auth/providers/auth_provider.dart';
 import 'package:mobile/features/expenses/providers/expenses_provider.dart';
 import 'package:mobile/features/scan/data/receipt_draft.dart';
 import 'package:mobile/features/scan/data/receipt_repository.dart';
+import 'package:mobile/features/scan/data/scan_answer.dart';
 import 'package:mobile/features/scan/data/scan_error.dart';
 import 'package:mobile/features/scan/data/scan_photo.dart';
 import 'package:mobile/features/scan/data/scanned_receipt.dart';
@@ -257,6 +258,69 @@ void main() {
       await controller().save(draft);
       expect(receipts.saved.keys, [scan.receiptId]);
       expect(state(), isA<ScanSaved>());
+    });
+  });
+
+  // Task 49: the app was killed while a review was open.
+  group('restore', () {
+    const path = '$testUserId/photo-9.jpg';
+
+    test('the review comes back as scanned, with the same id', () async {
+      receipts.photos.add(path);
+
+      await controller().restore(
+        PendingScan(imagePath: path, id: 'r-1', answer: okAnswer()),
+      );
+
+      final found = state() as ScanFound;
+      expect(found.receiptId, 'r-1'); // a save stays safe to retry
+      expect(found.imagePath, path);
+      expect(found.receipt.items, hasLength(2));
+      expect(found.photo, isNotEmpty);
+      // Kept again, in case the app is killed a second time.
+      expect(controller().pending?.id, 'r-1');
+    });
+
+    test('a bill answer comes back as Faturayı kontrol et', () async {
+      receipts.photos.add(path);
+
+      await controller().restore(
+        PendingScan(
+          imagePath: path,
+          id: 'b-1',
+          answer: {
+            'status': 'ok',
+            'document_type': 'bill',
+            'bill': {
+              'bill_type': 'elektrik',
+              'company': 'CK Enerji',
+              'amount_kurus': 41230,
+              'due_date': '2026-11-28',
+              'period_month': '2026-11-01',
+            },
+            'warnings': <String>[],
+          },
+        ),
+      );
+
+      final found = state() as BillFound;
+      expect(found.billId, 'b-1');
+      expect(found.bill.amountKurus, 41230);
+    });
+
+    test('the photo is gone → Failed, nothing left behind', () async {
+      await controller().restore(
+        PendingScan(imagePath: path, id: 'r-1', answer: okAnswer()),
+      );
+
+      expect(state(), isA<ScanFailed>());
+      expect(receipts.deleted, [path]);
+      expect(controller().pending, isNull);
+    });
+
+    test('the parsed answer keeps the JSON that gets saved', () {
+      final answer = parseScanDocument(okAnswer());
+      expect((answer as ReceiptAnswer).json, okAnswer());
     });
   });
 }

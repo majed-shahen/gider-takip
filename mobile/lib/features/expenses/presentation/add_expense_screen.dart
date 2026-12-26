@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,7 +50,8 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
-class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
+class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
+    with RestorationMixin {
   /// The expense being edited (found in the loaded list), or null.
   late final Expense? _editing = widget.editExpenseId == null
       ? null
@@ -121,8 +124,73 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
   static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  // --- Draft kept when Android kills the app in the background (task 49) ---
+
+  /// The form as JSON, saved by Android with the screen.
+  final _draft = RestorableStringN(null);
+
+  @override
+  String get restorationId => 'add-expense';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_draft, 'draft');
+    final saved = _draft.value;
+    if (saved != null) _applyDraft(jsonDecode(saved) as Map<String, dynamic>);
+    _noteController.addListener(_saveDraft);
+  }
+
+  /// Every change of the form goes through setState (the note through its
+  /// listener), so the saved draft is always the form on screen.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _saveDraft();
+  }
+
+  void _saveDraft() {
+    final category = _category;
+    _draft.value = jsonEncode({
+      'amount': _amountKurus,
+      'category': category == null
+          ? null
+          : category.isCustom
+          ? {
+              'id': category.id,
+              'name': category.label,
+              'icon': category.iconName,
+              'color': category.colorName,
+            }
+          : {'key': category.key},
+      'date': _date.toIso8601String(),
+      'dateChanged': _dateChanged,
+      'owner': _owner.name,
+      'groupId': _groupId,
+      'custom': _custom,
+      'people': _people.toList(),
+      'note': _noteController.text,
+    });
+  }
+
+  void _applyDraft(Map<String, dynamic> draft) {
+    final category = draft['category'] as Map<String, dynamic>?;
+    _amountKurus = draft['amount'] as int;
+    _category = category == null ? null : ExpenseCategory.fromRow(category);
+    _date = DateTime.parse(draft['date'] as String);
+    _dateChanged = draft['dateChanged'] as bool;
+    _owner = ExpenseOwner.values.byName(draft['owner'] as String);
+    _groupId = draft['groupId'] as String?;
+    _custom = draft['custom'] as bool;
+    _people
+      ..clear()
+      ..addAll((draft['people'] as List).cast<String>());
+    _noteController.text = draft['note'] as String;
+    _dateController.text = formatTrDate(_date);
+  }
+
   @override
   void dispose() {
+    _draft.dispose();
     _noteController.dispose();
     _dateController.dispose();
     super.dispose();

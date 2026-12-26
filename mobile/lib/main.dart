@@ -89,6 +89,10 @@ class App extends ConsumerWidget {
     });
     return MaterialApp.router(
       title: 'Payım',
+      // Android may kill the app in the background (MIUI "camera boost"…).
+      // With this, it comes back on the same screen with its saved state
+      // (route stack, Gider Ekle draft, an open scan review), task 49.
+      restorationScopeId: 'app',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       // Turkish system widgets (date picker, dialogs).

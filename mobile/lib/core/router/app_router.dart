@@ -43,6 +43,9 @@ const _signedOutRoutes = {
 CustomTransitionPage<void> fadePage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
+    // Like go_router's own pages, so the page comes back after the app was
+    // killed in the background (task 49).
+    restorationId: state.pageKey.value,
     child: child,
     transitionDuration: const Duration(milliseconds: 400),
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
@@ -62,6 +65,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: ref.read(initialLocationProvider),
+    // The route stack (also pushed screens) is saved by Android and comes
+    // back after the app was killed in the background (task 49).
+    restorationScopeId: 'router',
     refreshListenable: authChanges,
     redirect: (context, state) {
       // The splash is open to everyone; it decides where to go next.
@@ -106,6 +112,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // The four tabs. indexedStack keeps each tab's state when switching.
       StatefulShellRoute.indexedStack(
+        restorationScopeId: 'tabs',
         pageBuilder: (context, state, navigationShell) => fadePage(
           state,
           Scaffold(
@@ -121,6 +128,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         branches: [
           StatefulShellBranch(
+            restorationScopeId: 'tab-home',
             routes: [
               GoRoute(
                 path: AppRoutes.home,
@@ -129,6 +137,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            restorationScopeId: 'tab-history',
             routes: [
               GoRoute(
                 path: AppRoutes.history,
@@ -137,6 +146,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            restorationScopeId: 'tab-groups',
             routes: [
               GoRoute(
                 path: AppRoutes.groups,
@@ -164,6 +174,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            restorationScopeId: 'tab-report',
             routes: [
               GoRoute(
                 path: AppRoutes.report,

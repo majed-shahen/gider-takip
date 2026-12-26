@@ -110,6 +110,44 @@ class ScanSaved extends ScanWithPhoto {
   final int paidKurus;
 }
 
+/// An open review comes back after Android killed the app (task 49): the
+/// photo is downloaded again. Fiş tara shows it like [ScanReading].
+class ScanRestoring extends ScanState {
+  const ScanRestoring();
+}
+
+/// What Fiş tara asks Android to keep while a review is open (task 49):
+/// the scan as the function answered it, without the user's edits. Small
+/// (a few KB of JSON); the photo stays in Storage.
+class PendingScan {
+  const PendingScan({
+    required this.imagePath,
+    required this.id,
+    required this.answer,
+  });
+
+  factory PendingScan.fromJson(Map<String, dynamic> json) => PendingScan(
+    imagePath: json['imagePath'] as String,
+    id: json['id'] as String,
+    answer: (json['answer'] as Map).cast<String, dynamic>(),
+  );
+
+  final String imagePath;
+
+  /// The receipt / bill id of the scan, so a save after the restore is
+  /// still safe to retry (the same id).
+  final String id;
+
+  /// The scan-receipt function's JSON.
+  final Map<String, dynamic> answer;
+
+  Map<String, dynamic> toJson() => {
+    'imagePath': imagePath,
+    'id': id,
+    'answer': answer,
+  };
+}
+
 /// The model answered, but there is nothing to review: the photo was
 /// unreadable or isn't a receipt ([status] is never ok). Photo deleted.
 class ScanRejected extends ScanState {
@@ -150,6 +188,7 @@ class ScanController extends Notifier<ScanState> {
     ref.watch(userSessionProvider);
     _generation++;
     _lastPhoto = null;
+    _pending = null;
     return const ScanIdle();
   }
 
@@ -194,10 +233,15 @@ class ScanController extends Notifier<ScanState> {
         return;
       }
       switch (answer) {
-        case BillAnswer(:final bill):
-          state = BillFound(bill, path, bytes, newUuidV4());
-        case ReceiptAnswer(:final receipt) when receipt.status == ScanStatus.ok:
-          state = ScanFound(receipt, path, bytes, newUuidV4());
+        case BillAnswer(:final bill, :final json):
+          final id = newUuidV4();
+          _keep(path, id, json);
+          state = BillFound(bill, path, bytes, id);
+        case ReceiptAnswer(:final receipt, :final json)
+            when receipt.status == ScanStatus.ok:
+          final id = newUuidV4();
+          _keep(path, id, json);
+          state = ScanFound(receipt, path, bytes, id);
         case ReceiptAnswer(:final receipt):
           await repo.deletePhoto(path);
           state = ScanRejected(receipt.status);
@@ -314,7 +358,54 @@ class ScanController extends Notifier<ScanState> {
   void reset() {
     _generation++;
     _lastPhoto = null;
+    _pending = null;
     state = const ScanIdle();
+  }
+
+  // --- After Android killed the app (task 49) --------------------------------
+
+  /// The scan under review as the function answered it; Fiş tara saves it
+  /// with Android's state. Null when no review is open.
+  PendingScan? get pending => state is ScanToReview ? _pending : null;
+  PendingScan? _pending;
+
+  void _keep(String imagePath, String id, Map<String, dynamic>? answer) {
+    _pending = answer == null
+        ? null
+        : PendingScan(imagePath: imagePath, id: id, answer: answer);
+  }
+
+  /// Opens the review of [saved] again: downloads the photo and reads the
+  /// function's answer again (no new scan, no edits). If the photo can't be
+  /// downloaded (offline, deleted), the photo is deleted and the scan fails.
+  Future<void> restore(PendingScan saved) async {
+    if (state is! ScanIdle) return;
+    final generation = _generation;
+    state = const ScanRestoring();
+    try {
+      final bytes = await _repo.downloadPhoto(saved.imagePath);
+      final answer = parseScanDocument(saved.answer);
+      if (!ref.mounted || generation != _generation) return;
+      _pending = saved;
+      state = switch (answer) {
+        BillAnswer(:final bill) => BillFound(
+          bill,
+          saved.imagePath,
+          bytes,
+          saved.id,
+        ),
+        ReceiptAnswer(:final receipt) => ScanFound(
+          receipt,
+          saved.imagePath,
+          bytes,
+          saved.id,
+        ),
+      };
+    } catch (_) {
+      await _repo.deletePhoto(saved.imagePath);
+      if (!ref.mounted || generation != _generation) return;
+      state = const ScanFailed(ScanError.failed);
+    }
   }
 
   static bool _retryable(ScanError error) => switch (error) {
