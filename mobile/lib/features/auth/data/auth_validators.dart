@@ -27,6 +27,18 @@ String? validatePassword(String? value) {
   return null;
 }
 
+/// Length of the code in the Supabase emails ("Email OTP Length").
+const otpCodeLength = 6;
+
+final _otpPattern = RegExp('^[0-9]{$otpCodeLength}\$');
+
+String? validateOtpCode(String? value) {
+  final code = value?.trim() ?? '';
+  if (code.isEmpty) return 'Kod gerekli';
+  if (!_otpPattern.hasMatch(code)) return '$otpCodeLength haneli kodu gir';
+  return null;
+}
+
 String? validatePasswordConfirm(String? value, String password) {
   if (value == null || value.isEmpty) return 'Şifreyi tekrar gir';
   if (value != password) return 'Şifreler eşleşmiyor';

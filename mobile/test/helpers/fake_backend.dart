@@ -73,7 +73,7 @@ class FakeBackend {
     expenses.receipts = receipts;
     expenses.currentUserId = () => auth.currentUser?.id;
     auth = FakeAuthRepository(profiles, confirmEmail: confirmEmail)
-      .._accounts[testEmail] = (id: testUserId, password: testPassword);
+      .._accounts[testEmail] = FakeAccount(testUserId, testPassword);
     if (signedIn) {
       auth._current = const AppUser(id: testUserId, email: testEmail);
     }
@@ -160,10 +160,39 @@ class FakeAuthRepository implements AuthRepository {
   /// The next call fails with this, then it's cleared.
   AuthFailureKind? failNext;
 
-  final _accounts = <String, ({String id, String password})>{};
+  final _accounts = <String, FakeAccount>{};
   final _events = StreamController<AppUser?>.broadcast();
   AppUser? _current;
   int _nextId = 1;
+
+  /// How many sign-up and reset codes were "emailed".
+  int signupCodesSent = 0;
+  int resetCodesSent = 0;
+
+  /// Adds an account whose email isn't confirmed yet (signed up while
+  /// "Confirm email" was on, the code never entered).
+  void addUnconfirmed(String email, String password) {
+    final id = 'user-${_nextId++}';
+    _accounts[email] = FakeAccount(id, password, confirmed: false);
+    _profiles.rows[id] = const Profile(
+      displayName: 'Elif',
+      monthlyIncomeKurus: 0,
+    );
+  }
+
+  bool isConfirmed(String email) => _accounts[email]?.confirmed ?? false;
+
+  void _checkCode(String code) {
+    if (code != fakeOtpCode) {
+      throw const AuthFailure(AuthFailureKind.invalidCode);
+    }
+  }
+
+  AppUser _signInAs(String email) {
+    final user = AppUser(id: _accounts[email]!.id, email: email);
+    _setCurrent(user);
+    return user;
+  }
 
   void _maybeFail() {
     final kind = failNext;
@@ -193,9 +222,10 @@ class FakeAuthRepository implements AuthRepository {
     if (account == null || account.password != password) {
       throw const AuthFailure(AuthFailureKind.invalidCredentials);
     }
-    final user = AppUser(id: account.id, email: email);
-    _setCurrent(user);
-    return user;
+    if (!account.confirmed) {
+      throw const AuthFailure(AuthFailureKind.emailNotConfirmed);
+    }
+    return _signInAs(email);
   }
 
   @override
@@ -209,14 +239,14 @@ class FakeAuthRepository implements AuthRepository {
       throw const AuthFailure(AuthFailureKind.emailInUse);
     }
     final id = 'user-${_nextId++}';
-    _accounts[email] = (id: id, password: password);
+    _accounts[email] = FakeAccount(id, password, confirmed: !confirmEmail);
     // Like the 0002 trigger: the profile row comes with the account.
     _profiles.rows[id] = Profile(displayName: name, monthlyIncomeKurus: 0);
-    if (confirmEmail) return const SignUpResult(null);
-
-    final user = AppUser(id: id, email: email);
-    _setCurrent(user);
-    return SignUpResult(user);
+    if (confirmEmail) {
+      signupCodesSent++;
+      return const SignUpResult(null);
+    }
+    return SignUpResult(_signInAs(email));
   }
 
   @override
@@ -224,6 +254,64 @@ class FakeAuthRepository implements AuthRepository {
     _maybeFail();
     _setCurrent(null);
   }
+
+  @override
+  Future<AppUser> verifySignupCode({
+    required String email,
+    required String code,
+  }) async {
+    _maybeFail();
+    _checkCode(code);
+    _accounts[email]!.confirmed = true;
+    return _signInAs(email);
+  }
+
+  @override
+  Future<void> resendSignupCode(String email) async {
+    _maybeFail();
+    signupCodesSent++;
+  }
+
+  @override
+  Future<void> sendPasswordResetCode(String email) async {
+    _maybeFail();
+    // Like Supabase: no error for an unknown email, but nothing is sent.
+    if (_accounts.containsKey(email)) resetCodesSent++;
+  }
+
+  @override
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async {
+    _maybeFail();
+    _checkCode(code);
+    // Like Supabase: the recovery code signs in (and fires an auth event).
+    _signInAs(email);
+  }
+
+  @override
+  Future<AppUser> updatePassword(String password) async {
+    _maybeFail();
+    final user = _current!;
+    final account = _accounts[user.email]!;
+    if (account.password == password) {
+      throw const AuthFailure(AuthFailureKind.samePassword);
+    }
+    account.password = password;
+    return user;
+  }
+}
+
+/// The code every fake "email" contains.
+const fakeOtpCode = '123456';
+
+class FakeAccount {
+  FakeAccount(this.id, this.password, {this.confirmed = true});
+
+  final String id;
+  String password;
+  bool confirmed;
 }
 
 class FakeProfileRepository implements ProfileRepository {

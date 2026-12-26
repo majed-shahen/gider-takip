@@ -7,6 +7,15 @@ enum AuthFailureKind {
   emailInUse,
   weakPassword,
   emailNotConfirmed,
+
+  /// The 6-digit code is wrong or expired (Supabase can't tell which).
+  invalidCode,
+
+  /// The new password equals the current one (password reset).
+  samePassword,
+
+  /// The built-in Supabase mailer refused the address (no custom SMTP).
+  emailNotAuthorized,
   network,
   tooManyRequests,
   unknown,
@@ -54,4 +63,28 @@ abstract class AuthRepository {
   });
 
   Future<void> signOut();
+
+  /// Confirms a new account with the 6-digit code from the "Confirm signup"
+  /// email and signs it in.
+  Future<AppUser> verifySignupCode({
+    required String email,
+    required String code,
+  });
+
+  /// Sends a new sign-up code to an unconfirmed [email].
+  Future<void> resendSignupCode(String email);
+
+  /// Sends a password reset code. Succeeds whether or not [email] has an
+  /// account (Supabase doesn't reveal it).
+  Future<void> sendPasswordResetCode(String email);
+
+  /// Checks the reset code. On success there is a session (the user is
+  /// signed in), so the new password can be set with [updatePassword].
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  });
+
+  /// Sets the signed-in user's password and returns the user.
+  Future<AppUser> updatePassword(String password);
 }

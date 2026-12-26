@@ -30,9 +30,15 @@ class AuthNotifier extends Notifier<AppUser?> {
     return _newSession(repo.currentUser);
   }
 
+  /// True between a verified reset code and the new password (Şifremi
+  /// unuttum). Supabase is already signed in then, but the app must not
+  /// open Home before the password is changed, so auth events are ignored.
+  bool _recovering = false;
+
   /// Changes state only when a different user (or nobody) is signed in.
   /// Token refreshes repeat the same user and must not reset the data.
   void _setUser(AppUser? user) {
+    if (_recovering) return;
     if (user?.id == state?.id) return;
     state = _newSession(user);
   }
@@ -63,6 +69,54 @@ class AuthNotifier extends Notifier<AppUser?> {
   Future<void> signOut() async {
     await _repo.signOut();
     _setUser(null);
+  }
+
+  /// Confirms the account with the emailed code and signs in.
+  Future<void> verifySignupCode({
+    required String email,
+    required String code,
+  }) async {
+    _setUser(await _repo.verifySignupCode(email: email, code: code));
+  }
+
+  Future<void> resendSignupCode(String email) => _repo.resendSignupCode(email);
+
+  Future<void> sendPasswordResetCode(String email) =>
+      _repo.sendPasswordResetCode(email);
+
+  /// Step 2 of Şifremi unuttum. Holds the sign-in until [setNewPassword].
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async {
+    _recovering = true;
+    try {
+      await _repo.verifyRecoveryCode(email: email, code: code);
+    } catch (_) {
+      _recovering = false;
+      rethrow;
+    }
+  }
+
+  /// Step 3: sets the password, then signs in for real (→ Home). On error
+  /// the hold stays, so the user can try another password.
+  Future<void> setNewPassword(String password) async {
+    final user = await _repo.updatePassword(password);
+    _recovering = false;
+    _setUser(user);
+  }
+
+  /// Leaving Şifremi unuttum after the code was verified: drops the
+  /// half-finished session so nobody is signed in without a new password.
+  Future<void> cancelRecovery() async {
+    if (!_recovering) return;
+    _recovering = false;
+    try {
+      await _repo.signOut();
+    } on AuthFailure {
+      // Offline: the stored session stays and signs in on the next start,
+      // which is acceptable (the code proved the email belongs to them).
+    }
   }
 
   /// Starts a new session for the same user, so every data provider (they

@@ -34,6 +34,13 @@ void main() {
     expect(validateName('Majed'), isNull);
   });
 
+  test('validateOtpCode wants exactly 6 digits', () {
+    expect(validateOtpCode(''), 'Kod gerekli');
+    expect(validateOtpCode('12345'), '6 haneli kodu gir');
+    expect(validateOtpCode('12345a'), '6 haneli kodu gir');
+    expect(validateOtpCode(' 123456 '), isNull);
+  });
+
   test('trUpper uses Turkish rules', () {
     expect(trUpper('ilker'), 'İLKER');
     expect(trUpper('ışık'), 'IŞIK');

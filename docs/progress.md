@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 16 December 2026
+Last updated: 26 December 2026
 
 ## Done (tasks 1–37)
 
@@ -49,6 +49,7 @@ All screens follow `docs/design/`. Money is stored as integer kuruş everywhere.
 | 37 | Review fixes + delete / edit expenses | — (not committed) | **Ö1:** a bank SMS without a date in its text now has a fingerprint with the **day** (and no bank), so the inbox, the live SMS and a paste (no sender → "Banka") give one candidate; Ziraat (date in the text) keeps the minute. Two identical purchases on one day from such a bank count once (the second can be added in Gider Ekle). **Ö2:** `core/providers/today_provider.dart`: `todayProvider` (date only; changes only on a new day) and `currentMonthProvider`, refreshed by a timer just after midnight and on every resume (`todayRefreshProvider`, kept alive by App; the clock is injectable for tests). Home, Bütçe, Faturalar (statuses, "Kira yarın"), Geçmiş (Bugün/Dün, the month total), Rapor (default month, › limit), Ortak Ev (this month's totals) and the expense list use it; a new day that makes rent etc. due records it while the app stays open. **Ö3:** a failed AI report (`model_failed` / `model_timeout`) gives its run back (`refund_ai_report_run`), so only reports that worked count toward the 3 a day; at most 6 attempts a day in total, and a saved report can't be refunded. **Delete / edit:** tapping a non-receipt row (Geçmiş, Home) opens an expense detail sheet: personal manual or bank → **Düzenle** (Gider Ekle in edit mode: amount, category, title, date; "Gider güncellendi") and **Sil**; a personal receipt → Sil from the Fiş detail (a trash icon; the receipt, its items and photo go; with an Ortak side only my side goes and the group keeps its part); a group expense → Sil for the payer only ("Grup bakiyeleri değişecek."), others see no button; a paid bill → "Faturalar'dan 'Geri al' ile geri alabilirsin."; a recurring expense → "Tekrarlanan gider. Durdurmak için Faturalar > Her ay otomatik.". **"Silindi · Geri al"** only for a plain personal (manual / bank) expense (saved again with a new id); receipt and group deletes show "Silindi." without undo. The server enforces the rules (`delete_expense`). **Large amount:** over ₺20.000 (`core/utils/amount_check.dart`) Gider Ekle (add and edit), Tarama Sonucu, Faturayı kontrol et and BankAlert's Kaydet ask "Tutarı kontrol et" (Düzelt / Kaydet; a warning, not a block). **Docs:** database.md Decision 5 (no card digits, plain fingerprint) and the new functions, the 0005 comment in scan-receipt. **Database** `0018_expense_delete_ai_refund.sql`: `delete_expense()`, `ai_report_runs.refunded_at`, `refund_ai_report_run()`, `claim_ai_report_run` / `save_ai_report` replaced; `rls_check.sql` 14 new checks (117). Deno: 20 passing in monthly-report (5 new). Tests: 33 new (538 in total). |
 | — | UI text cleanup (by Antigravity) | — (not committed) | TDK spelling, unified terms (Kurucu, Tekrarlanan gider, Ortak Ev, Alacağın/Borcun…). |
 | 46 | Security fixes: database + `scan-receipt` | — (not committed) | Findings of [`docs/security-audit.md`](security-audit.md) (status of all 22 there): 12 fixed, 2 partly, 8 deferred, no false positives. `0026_security_fixes.sql`: money rows are written only by functions that check the caller. No direct `settlements`, `receipt_items` or `receipt_scans` writes; an expense's receipt / bill / recurring links are fixed; a bill's paid state changes only through Öde / Geri al, and a paid bill can't be deleted; group functions lock the group before the membership check; removing a member changes the invite code. `mark_bill_paid`, `undo_bill_paid`, `save_receipt` and `delete_expense` became security definer with the RLS checks written out. **New behavior:** a group bill paid by the person who added it waits for the others' approval. `scan-receipt`: the scan is counted before Gemini is asked; split into `handler.ts` / `db.ts` with tests. No app change, no new APK. `rls_check.sql` 170 → **192**, run on a local Postgres 17 with stand-ins for Supabase Auth and Storage; 593 Flutter and 84 Deno tests pass. |
+| 48 | Email verification + password reset with a 6-digit code | — (not committed) | "Confirm email" was off, so a fake address could sign up. **E-postanı doğrula** (`verify_email_screen.dart`): after Kayıt ol, and from Giriş when the email isn't confirmed (a fresh code is sent first); `verifyOTP` type signup → Home; "Kodu tekrar gönder" with a 60 s countdown (`ResendCodeButton`). **Şifremi unuttum** (`forgot_password_screen.dart`, replaces "Yakında"): e-posta → code (`verifyOTP` type recovery) → new password (`updateUser`) → Home. The recovery code already signs Supabase in, so `AuthNotifier` holds auth events until the new password is saved; Back after the code signs out. New `AuthFailureKind`s: invalidCode (`otp_expired`; Supabase gives the same code for wrong and expired), samePassword, emailNotAuthorized (built-in mailer). Dashboard, templates, SMTP and existing users: [`docs/email-auth-setup.md`](email-auth-setup.md). No migration, no new package. |
 
 ## Not done yet
 
@@ -267,6 +268,11 @@ the app's camera takes full-size photos. No more prompt changes for now.
 Phase 3 (Ortak Ev) is done in the app. Its open items are listed under "Not done yet → Ortak Ev".
 Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 
+000000. **Task 48:** follow [`docs/email-auth-setup.md`](email-auth-setup.md) in order: 1) custom
+   SMTP (Resend or Gmail), 2) Confirm email on, OTP length 6, expiry 900 s, 3) the two Turkish
+   templates, 4) run the read-only query and delete fake accounts by hand. Then build and install the
+   APK and do the checks in its section 6.
+
 00000. **Task 46 (after 0025):** 1) run `0026_security_fixes.sql` in the SQL editor. 2) Right after
    it, from the repo root: `npx.cmd supabase@3.4.0 functions deploy scan-receipt --use-api` (until
    then the old function scans without counting toward the daily limit). 3) Run `rls_check.sql`
@@ -360,6 +366,12 @@ Phase 4 (bank SMS) has started with task 34; task 35 adds phone notifications.
 
 Built and covered by automated tests, but **not yet fully tested on a real phone / the real
 database**. Check each before the demo:
+
+- **Email code (task 48):** after the SMTP setup, a code reaches an address outside the
+  Supabase team (and not in spam); a wrong code shows the message; "Kodu tekrar gönder" after
+  60 s and the old code fails; unconfirmed login → new code; Şifremi unuttum end to end, then
+  the old password fails; killing the app on the "Yeni şifre" step (known limit: the next
+  start is signed in, because the code already proved the email).
 
 - **Approval (task 44b):** 0024 run, `rls_check.sql` 155 → 166; two accounts: A adds an Ortak
   expense → B sees "Onay bekleyenler", the red badge and (after reopening the app) the

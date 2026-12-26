@@ -57,6 +57,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             password: _passwordController.text,
           );
     } on AuthFailure catch (failure) {
+      if (failure.kind == AuthFailureKind.emailNotConfirmed) {
+        return _openVerifyEmail();
+      }
       if (!mounted) return;
       setState(() => _submitting = false);
       showAuthMessage(context, authErrorMessage(failure.kind));
@@ -65,6 +68,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
     // go() replaces the whole stack, so Back cannot return to Giriş.
     context.go(AppRoutes.home);
+  }
+
+  /// The account exists but the email isn't confirmed: send a fresh code
+  /// (the first one may have expired) and open E-postanı doğrula.
+  Future<void> _openVerifyEmail() async {
+    final email = _emailController.text.trim();
+    try {
+      await ref.read(authProvider.notifier).resendSignupCode(email);
+    } on AuthFailure catch (failure) {
+      // Too many requests = a code went out a moment ago; use that one.
+      if (failure.kind != AuthFailureKind.tooManyRequests) {
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        showAuthMessage(context, authErrorMessage(failure.kind));
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    context.push(AppRoutes.verifyEmailPath(email));
   }
 
   @override
@@ -110,7 +133,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => showComingSoon(context),
+              onPressed: () => context.push(
+                AppRoutes.forgotPasswordPath(_emailController.text.trim()),
+              ),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 textStyle: AppTextStyles.link,

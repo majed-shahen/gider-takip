@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_icon_button.dart';
+import '../../../../core/widgets/labeled_text_field.dart';
+import '../../data/auth_validators.dart';
 
-/// Shared layout of Giriş and Kayıt: back button, title, subtitle, the form,
-/// and a footer link pinned to the bottom (it scrolls on small screens).
+/// Shared layout of the auth screens (Giriş, Kayıt, E-postanı doğrula,
+/// Şifremi unuttum): back button, title, subtitle, the form, and a footer
+/// link pinned to the bottom (it scrolls on small screens).
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
@@ -143,6 +149,109 @@ class AuthFooterLink extends StatelessWidget {
           child: Text(action),
         ),
       ],
+    );
+  }
+}
+
+/// The 6-digit code field of E-postanı doğrula and Şifremi unuttum.
+class AuthCodeField extends StatelessWidget {
+  const AuthCodeField({
+    super.key,
+    required this.controller,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    return LabeledTextField(
+      label: 'Doğrulama kodu',
+      controller: controller,
+      hint: '$otpCodeLength haneli kod',
+      validator: validateOtpCode,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(otpCodeLength),
+      ],
+      onSubmitted: (_) => onSubmitted(),
+    );
+  }
+}
+
+/// "Kodu tekrar gönder", disabled with a countdown for [cooldown] after each
+/// send (Supabase allows one email per user per 60 s). It starts counting
+/// right away, because the screen opens just after a code was sent.
+class ResendCodeButton extends StatefulWidget {
+  const ResendCodeButton({
+    super.key,
+    required this.onResend,
+    this.cooldown = const Duration(seconds: 60),
+  });
+
+  /// Sends a new code; returns whether it was sent (the caller shows errors).
+  final Future<bool> Function() onResend;
+  final Duration cooldown;
+
+  @override
+  State<ResendCodeButton> createState() => _ResendCodeButtonState();
+}
+
+class _ResendCodeButtonState extends State<ResendCodeButton> {
+  Timer? _timer;
+  int _secondsLeft = 0;
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCooldown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    _secondsLeft = widget.cooldown.inSeconds;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _secondsLeft--);
+      if (_secondsLeft <= 0) timer.cancel();
+    });
+  }
+
+  Future<void> _resend() async {
+    setState(() => _sending = true);
+    final sent = await widget.onResend();
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (sent) _startCooldown();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = _secondsLeft > 0;
+    // 59 → "0:59"
+    final seconds = (_secondsLeft % 60).toString().padLeft(2, '0');
+    return Center(
+      child: TextButton(
+        onPressed: waiting || _sending ? null : _resend,
+        style: TextButton.styleFrom(textStyle: AppTextStyles.link),
+        child: Text(
+          waiting
+              ? 'Tekrar gönder (${_secondsLeft ~/ 60}:$seconds)'
+              : 'Kodu tekrar gönder',
+        ),
+      ),
     );
   }
 }

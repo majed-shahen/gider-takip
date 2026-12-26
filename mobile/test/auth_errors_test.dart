@@ -47,6 +47,26 @@ void main() {
       );
       expect(
         kindOf(
+          const AuthApiException(
+            'Token has expired or is invalid',
+            statusCode: '403',
+            code: 'otp_expired',
+          ),
+        ),
+        AuthFailureKind.invalidCode,
+      );
+      expect(
+        kindOf(const AuthApiException('same', code: 'same_password')),
+        AuthFailureKind.samePassword,
+      );
+      expect(
+        kindOf(
+          const AuthApiException('no', code: 'email_address_not_authorized'),
+        ),
+        AuthFailureKind.emailNotAuthorized,
+      );
+      expect(
+        kindOf(
           const AuthApiException('slow down', code: 'over_request_rate_limit'),
         ),
         AuthFailureKind.tooManyRequests,

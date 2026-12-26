@@ -4,6 +4,17 @@ abstract final class AppRoutes {
   static const onboarding = '/onboarding';
   static const login = '/login';
   static const register = '/register';
+  static const verifyEmail = '/verify-email';
+  static const forgotPassword = '/forgot-password';
+
+  /// E-postanı doğrula for [email] (task 48).
+  static String verifyEmailPath(String email) =>
+      '$verifyEmail?email=${Uri.encodeQueryComponent(email)}';
+
+  /// Şifremi unuttum, with [email] typed in when Giriş had one.
+  static String forgotPasswordPath(String email) => email.isEmpty
+      ? forgotPassword
+      : '$forgotPassword?email=${Uri.encodeQueryComponent(email)}';
 
   // Tabs shown with the bottom navigation bar.
   static const home = '/home';

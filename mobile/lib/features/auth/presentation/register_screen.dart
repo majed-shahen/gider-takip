@@ -67,10 +67,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
     if (!mounted) return;
     if (result.needsEmailConfirmation) {
-      // "Confirm email" is on in Supabase: no session until the link in the
-      // email is clicked. Then the user signs in on Giriş.
-      showAuthMessage(context, confirmEmailMessage);
-      context.go(AppRoutes.login);
+      // "Confirm email" is on in Supabase: no session until the 6-digit
+      // code from the email is entered. Back from there goes to Giriş.
+      context.go(AppRoutes.verifyEmailPath(_emailController.text.trim()));
       return;
     }
     context.go(AppRoutes.home);

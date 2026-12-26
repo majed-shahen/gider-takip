@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/auth/presentation/verify_email_screen.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/bank/presentation/bank_alert_screen.dart';
 import '../../features/bills/presentation/bills_screen.dart';
@@ -32,6 +34,8 @@ const _signedOutRoutes = {
   AppRoutes.onboarding,
   AppRoutes.login,
   AppRoutes.register,
+  AppRoutes.verifyEmail,
+  AppRoutes.forgotPassword,
 };
 
 /// Fades the page in instead of the platform slide, e.g. splash → Onboarding
@@ -87,6 +91,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.register,
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.verifyEmail,
+        builder: (context, state) =>
+            VerifyEmailScreen(email: state.uri.queryParameters['email'] ?? ''),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        builder: (context, state) => ForgotPasswordScreen(
+          initialEmail: state.uri.queryParameters['email'],
+        ),
       ),
 
       // The four tabs. indexedStack keeps each tab's state when switching.

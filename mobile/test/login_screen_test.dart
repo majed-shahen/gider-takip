@@ -75,14 +75,10 @@ void main() {
     expect(router.canPop(), isFalse);
   });
 
-  testWidgets('Google and "Şifremi unuttum" show "Yakında"', (tester) async {
+  testWidgets('Google shows "Yakında"', (tester) async {
     await openLogin(tester);
 
     await tester.tap(find.text('Google ile devam et'));
-    await tester.pump();
-    expect(find.text('Yakında'), findsOneWidget);
-
-    await tester.tap(find.text('Şifremi unuttum'));
     await tester.pump();
     expect(find.text('Yakında'), findsOneWidget);
   });
@@ -194,28 +190,6 @@ void main() {
         ),
         findsOneWidget,
       );
-    });
-
-    testWidgets('"Confirm email" on: message and back to Login', (
-      tester,
-    ) async {
-      await pumpApp(
-        tester,
-        backend: FakeBackend(signedIn: false, confirmEmail: true),
-      );
-      await tester.tap(find.text('Zaten hesabım var'));
-      await tester.pumpAndSettle();
-
-      await register(tester, email: 'elif@mail.com');
-
-      expect(
-        find.text(
-          'Hesabın oluşturuldu. E-postana gelen bağlantıya tıkla, sonra giriş yap.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Tekrar hoş geldin'), findsOneWidget);
-      expect(find.text('Son harcamalar'), findsNothing);
     });
   });
 

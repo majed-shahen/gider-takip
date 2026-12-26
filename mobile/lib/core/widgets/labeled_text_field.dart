@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -18,6 +19,7 @@ class LabeledTextField extends StatefulWidget {
     this.autofillHints,
     this.isPassword = false,
     this.onSubmitted,
+    this.inputFormatters,
   });
 
   final String label;
@@ -30,6 +32,9 @@ class LabeledTextField extends StatefulWidget {
   final Iterable<String>? autofillHints;
   final bool isPassword;
   final ValueChanged<String>? onSubmitted;
+
+  /// E.g. digits only and at most 6 for a verification code.
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<LabeledTextField> createState() => _LabeledTextFieldState();
@@ -56,6 +61,7 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
           autocorrect: !widget.isPassword,
           enableSuggestions: !widget.isPassword,
           onFieldSubmitted: widget.onSubmitted,
+          inputFormatters: widget.inputFormatters,
           style: AppTextStyles.body,
           decoration: InputDecoration(
             hintText: widget.hint,

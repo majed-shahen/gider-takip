@@ -81,6 +81,56 @@ class SupabaseAuthRepository implements AuthRepository {
     }
   }
 
+  @override
+  Future<AppUser> verifySignupCode({
+    required String email,
+    required String code,
+  }) => _run(() async {
+    final response = await _auth.verifyOTP(
+      email: email,
+      token: code,
+      type: OtpType.signup,
+    );
+    final user = _toAppUser(response.user);
+    if (user == null) throw const AuthFailure(AuthFailureKind.unknown);
+    return user;
+  });
+
+  @override
+  Future<void> resendSignupCode(String email) =>
+      _run(() => _auth.resend(email: email, type: OtpType.signup));
+
+  @override
+  Future<void> sendPasswordResetCode(String email) =>
+      _run(() => _auth.resetPasswordForEmail(email));
+
+  @override
+  Future<void> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) => _run(
+    () => _auth.verifyOTP(email: email, token: code, type: OtpType.recovery),
+  );
+
+  @override
+  Future<AppUser> updatePassword(String password) => _run(() async {
+    final response = await _auth.updateUser(UserAttributes(password: password));
+    final user = _toAppUser(response.user);
+    if (user == null) throw const AuthFailure(AuthFailureKind.unknown);
+    return user;
+  });
+
+  /// Runs [action] and turns any error into an [AuthFailure].
+  Future<T> _run<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } catch (error, stack) {
+      // The real cause, before it becomes a Turkish message (debug only).
+      logError('SupabaseAuthRepository', error, stack);
+      throw mapAuthError(error);
+    }
+  }
+
   static AppUser? _toAppUser(User? user) =>
       user == null ? null : AppUser(id: user.id, email: user.email ?? '');
 }
@@ -114,6 +164,13 @@ AuthFailure mapAuthError(Object error) {
         return const AuthFailure(AuthFailureKind.weakPassword);
       case 'email_not_confirmed':
         return const AuthFailure(AuthFailureKind.emailNotConfirmed);
+      // Supabase answers a wrong code and an expired code the same way.
+      case 'otp_expired':
+        return const AuthFailure(AuthFailureKind.invalidCode);
+      case 'same_password':
+        return const AuthFailure(AuthFailureKind.samePassword);
+      case 'email_address_not_authorized':
+        return const AuthFailure(AuthFailureKind.emailNotAuthorized);
       case 'over_request_rate_limit':
       case 'over_email_send_rate_limit':
         return const AuthFailure(AuthFailureKind.tooManyRequests);
