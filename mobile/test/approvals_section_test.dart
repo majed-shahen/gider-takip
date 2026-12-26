@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/models/expense.dart';
+import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/groups/data/approval.dart';
 
 import 'helpers/fake_backend.dart';
@@ -13,6 +15,7 @@ void main() {
     ApprovalDirection direction = ApprovalDirection.incoming,
     ApprovalState state = ApprovalState.pending,
     String? reason,
+    String? billId,
   }) => ApprovalItem(
     direction: direction,
     kind: ApprovalKind.expense,
@@ -25,6 +28,7 @@ void main() {
     state: state,
     date: DateTime(2026, 12, 12),
     rejectReason: reason,
+    billId: billId,
   );
 
   Future<FakeBackend> open(
@@ -94,5 +98,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.groups.resubmitted, ['e1']);
     expect(find.text('Reddedilenler'), findsNothing);
+  });
+
+  testWidgets('task 50: a rejected bill I paid: Ödemeyi geri al', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final backend = FakeBackend();
+    backend.bills.groupBills.add(
+      Bill(
+        id: 'b1',
+        type: BillType.su,
+        amountKurus: 30000,
+        dueDate: DateTime(now.year, now.month, now.day),
+        owner: ExpenseOwner.shared,
+        groupId: 'group-kuzeykent',
+        paidAt: now,
+        paidBy: testUserId,
+      ),
+    );
+    backend.groups.approvals[testUserId] = [
+      item(
+        direction: ApprovalDirection.outgoing,
+        state: ApprovalState.rejected,
+        billId: 'b1',
+      ),
+    ];
+    await pumpApp(tester, backend: backend);
+    await openOrtakEv(tester);
+
+    // Sil is refused for a bill's expense, so it isn't offered.
+    expect(find.text('Sil'), findsNothing);
+    await tester.tap(find.text('Ödemeyi geri al'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Geri al'));
+    await tester.pumpAndSettle();
+    expect(backend.bills.groupBills.single.isPaid, isFalse);
+    expect(find.text('Ödeme geri alındı'), findsOneWidget);
   });
 }

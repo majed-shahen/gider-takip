@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0026). The last statement shows a table:
+-- run it once (after migrations 0001–0027). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -2801,6 +2801,33 @@ begin
     res := res || jsonb_build_array(jsonb_build_array(
       'SEC-02: a bill paid by the person who added it waits for the others (A|B|C|B net|B net after B approves)',
       'approved|pending|pending|0|-1000', coalesce(v, 'NULL')));
+
+    -- 0027: C rejects it. A sees the rejected row with the bill's id; B
+    -- (not the payer) can't undo; A can (expense gone, bill unpaid). Then A
+    -- pays again, so the cases below still have a paid bill.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_c, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      perform public.respond_approval('expense', v_se, false, 'TEST hayır');
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      select string_agg(x.approval || ':' || (x.bill_id = v_sbill)::text, ',') into v
+      from public.my_approvals() x where x.id = v_se and x.direction = 'outgoing';
+      begin
+        perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+        perform public.undo_bill_paid(v_sbill);
+        v := v || '|allowed';
+      exception when others then v := v || '|' || sqlerrm;
+      end;
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      perform public.undo_bill_paid(v_sbill);
+      select v || '|' || count(*)::text into v from public.expenses e where e.bill_id = v_sbill;
+      select v || '|' || (b.paid_at is null)::text into v from public.bills b where b.id = v_sbill;
+      v_se := public.mark_bill_paid(v_sbill, 'TEST Elektrik 9', null);
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Task 50: the payer undoes a rejected self-paid bill (A sees|B undo|expenses|unpaid)',
+      'rejected:true|only_payer_can_undo|0|true', coalesce(v, 'NULL')));
 
     -- B points an own group expense at A's private receipt (group members can
     -- read a linked receipt), then at A's bill and rent.

@@ -16,6 +16,7 @@ import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/saved_switch.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../groups/data/approval.dart';
 import '../../groups/data/group.dart';
 import '../../groups/presentation/widgets/payer_picker.dart';
 import '../../groups/providers/groups_providers.dart';
@@ -29,6 +30,7 @@ import 'widgets/add_bill_sheet.dart';
 import 'widgets/mark_paid_sheet.dart';
 import 'widgets/recurring_detail_sheet.dart';
 import 'widgets/reminder_card.dart';
+import 'widgets/undo_bill_payment.dart';
 import '../../../core/widgets/scroll_into_view.dart';
 import '../../../core/providers/today_provider.dart';
 
@@ -57,6 +59,10 @@ class BillsScreen extends ConsumerWidget {
     final groups = ref.watch(myGroupsProvider).value ?? const [];
     final me = ref.watch(authProvider)?.id;
     final today = ref.watch(todayProvider);
+    // Group bills I paid that still wait or were rejected (task 50).
+    final undoable = undoableBillIds(
+      ref.watch(approvalsProvider).value ?? const [],
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -75,6 +81,8 @@ class BillsScreen extends ConsumerWidget {
               onRetry: () => reloadExpenses(ref),
               builder: (context) => _buildContent(
                 context,
+                ref,
+                undoable: undoable,
                 bills: billsState.requireValue,
                 recurring: recurringState.requireValue,
                 expenses: expensesState.requireValue,
@@ -90,7 +98,9 @@ class BillsScreen extends ConsumerWidget {
   }
 
   Widget _buildContent(
-    BuildContext context, {
+    BuildContext context,
+    WidgetRef ref, {
+    required Set<String> undoable,
     required List<Bill> bills,
     required List<RecurringExpense> recurring,
     required List<Expense> expenses,
@@ -135,7 +145,9 @@ class BillsScreen extends ConsumerWidget {
             for (final (i, bill) in bills.indexed)
               _billRow(
                 context,
+                ref,
                 bill,
+                undoable: undoable.contains(bill.id),
                 today: today,
                 groups: groups,
                 me: me,
@@ -224,7 +236,9 @@ class BillsScreen extends ConsumerWidget {
 
   ExpenseListTile _billRow(
     BuildContext context,
+    WidgetRef ref,
     Bill bill, {
+    required bool undoable,
     required DateTime today,
     required List<GroupDetails> groups,
     required String? me,
@@ -266,10 +280,13 @@ class BillsScreen extends ConsumerWidget {
       captionColor: dueStatusColor(status.kind),
       verticalPadding: _rowPadding,
       showDivider: showDivider,
-      // Paid bills have nothing to do yet.
-      onTap: bill.isPaid
-          ? null
-          : () => showMarkPaidSheet(context, bill, group: group),
+      // A paid bill can only be undone while the others haven't all
+      // approved it (task 50); after that, nothing to do.
+      onTap: !bill.isPaid
+          ? () => showMarkPaidSheet(context, bill, group: group)
+          : undoable
+          ? () => confirmUndoBillPayment(context, ref, bill.id)
+          : null,
     );
   }
 

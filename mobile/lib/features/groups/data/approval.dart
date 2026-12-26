@@ -34,6 +34,7 @@ class ApprovalItem {
     required this.date,
     this.receiptId,
     this.rejectReason,
+    this.billId,
   });
 
   final ApprovalDirection direction;
@@ -60,6 +61,17 @@ class ApprovalItem {
   /// A receipt's id: tapping opens its items.
   final String? receiptId;
   final String? rejectReason;
+
+  /// The bill this expense paid (0027), else null.
+  final String? billId;
+
+  /// A bill I paid whose expense waits for, or was rejected by, someone
+  /// else: I can undo the payment (task 50).
+  bool get isUndoableBill =>
+      billId != null &&
+      direction == ApprovalDirection.outgoing &&
+      kind == ApprovalKind.expense &&
+      state != ApprovalState.approved;
 
   /// Waiting for my Onayla / Reddet.
   bool get isMineToAnswer =>
@@ -89,7 +101,14 @@ ApprovalItem approvalFromRow(Map<String, dynamic> row) => ApprovalItem(
   date: DateTime.parse(row['line_date'] as String).toLocal(),
   receiptId: row['receipt_id'] as String?,
   rejectReason: row['reject_reason'] as String?,
+  billId: row['bill_id'] as String?,
 );
+
+/// The bills whose payment I can undo: see [ApprovalItem.isUndoableBill].
+Set<String> undoableBillIds(Iterable<ApprovalItem> items) => {
+  for (final i in items)
+    if (i.isUndoableBill) i.billId!,
+};
 
 /// The keys of the parts waiting for my answer that weren't in [shown]
 /// (the last notification). Empty: nothing new to notify about.

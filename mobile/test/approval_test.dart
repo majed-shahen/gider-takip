@@ -40,6 +40,30 @@ void main() {
     expect(rejected.isRejectedOutgoing, isTrue);
   });
 
+  test('task 50: a bill I paid can be undone while not approved', () {
+    Map<String, dynamic> bill(String direction, String approval) => {
+      ...row(direction: direction, approval: approval),
+      'bill_id': 'b1',
+    };
+    expect(approvalFromRow(bill('outgoing', 'rejected')).billId, 'b1');
+    expect(approvalFromRow(row()).billId, isNull);
+    expect(
+      undoableBillIds([
+        approvalFromRow(bill('outgoing', 'rejected')),
+        approvalFromRow(bill('outgoing', 'pending')),
+      ]),
+      {'b1'},
+    );
+    // Someone else's bill waiting for me, or not a bill: nothing to undo.
+    expect(
+      undoableBillIds([
+        approvalFromRow(bill('incoming', 'pending')),
+        approvalFromRow(row(direction: 'outgoing', approval: 'rejected')),
+      ]),
+      isEmpty,
+    );
+  });
+
   test('notify only for parts not shown before', () {
     final items = [
       approvalFromRow(row(id: 'e1')),

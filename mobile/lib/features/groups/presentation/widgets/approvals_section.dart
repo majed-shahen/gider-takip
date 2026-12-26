@@ -10,6 +10,7 @@ import '../../../../core/widgets/scroll_into_view.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/save_button.dart';
+import '../../../bills/presentation/widgets/undo_bill_payment.dart';
 import '../../../expenses/providers/expenses_provider.dart';
 import '../../data/approval.dart';
 import '../../data/group.dart';
@@ -18,7 +19,8 @@ import '../../providers/groups_providers.dart';
 
 /// Task 44b, at the top of Ortak Ev: "Onay bekleyenler" (Onayla / Reddet)
 /// and "Reddedilenler" (what I entered and someone rejected: Tekrar gönder
-/// / Sil, or the ledger line to edit). Nothing when both are empty.
+/// / Sil — "Ödemeyi geri al" for a bill I paid — or the ledger line to
+/// edit). Nothing when both are empty.
 class ApprovalsSection extends ConsumerWidget {
   const ApprovalsSection({super.key, required this.groups, this.highlightKey});
 
@@ -157,6 +159,18 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
         .deleteById(_item.id, group: true, receiptId: _item.receiptId),
   );
 
+  /// A bill I paid (task 50): its expense can't be deleted with Sil, but
+  /// the payment can be undone.
+  Future<void> _undoBill() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await confirmUndoBillPayment(context, ref, _item.billId!);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _open() {
     final receipt = _item.receiptId;
     if (receipt != null) {
@@ -246,11 +260,12 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
         TextButton(onPressed: _open, child: const Text('Defterde düzenle')),
       ];
     }
+    final isBill = _item.billId != null;
     return [
       TextButton(
-        onPressed: _busy ? null : _delete,
+        onPressed: _busy ? null : (isBill ? _undoBill : _delete),
         style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-        child: const Text('Sil'),
+        child: Text(isBill ? 'Ödemeyi geri al' : 'Sil'),
       ),
       FilledButton(
         onPressed: _busy
