@@ -6,6 +6,7 @@ import '../../../../core/utils/date_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/save_button.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Shop name and date of a receipt, as edited in the "Fiş bilgileri" sheet.
 typedef ReceiptInfo = ({String merchant, DateTime? date});
@@ -91,27 +92,32 @@ class _ReceiptInfoSheetState extends State<ReceiptInfoSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Fiş bilgileri', style: AppTextStyles.sectionTitle),
+          Text(
+            context.l10n.receiptInfoTitle,
+            style: AppTextStyles.sectionTitle,
+          ),
           const SizedBox(height: 16),
           LabeledSection(
-            label: 'Mağaza',
+            label: context.l10n.receiptShop,
             gap: 6,
             child: TextField(
               controller: _merchant,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(hintText: 'Örn. ŞOK Market'),
+              decoration: InputDecoration(
+                hintText: context.l10n.receiptShopHint,
+              ),
               onChanged: (_) => setState(() {}),
             ),
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Tarih',
+            label: context.l10n.commonDate,
             gap: 6,
             child: TextField(
               controller: _dateText,
               readOnly: true,
-              decoration: const InputDecoration(
-                hintText: 'Fişte tarih yok: bugün kaydedilir',
+              decoration: InputDecoration(
+                hintText: context.l10n.receiptNoDateHint,
               ),
               onTap: _pickDate,
             ),

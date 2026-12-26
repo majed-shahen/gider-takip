@@ -7,6 +7,7 @@ import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/icon_tile.dart';
 import '../../data/bank_transaction.dart';
 import 'bank_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// One detected purchase on BankAlert: merchant, amount, "8 Aralık 15:58 ·
 /// Ziraat Bankası", the suggested category, and Kaydet / Yoksay. An
@@ -50,7 +51,7 @@ class BankTxCard extends StatelessWidget {
                         style: AppTextStyles.small,
                       ),
                       Text(
-                        'Önerilen: ${category.label}',
+                        context.l10n.bankSuggested(category.label),
                         style: AppTextStyles.small,
                       ),
                     ],
@@ -72,14 +73,14 @@ class BankTxCard extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: busy ? null : onIgnore,
-                    child: const Text('Yok say'),
+                    child: Text(context.l10n.bankIgnore),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
                     onPressed: busy ? null : onSave,
-                    child: const Text('Kaydet'),
+                    child: Text(context.l10n.commonSave),
                   ),
                 ),
               ],
@@ -107,12 +108,12 @@ class _OnlineCodeNote extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Online ödeme (onay kodu)',
+            context.l10n.bankOnlineCode,
             style: AppTextStyles.label.copyWith(color: AppColors.warningText),
           ),
           const SizedBox(height: 2),
           Text(
-            'Ödeme tamamlanmamış olabilir; kesinleştiyse kaydet.',
+            context.l10n.bankOnlineCodeInfo,
             style: AppTextStyles.small.copyWith(
               color: AppColors.warningTextStrong,
             ),

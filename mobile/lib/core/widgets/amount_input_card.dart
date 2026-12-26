@@ -81,6 +81,8 @@ class _AmountInputCardState extends State<AmountInputCard> {
         if (digit != null) {
           entry = entry.typeDigit(digit);
         } else if (char == ',' || char == '.') {
+          // Both marks, whatever the language: the keyboard decides which
+          // one it shows. Thousands are never typed (they are added).
           entry = entry.typeSeparator();
         }
       }
@@ -224,7 +226,7 @@ class _AmountDisplay extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(',', style: commaStyle),
+                Text(decimalSeparator, style: commaStyle),
                 if (!kurusEmpty)
                   Text(
                     entry.kurusDigits,

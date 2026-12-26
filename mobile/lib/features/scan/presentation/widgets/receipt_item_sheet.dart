@@ -10,6 +10,7 @@ import '../../../../core/widgets/labeled_section.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../data/scanned_receipt.dart';
 import '../../../categories/presentation/widgets/category_picker.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// What the item sheet returns (null: closed without a change).
 sealed class ItemSheetResult {
@@ -96,23 +97,30 @@ class _ReceiptItemSheetState extends State<ReceiptItemSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.item == null ? 'Ürün ekle' : 'Ürünü düzenle',
+            widget.item == null
+                ? context.l10n.receiptAddItem
+                : context.l10n.receiptEditItem,
             style: AppTextStyles.sectionTitle,
           ),
           const SizedBox(height: 16),
           LabeledSection(
-            label: 'Ürün adı',
+            label: context.l10n.receiptItemName,
             gap: 6,
             child: TextField(
               controller: _name,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'Örn. Süt 1L'),
+              decoration: InputDecoration(
+                hintText: context.l10n.receiptItemNameHint,
+              ),
               onChanged: (_) => setState(() {}),
             ),
           ),
           if (rawName != null && rawName.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Fişte: $rawName', style: AppTextStyles.small),
+            Text(
+              context.l10n.receiptOnPaper(rawName),
+              style: AppTextStyles.small,
+            ),
           ],
           const SizedBox(height: AppSpacing.sectionGap),
           AmountInputCard(
@@ -121,7 +129,7 @@ class _ReceiptItemSheetState extends State<ReceiptItemSheet> {
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Kategori',
+            label: context.l10n.commonCategory,
             child: CategoryPicker(
               choices: ExpenseCategory.builtIns,
               selected: _category,
@@ -137,7 +145,7 @@ class _ReceiptItemSheetState extends State<ReceiptItemSheet> {
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.dangerText,
               ),
-              child: const Text('Ürünü sil'),
+              child: Text(context.l10n.receiptDeleteItem),
             ),
           ],
         ],

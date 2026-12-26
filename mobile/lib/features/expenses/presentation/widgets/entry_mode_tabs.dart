@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Fiş tara · Elle gir · Fatura" bar at the top of Gider Ekle.
 /// "Elle gir" is the current screen; the other two navigate away.
@@ -24,9 +25,9 @@ class EntryModeTabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _tab('Fiş tara', onScan)),
-          Expanded(child: _selectedTab('Elle gir')),
-          Expanded(child: _tab('Fatura', onBills)),
+          Expanded(child: _tab(context.l10n.homeScanReceipt, onScan)),
+          Expanded(child: _selectedTab(context.l10n.entryManual)),
+          Expanded(child: _tab(context.l10n.entryBill, onBills)),
         ],
       ),
     );

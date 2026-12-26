@@ -27,6 +27,7 @@ import '../providers/scan_providers.dart';
 import 'widgets/category_tag.dart';
 import 'widgets/person_totals.dart';
 import 'widgets/receipt_photo_viewer.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Everything about a saved receipt (Geçmiş or Home → tap a receipt row):
 /// shop, date, photo, every item with its category and Ben / Ortak, the
@@ -70,14 +71,14 @@ class ReceiptDetailScreen extends ConsumerWidget {
               children: [
                 AppIconButton(
                   icon: Icons.arrow_back,
-                  semanticLabel: 'Geri',
+                  semanticLabel: context.l10n.commonBack,
                   onTap: () => context.canPop()
                       ? context.pop()
                       : context.go(AppRoutes.history),
                 ),
                 Expanded(
                   child: Text(
-                    'Fiş',
+                    context.l10n.sourceReceiptShort,
                     textAlign: TextAlign.center,
                     style: AppTextStyles.sectionTitle,
                   ),
@@ -85,7 +86,7 @@ class ReceiptDetailScreen extends ConsumerWidget {
                 if (canDelete)
                   AppIconButton(
                     icon: Icons.delete_outline,
-                    semanticLabel: 'Sil',
+                    semanticLabel: context.l10n.commonDelete,
                     onTap: () async {
                       final router = GoRouter.of(context);
                       final deleted = await confirmAndDeleteExpense(
@@ -139,7 +140,8 @@ class _Content extends ConsumerWidget {
       item,
       groupMemberIds: saved.groupMemberIds,
       me: me,
-      nameOf: (id) => group?.memberOf(id)?.displayName ?? 'Üye',
+      nameOf: (id) =>
+          group?.memberOf(id)?.displayName ?? context.l10n.receiptMember,
     );
 
     return Column(
@@ -148,7 +150,7 @@ class _Content extends ConsumerWidget {
         _Header(receipt: receipt),
         if (imagePath != null) _Photo(imagePath: imagePath),
         const SizedBox(height: AppSpacing.sectionGap),
-        Text('Ürünler', style: AppTextStyles.label),
+        Text(context.l10n.receiptItems, style: AppTextStyles.label),
         const SizedBox(height: 10),
         _Card(
           children: [
@@ -159,11 +161,11 @@ class _Content extends ConsumerWidget {
         const SizedBox(height: 12),
         if (receipt.discountKurus > 0)
           _AmountLine(
-            label: 'Fiş indirimi',
+            label: context.l10n.receiptDiscount,
             amount: '−${formatKurus(receipt.discountKurus)}',
           ),
         _AmountLine(
-          label: 'Toplam',
+          label: context.l10n.onboardingTotal,
           amount: formatKurus(receipt.totalKurus),
           strong: true,
         ),
@@ -174,14 +176,14 @@ class _Content extends ConsumerWidget {
           PersonTotals(
             showTotal: false,
             rows: [
-              if (persons[me] case final mine?) ('Sen', mine),
+              if (persons[me] case final mine?) (context.l10n.commonYou, mine),
               // In the group's member order; unknown ids (I left) last.
               for (final m in group?.members ?? const <GroupMember>[])
                 if (m.userId != me && persons.containsKey(m.userId))
                   (m.displayName, persons[m.userId]!),
               for (final e in persons.entries)
                 if (e.key != me && group?.memberOf(e.key) == null)
-                  ('Üye', e.value),
+                  (context.l10n.receiptMember, e.value),
             ],
           ),
         ],
@@ -203,7 +205,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final badge = receipt.badge;
     final date = receipt.purchasedAt;
-    final count = '${receipt.items.length} ürün';
+    final count = context.l10n.receiptItemCount(receipt.items.length);
     return Row(
       children: [
         MerchantLogo(
@@ -266,7 +268,7 @@ class _Photo extends ConsumerWidget {
             image: image,
             height: _height,
             fit: BoxFit.cover,
-            semanticLabel: 'Fişin fotoğrafı',
+            semanticLabel: context.l10n.receiptPhoto,
             // Failed to load (expired link, offline): just no photo.
             errorBuilder: (context, error, stack) => const SizedBox.shrink(),
           ),
@@ -393,7 +395,7 @@ class _CategoryParts extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpacing.sectionGap),
-        Text('Bütçene etkisi', style: AppTextStyles.label),
+        Text(context.l10n.receiptBudgetImpact, style: AppTextStyles.label),
         const SizedBox(height: 10),
         _Card(
           children: [

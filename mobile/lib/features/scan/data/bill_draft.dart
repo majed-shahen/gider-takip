@@ -1,6 +1,7 @@
 import '../../../core/models/expense.dart';
 import '../../bills/data/bill.dart';
 import 'scanned_bill.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// "Faturayı kontrol et": the bill as the user is correcting it. Pure, so
 /// the rules (what blocks Kaydet) are tested without the screen.
@@ -36,9 +37,9 @@ class BillDraft {
 
   /// Why Kaydet can't save yet, or null.
   String? get blockReason => amountMissing
-      ? 'Ödenecek tutarı gir.'
+      ? currentL10n.billNeedAmount
       : dueDateMissing
-      ? 'Son ödeme tarihini seç.'
+      ? currentL10n.billNeedDueDate
       : null;
 
   BillDraft withType(BillType value) => _copy(type: value);

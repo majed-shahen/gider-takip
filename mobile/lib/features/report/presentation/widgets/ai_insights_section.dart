@@ -8,6 +8,7 @@ import '../../../../core/utils/date_format.dart';
 import '../../data/ai_report.dart';
 import '../../providers/report_providers.dart';
 import 'report_card.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "✦ AI yorumları": the saved report of [month] (no model call), or the
 /// "AI raporu oluştur" button. "Yenile" makes a new one (3 a day in total).
@@ -63,7 +64,7 @@ class _AiInsightsSectionState extends ConsumerState<AiInsightsSection> {
           children: [
             const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
             const SizedBox(width: 8),
-            Text('AI yorumları', style: AppTextStyles.bodyBold),
+            Text(context.l10n.reportAiTitle, style: AppTextStyles.bodyBold),
           ],
         ),
         const SizedBox(height: 12),
@@ -82,7 +83,9 @@ class _AiInsightsSectionState extends ConsumerState<AiInsightsSection> {
           FilledButton.icon(
             onPressed: canTap ? _generate : null,
             icon: const Icon(Icons.auto_awesome),
-            label: Text(_busy ? 'Rapor hazırlanıyor…' : 'AI raporu oluştur'),
+            label: Text(
+              _busy ? context.l10n.reportPreparing : context.l10n.reportCreate,
+            ),
           ),
           if (!widget.canGenerate) ...[
             const SizedBox(height: 8),
@@ -102,7 +105,7 @@ class _AiInsightsSectionState extends ConsumerState<AiInsightsSection> {
             children: [
               Expanded(
                 child: Text(
-                  'Oluşturuldu: ${_createdLabel(report.createdAt)}',
+                  context.l10n.reportCreatedAt(_createdLabel(report.createdAt)),
                   style: AppTextStyles.small,
                 ),
               ),
@@ -114,7 +117,7 @@ class _AiInsightsSectionState extends ConsumerState<AiInsightsSection> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.refresh, size: 18),
-                label: const Text('Yenile'),
+                label: Text(context.l10n.reportRefresh),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, AppSpacing.minTouch),
                   textStyle: AppTextStyles.link,
@@ -183,9 +186,12 @@ class _LoadError extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text('AI raporu yüklenemedi.', style: AppTextStyles.small),
+          child: Text(
+            context.l10n.reportLoadFailed,
+            style: AppTextStyles.small,
+          ),
         ),
-        TextButton(onPressed: onRetry, child: const Text('Tekrar dene')),
+        TextButton(onPressed: onRetry, child: Text(context.l10n.commonRetry)),
       ],
     );
   }

@@ -16,6 +16,7 @@ import '../../budget/providers/budget_providers.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../providers/categories_providers.dart';
 import 'widgets/category_form_sheet.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Profil → Kategoriler (task 39): the built-ins (locked) and my own
 /// categories, which can be created, edited and deleted.
@@ -40,7 +41,7 @@ class CategoriesScreen extends ConsumerWidget {
           children: [
             _buildHeader(context),
             const SizedBox(height: _gap),
-            Text('Benim kategorilerim', style: AppTextStyles.label),
+            Text(context.l10n.categoryMine, style: AppTextStyles.label),
             const SizedBox(height: 10),
             AsyncStateView(
               values: [state],
@@ -56,11 +57,11 @@ class CategoriesScreen extends ConsumerWidget {
                   foregroundColor: AppColors.primary,
                   textStyle: AppTextStyles.bodyStrong,
                 ),
-                child: const Text('+ Yeni kategori'),
+                child: Text(context.l10n.categoryNew),
               ),
             ),
             const SizedBox(height: _gap),
-            Text('Hazır kategoriler', style: AppTextStyles.label),
+            Text(context.l10n.categoryBuiltIn, style: AppTextStyles.label),
             const SizedBox(height: 10),
             Card(
               child: Column(
@@ -68,11 +69,11 @@ class CategoriesScreen extends ConsumerWidget {
                   for (final c in ExpenseCategory.builtIns)
                     _CategoryRow(
                       category: c,
-                      trailing: const Icon(
+                      trailing: Icon(
                         Icons.lock_outline,
                         size: 18,
                         color: AppColors.textSecondary,
-                        semanticLabel: 'Değiştirilemez',
+                        semanticLabel: context.l10n.categoryCannotChange,
                       ),
                     ),
                 ],
@@ -87,7 +88,7 @@ class CategoriesScreen extends ConsumerWidget {
   Widget _buildCustom(BuildContext context, WidgetRef ref) {
     final custom = ref.watch(loadedCustomCategoriesProvider);
     if (custom.isEmpty) {
-      return Text('Henüz kendi kategorin yok.', style: AppTextStyles.small);
+      return Text(context.l10n.categoryNoneYet, style: AppTextStyles.small);
     }
     return Card(
       child: Column(
@@ -99,7 +100,7 @@ class CategoriesScreen extends ConsumerWidget {
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 color: AppColors.danger,
-                tooltip: 'Sil',
+                tooltip: context.l10n.commonDelete,
                 onPressed: () => _delete(context, ref, c),
               ),
             ),
@@ -137,11 +138,11 @@ class CategoriesScreen extends ConsumerWidget {
       if (!context.mounted) return;
       final confirmed = await showConfirmDialog(
         context,
-        title: '"${category.label}" silinsin mi?',
+        title: context.l10n.categoryDeleteQuestion(category.label),
         message: count == 0
-            ? 'Bu kategoride gider yok.'
-            : 'Bu kategorideki $count gider "Diğer" kategorisine taşınacak.',
-        action: 'Sil',
+            ? context.l10n.categoryNoExpenses
+            : context.l10n.categoryMoveToOther(count),
+        action: context.l10n.commonDelete,
         danger: true,
       );
       if (!confirmed) return;
@@ -155,7 +156,9 @@ class CategoriesScreen extends ConsumerWidget {
     }
     reloadExpenses(ref);
     ref.invalidate(budgetLimitsProvider);
-    messenger.showSnackBar(const SnackBar(content: Text('Kategori silindi')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(currentL10n.categoryDeleted)),
+    );
   }
 
   Widget _buildHeader(BuildContext context) {
@@ -163,13 +166,13 @@ class CategoriesScreen extends ConsumerWidget {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.profile),
         ),
         Expanded(
           child: Text(
-            'Kategoriler',
+            context.l10n.profileCategories,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),

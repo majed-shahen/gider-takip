@@ -2,6 +2,7 @@ import '../../../core/models/bill_type.dart';
 import '../../../core/models/expense_category.dart';
 import 'scanned_bill.dart';
 import 'scanned_receipt.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// "Fatura mı?" / "Fiş mi?": the AI took a bill for a receipt (or the other
 /// way round). The values already read move to the other review screen; no
@@ -24,7 +25,7 @@ ScannedBill billFromReceipt(ScannedReceipt receipt) {
 /// A bill read as a receipt: one item "Elektrik faturası" in the Fatura
 /// category with the bill's amount (₺0, highlighted, when it wasn't read).
 ScannedReceipt receiptFromBill(ScannedBill bill) {
-  final title = '${bill.type.label} faturası';
+  final title = currentL10n.paidBillTitle(bill.type.label);
   final amount = bill.amountKurus ?? 0;
   return ScannedReceipt(
     status: ScanStatus.ok,

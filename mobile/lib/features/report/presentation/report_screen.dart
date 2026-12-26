@@ -13,6 +13,7 @@ import 'widgets/month_switcher.dart';
 import 'widgets/six_month_bars.dart';
 import 'widgets/summary_card.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Rapor — docs/design/screens/Report.dc.html, plus the donut, "Son 6 ay"
 /// and the category list (task 33). One month at a time; only my part of
@@ -43,7 +44,10 @@ class ReportScreen extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('Rapor', style: AppTextStyles.screenTitle),
+                  child: Text(
+                    context.l10n.navReport,
+                    style: AppTextStyles.screenTitle,
+                  ),
                 ),
                 MonthSwitcher(
                   month: month,
@@ -79,12 +83,12 @@ class _ReportContent extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (report.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: EmptyState(
               icon: Icons.bar_chart_outlined,
-              title: 'Bu ay gider yok',
-              message: 'Gider ekledikçe raporun burada oluşur.',
+              title: context.l10n.reportEmptyTitle,
+              message: context.l10n.reportEmptyMessage,
             ),
           )
         else ...[

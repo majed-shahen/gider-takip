@@ -5,6 +5,7 @@ import '../../../core/errors/error_messages.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/debug_log.dart';
 import 'budget_limit.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Reads and writes the signed-in user's limits. The app uses
 /// [SupabaseBudgetRepository]; tests use a fake. Methods throw on error;
@@ -87,5 +88,5 @@ BudgetLimit budgetLimitFromRow(Map<String, dynamic> row) {
 /// has its own text (someone else's device may have added it meanwhile).
 String budgetSaveErrorFor(Object error) =>
     error.toString().contains('category_already_limited')
-    ? 'Bir kategori zaten başka bir limitte.'
+    ? currentL10n.budgetCategoryTaken
     : saveErrorMessageFor(error);

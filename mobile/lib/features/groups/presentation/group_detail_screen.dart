@@ -23,6 +23,7 @@ import '../providers/groups_providers.dart';
 import 'widgets/invite_code_card.dart';
 import 'widgets/ledger_format.dart';
 import 'widgets/member_avatars.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Grup detayı — docs/design/screens/GroupDetail.dc.html
 ///
@@ -62,12 +63,12 @@ class GroupDetailScreen extends ConsumerWidget {
               values: [groupsState],
               onRetry: () => ref.invalidate(myGroupsProvider),
               builder: (context) => details == null
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: EmptyState(
                         icon: Icons.group_off_outlined,
-                        title: 'Grup bulunamadı',
-                        message: 'Bu grubun üyesi değilsin.',
+                        title: context.l10n.groupNotFound,
+                        message: context.l10n.groupNotMemberYou,
                       ),
                     )
                   : _GroupBody(details: details, me: me),
@@ -91,7 +92,7 @@ class _Header extends StatelessWidget {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.groups),
         ),
@@ -109,7 +110,7 @@ class _Header extends StatelessWidget {
         if (details != null)
           AppIconButton(
             icon: Icons.person_add_alt_outlined,
-            semanticLabel: 'Üye davet et',
+            semanticLabel: context.l10n.groupInvite,
             onTap: () => _showInvite(context, details.group),
           )
         else
@@ -118,34 +119,35 @@ class _Header extends StatelessWidget {
     );
   }
 
-  static Future<void> _showInvite(
-    BuildContext context,
-    Group group,
-  ) => showAppBottomSheet<void>(
-    context: context,
-    builder: (sheetContext) => Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPaddingH,
-        0,
-        AppSpacing.screenPaddingH,
-        AppSpacing.sectionGap,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Üye davet et', style: AppTextStyles.sectionTitle),
-          const SizedBox(height: 4),
-          Text(
-            'Ev arkadaşların bu kodla "Kodla katıl" diyerek gruba girebilir.',
-            style: AppTextStyles.small,
+  static Future<void> _showInvite(BuildContext context, Group group) =>
+      showAppBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenPaddingH,
+            0,
+            AppSpacing.screenPaddingH,
+            AppSpacing.sectionGap,
           ),
-          const SizedBox(height: AppSpacing.sectionGap),
-          InviteCodeCard(group: group),
-        ],
-      ),
-    ),
-  );
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                sheetContext.l10n.groupInvite,
+                style: AppTextStyles.sectionTitle,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                sheetContext.l10n.groupInviteInfo,
+                style: AppTextStyles.small,
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+              InviteCodeCard(group: group),
+            ],
+          ),
+        ),
+      );
 }
 
 class _GroupBody extends ConsumerWidget {
@@ -174,25 +176,25 @@ class _GroupBody extends ConsumerWidget {
           onPressed: () =>
               context.push(AppRoutes.addSharedExpensePath(details.group.id)),
           icon: const Icon(Icons.add),
-          label: const Text('Ortak gider ekle'),
+          label: Text(context.l10n.groupAddSharedExpense),
         ),
         const SizedBox(height: _gap),
-        _label('Hesaplaşma'),
+        _label(context.l10n.groupSettlement),
         const SizedBox(height: _gap),
         _BalancesCard(details: details, me: me),
         const SizedBox(height: _gap),
-        _label('Kim ne kadar ödedi?'),
+        _label(context.l10n.groupWhoPaidWhat),
         const SizedBox(height: _gap),
         _PaidBarsCard(details: details),
         const SizedBox(height: _gap),
-        _label('Üyeler'),
+        _label(context.l10n.groupMembers),
         const SizedBox(height: _gap),
         _MembersCard(details: details, me: me, isOwner: isOwner),
         const SizedBox(height: _gap),
         TextButton(
           onPressed: () => _leave(context, ref),
           style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: const Text('Gruptan ayrıl'),
+          child: Text(context.l10n.groupLeave),
         ),
       ],
     );
@@ -218,16 +220,16 @@ class _GroupBody extends ConsumerWidget {
       (m) => m.userId == me && m.isOwner,
     );
     final consequence = others.isEmpty
-        ? 'Son üye sensin: grup kapanır ve kimse katılamaz.'
+        ? currentL10n.groupLeaveLastMember
         : iAmOwner
-        ? 'Grup kuruculuğu ${others.first.displayName} adlı üyeye geçer.'
-        : 'Tekrar katılmak için davet kodu gerekir.';
+        ? currentL10n.groupLeaveOwnerPasses(others.first.displayName)
+        : currentL10n.groupLeaveNeedCode;
 
     final confirmed = await showConfirmDialog(
       context,
-      title: '${details.group.name} grubundan ayrılınsın mı?',
+      title: context.l10n.groupLeaveQuestion(details.group.name),
       message: consequence,
-      action: 'Ayrıl',
+      action: context.l10n.groupLeaveAction,
       danger: true,
     );
     if (!confirmed) return;
@@ -243,7 +245,7 @@ class _GroupBody extends ConsumerWidget {
     ref.invalidate(expensesProvider);
     ref.invalidate(billsProvider);
     ref.invalidate(recurringExpensesProvider);
-    _showMessage(messenger, '${details.group.name} grubundan ayrıldın');
+    _showMessage(messenger, currentL10n.groupLeft(details.group.name));
     if (context.mounted) context.go(AppRoutes.groups);
   }
 }
@@ -270,9 +272,9 @@ class _HeroCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final title = switch (myNet) {
-      > 0 => 'Toplamda sana borçlular',
-      < 0 => 'Toplamda borcun',
-      _ => 'Hesaplar denk',
+      > 0 => context.l10n.groupTotalOwedToYou,
+      < 0 => context.l10n.groupTotalYouOwe,
+      _ => context.l10n.groupAllSquare,
     };
     final total = details.monthTotalKurus;
     final month = monthName(ref.watch(currentMonthProvider));
@@ -297,8 +299,11 @@ class _HeroCard extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '$month ortak harcama: ${formatKurusCompact(total)}'
-            ' · senin payın ${formatKurus(myShare)}',
+            context.l10n.groupMonthShared(
+              month,
+              formatKurusCompact(total),
+              formatKurus(myShare),
+            ),
             style: faded,
           ),
         ],
@@ -333,7 +338,7 @@ class _BalancesCard extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Text(
-            'Henüz başka üye yok.',
+            context.l10n.groupNoOtherMembers,
             style: AppTextStyles.body.copyWith(color: AppColors.textSecondary),
           ),
         ),
@@ -504,7 +509,7 @@ class _MembersCard extends ConsumerWidget {
                       children: [
                         Text(
                           m.userId == me
-                              ? '${m.displayName} (sen)'
+                              ? context.l10n.memberYou(m.displayName)
                               : m.displayName,
                           style: AppTextStyles.bodyStrong,
                           maxLines: 1,
@@ -512,7 +517,9 @@ class _MembersCard extends ConsumerWidget {
                         ),
                         // Task 38: shares need not be equal any more.
                         Text(
-                          'Bu ay payı ${formatKurus(details.monthOwedKurus[m.userId] ?? 0)}',
+                          context.l10n.groupMemberMonthShare(
+                            formatKurus(details.monthOwedKurus[m.userId] ?? 0),
+                          ),
                           style: AppTextStyles.small,
                         ),
                       ],
@@ -520,7 +527,7 @@ class _MembersCard extends ConsumerWidget {
                   ),
                   if (m.isOwner)
                     Text(
-                      'Kurucu',
+                      context.l10n.groupOwner,
                       style: AppTextStyles.small.copyWith(
                         color: AppColors.primaryDark,
                         fontWeight: FontWeight.w600,
@@ -528,7 +535,7 @@ class _MembersCard extends ConsumerWidget {
                     ),
                   if (isOwner && m.userId != me)
                     IconButton(
-                      tooltip: '${m.displayName} adlı üyeyi çıkar',
+                      tooltip: context.l10n.groupRemoveMember(m.displayName),
                       icon: const Icon(
                         Icons.person_remove_outlined,
                         color: AppColors.textSecondary,
@@ -554,9 +561,9 @@ class _MembersCard extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showConfirmDialog(
       context,
-      title: '${member.displayName} gruptan çıkarılsın mı?',
-      message: 'Bakiyesi grupta kalır ve hesaplaşmada görünmeye devam eder.',
-      action: 'Çıkar',
+      title: context.l10n.groupRemoveQuestion(member.displayName),
+      message: context.l10n.groupRemoveInfo,
+      action: context.l10n.groupRemoveAction,
       danger: true,
     );
     if (!confirmed) return;
@@ -564,7 +571,7 @@ class _MembersCard extends ConsumerWidget {
       await ref
           .read(myGroupsProvider.notifier)
           .removeMember(details.group.id, member.userId);
-      _showMessage(messenger, '${member.displayName} gruptan çıkarıldı');
+      _showMessage(messenger, currentL10n.groupRemoved(member.displayName));
     } catch (error) {
       _showMessage(messenger, groupErrorMessage(error));
     }
@@ -600,10 +607,12 @@ class _Card extends StatelessWidget {
 String _memberName(GroupDetails details, String userId) {
   for (final m in details.members) {
     if (m.userId == userId) {
-      return m.isCurrent ? m.displayName : '${m.displayName} (ayrıldı)';
+      return m.isCurrent
+          ? m.displayName
+          : currentL10n.memberLeft(m.displayName);
     }
   }
-  return 'Ayrılan üye';
+  return currentL10n.memberFormer;
 }
 
 /// The same color as on the member's avatar elsewhere (by position among the

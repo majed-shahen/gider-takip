@@ -13,6 +13,7 @@ import '../../../../core/widgets/labeled_text_field.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../data/category_repository.dart';
 import '../../providers/categories_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Max length of a custom category name (save_category checks the same).
 const categoryNameMaxLength = 24;
@@ -32,9 +33,9 @@ Future<ExpenseCategory?> showCategoryFormSheet(
 /// "Bir ad yaz." / "En fazla 24 karakter." or null when valid.
 String? validateCategoryName(String? value) {
   final name = value?.trim() ?? '';
-  if (name.isEmpty) return 'Bir ad yaz.';
+  if (name.isEmpty) return currentL10n.categoryNameRequired;
   if (name.length > categoryNameMaxLength) {
-    return 'En fazla $categoryNameMaxLength karakter.';
+    return currentL10n.categoryNameTooLong(categoryNameMaxLength);
   }
   return null;
 }
@@ -109,13 +110,15 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.existing == null ? 'Yeni kategori' : 'Kategoriyi düzenle',
+              widget.existing == null
+                  ? context.l10n.categoryNewTitle
+                  : context.l10n.categoryEditTitle,
               style: AppTextStyles.sectionTitle,
             ),
             const SizedBox(height: AppSpacing.sectionGap),
             LabeledTextField(
-              label: 'Ad',
-              hint: 'Örn. Kırtasiye',
+              label: context.l10n.commonName,
+              hint: context.l10n.categoryNameHint,
               controller: _name,
               validator: validateCategoryName,
               textCapitalization: TextCapitalization.sentences,
@@ -123,7 +126,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             ),
             const SizedBox(height: AppSpacing.sectionGap),
             LabeledSection(
-              label: 'Simge',
+              label: context.l10n.categoryIcon,
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -141,7 +144,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             ),
             const SizedBox(height: AppSpacing.sectionGap),
             LabeledSection(
-              label: 'Renk',
+              label: context.l10n.categoryColor,
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,

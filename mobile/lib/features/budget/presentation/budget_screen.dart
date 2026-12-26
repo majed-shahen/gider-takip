@@ -16,6 +16,7 @@ import '../../expenses/providers/expenses_provider.dart';
 import '../data/budget_progress.dart';
 import '../providers/budget_providers.dart';
 import 'widgets/limit_sheet.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Bütçe limitleri — docs/design/screens/Budget.dc.html
 class BudgetScreen extends ConsumerWidget {
@@ -71,14 +72,12 @@ class BudgetScreen extends ConsumerWidget {
           const SizedBox(height: _gap),
         ],
         if (progress.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
             child: EmptyState(
               icon: Icons.savings_outlined,
-              title: 'Henüz limit yok',
-              message:
-                  'Bir kategori için aylık limit belirle, yaklaştığında '
-                  'seni uyaralım.',
+              title: context.l10n.budgetEmptyTitle,
+              message: context.l10n.budgetEmptyMessage,
             ),
           )
         else
@@ -104,13 +103,13 @@ class BudgetScreen extends ConsumerWidget {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         Expanded(
           child: Text(
-            'Bütçe limitleri',
+            context.l10n.profileBudgetLimits,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -233,7 +232,9 @@ class _LimitCard extends StatelessWidget {
                           ),
                         ),
                         TextSpan(
-                          text: ' / ${formatKurusCompact(budget.limitKurus)}',
+                          text: context.l10n.budgetOfLimit(
+                            formatKurusCompact(budget.limitKurus),
+                          ),
                         ),
                       ],
                     ),
@@ -292,7 +293,7 @@ class _AddLimitButton extends StatelessWidget {
             height: AppSpacing.buttonHeight,
             child: Center(
               child: Text(
-                '+ Yeni limit ekle',
+                context.l10n.budgetAddLimit,
                 style: AppTextStyles.button.copyWith(color: AppColors.primary),
               ),
             ),

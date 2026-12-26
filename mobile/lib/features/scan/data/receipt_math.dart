@@ -2,6 +2,7 @@ import '../../../core/models/expense_category.dart';
 import '../../../core/utils/money_format.dart';
 import '../../groups/data/equal_split.dart';
 import 'scanned_receipt.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Do the items add up to the printed "TOPLAM"?
 ///
@@ -40,11 +41,15 @@ ReceiptCheck checkReceipt(
 String? receiptMismatchMessage(ReceiptCheck check) {
   if (check.matches) return null;
   final read = check.discountKurus > 0
-      ? 'Ürünlerin toplamı (indirimle) ${formatKurus(check.readTotalKurus)}'
-      : 'Ürünlerin toplamı ${formatKurus(check.readTotalKurus)}';
-  return '$read, fişteki toplam ${formatKurus(check.printedTotalKurus)}. '
-      '${formatKurus(check.differenceKurus.abs())} fark var. Eksik ya da '
-      'yanlış okunan ürünü düzelt.';
+      ? currentL10n.receiptItemsTotalDiscounted(
+          formatKurus(check.readTotalKurus),
+        )
+      : currentL10n.receiptItemsTotal(formatKurus(check.readTotalKurus));
+  return currentL10n.receiptMismatch(
+    read,
+    formatKurus(check.printedTotalKurus),
+    formatKurus(check.differenceKurus.abs()),
+  );
 }
 
 /// The "Ben" or "Ortak" part of a receipt: what becomes one expense.

@@ -17,6 +17,7 @@ import '../../providers/bills_providers.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/action_snack_bar.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Bottom sheet for an unpaid bill with "Ödendi olarak işaretle".
 /// After marking, a SnackBar offers "Geri al" (only the payer sees it, so
@@ -89,8 +90,8 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
     showActionSnackBar(
       messenger: messenger,
       router: router,
-      message: '${_bill.type.label} ödendi',
-      actionLabel: 'Geri al',
+      message: context.l10n.billPaidSnack(_bill.type.label),
+      actionLabel: context.l10n.commonUndo,
       onAction: () => _undo(notifier),
     );
   }
@@ -111,8 +112,11 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
   String _splitLine(GroupDetails group) {
     final count = group.currentMembers.length;
     final mine = equalSplit(_bill.amountKurus, count).payer;
-    return '${group.group.name} · $count kişiye bölünür · '
-        'payın ${formatKurus(mine)}';
+    return context.l10n.billSplitYourShare(
+      group.group.name,
+      count,
+      formatKurus(mine),
+    );
   }
 
   @override
@@ -138,7 +142,7 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
                   children: [
                     Text(_bill.type.label, style: AppTextStyles.sectionTitle),
                     Text(
-                      'Son ödeme ${formatDate(_bill.dueDate)}',
+                      context.l10n.billsDueOn(formatDate(_bill.dueDate)),
                       style: AppTextStyles.small,
                     ),
                   ],
@@ -164,7 +168,9 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
           ],
           FilledButton(
             onPressed: _saving ? null : _markPaid,
-            child: Text(_saving ? 'Kaydediliyor…' : 'Ödendi olarak işaretle'),
+            child: Text(
+              _saving ? context.l10n.commonSaving : context.l10n.ledgerMarkPaid,
+            ),
           ),
         ],
       ),

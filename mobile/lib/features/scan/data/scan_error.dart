@@ -1,4 +1,5 @@
 import '../../../core/errors/error_messages.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Why a receipt couldn't be scanned. Most come from the scan-receipt Edge
 /// Function's `{"error": "<code>"}` answer (supabase/README.md).
@@ -47,11 +48,9 @@ ScanError scanErrorFromCode(String? code) => switch (code) {
 /// Turkish message shown on the Fiş tara screen.
 String scanErrorMessage(ScanError error) => switch (error) {
   ScanError.network => networkErrorMessage,
-  ScanError.dailyLimit =>
-    'Bugünkü tarama hakkın doldu. Yarın tekrar dene ya da gideri elle gir.',
-  ScanError.imageTooLarge => 'Fotoğraf çok büyük (en fazla 5 MB).',
-  ScanError.unsupportedImage =>
-    'Bu fotoğraf biçimi desteklenmiyor. JPG ya da PNG seç.',
-  ScanError.timeout || ScanError.failed => 'Fiş okunamadı, tekrar dene.',
-  ScanError.notSignedIn => 'Oturumun sona erdi. Tekrar giriş yap.',
+  ScanError.dailyLimit => currentL10n.scanErrorDailyLimit,
+  ScanError.imageTooLarge => currentL10n.scanErrorTooLarge,
+  ScanError.unsupportedImage => currentL10n.scanErrorUnsupported,
+  ScanError.timeout || ScanError.failed => currentL10n.scanErrorFailed,
+  ScanError.notSignedIn => currentL10n.scanErrorSignedOut,
 };

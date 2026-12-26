@@ -8,6 +8,7 @@ import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../data/bank_transaction.dart';
 import 'bank_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// The user's answer on the duplicate sheet.
 enum DuplicateChoice { merge, separate }
@@ -32,7 +33,7 @@ class DuplicateSheet extends StatelessWidget {
   /// "ŞOK Market · 6 ürün" for a receipt, "Kafe · 14:32" otherwise.
   String get _existingLabel {
     final items = existing.receiptItems.length;
-    if (items > 0) return '${existing.title} · $items ürün';
+    if (items > 0) return currentL10n.bankExistingItems(existing.title, items);
     final at = existing.date;
     return at.hour == 0 && at.minute == 0
         ? existing.title
@@ -71,7 +72,7 @@ class DuplicateSheet extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Bu harcama zaten kayıtlı olabilir',
+                  context.l10n.bankDuplicateTitle,
                   style: AppTextStyles.sectionTitle,
                 ),
               ),
@@ -79,8 +80,7 @@ class DuplicateSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Banka mesajındaki tutar, aynı gün kaydettiğin bir harcamayla '
-            'eşleşiyor. Aynı harcama mı? Tek kayıt olarak birleştirebilirsin.',
+            context.l10n.bankDuplicateInfo,
             style: AppTextStyles.control.copyWith(
               color: AppColors.textSecondary,
               fontWeight: FontWeight.w400,
@@ -89,7 +89,7 @@ class DuplicateSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           _CompareRow(
-            label: 'Banka',
+            label: context.l10n.bankLabel,
             text: '${tx.title} · ${timeLabel(tx.occurredAt)}',
             amountKurus: tx.amountKurus,
           ),
@@ -109,7 +109,7 @@ class DuplicateSheet extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Tutar ve gün eşleşiyor',
+                context.l10n.bankMatches,
                 style: AppTextStyles.label.copyWith(
                   color: AppColors.primaryDark,
                 ),
@@ -119,13 +119,13 @@ class DuplicateSheet extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(DuplicateChoice.merge),
-            child: const Text('Aynı harcama, birleştir'),
+            child: Text(context.l10n.bankMerge),
           ),
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () =>
                 Navigator.of(context).pop(DuplicateChoice.separate),
-            child: const Text('Farklı harcama, ayrı ekle'),
+            child: Text(context.l10n.bankSeparate),
           ),
         ],
       ),

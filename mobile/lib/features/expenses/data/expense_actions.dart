@@ -1,4 +1,5 @@
 import '../../../core/models/expense.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// What the expense detail offers for an expense.
 enum ExpenseActions {
@@ -20,9 +21,8 @@ enum ExpenseActions {
   none,
 }
 
-const billExpenseInfo = 'Faturalar\'dan "Geri al" ile geri alabilirsin.';
-const recurringExpenseInfo =
-    'Tekrarlanan gider. Durdurmak için Faturalar › Tekrarlanan giderler.';
+String get billExpenseInfo => currentL10n.expenseBillInfo;
+String get recurringExpenseInfo => currentL10n.expenseRecurringInfo;
 
 /// The same rules as delete_expense (0018, 0023), so the app never offers
 /// what the server refuses.

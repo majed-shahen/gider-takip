@@ -29,6 +29,7 @@ import 'widgets/receipt_photo_viewer.dart';
 import 'widgets/scan_photo_thumbnail.dart';
 import 'widgets/switch_document_button.dart';
 import '../../../core/widgets/large_amount_dialog.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// "Faturayı kontrol et" (task 32): a utility bill read by the AI. The user
 /// corrects it and saves it as an unpaid bill in Faturalar (personal or a
@@ -66,7 +67,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
 
   String? _blockReason(BillDraft draft) =>
       draft.blockReason ??
-      (_isShared && _group == null ? 'Ortak fatura için bir grup seç.' : null);
+      (_isShared && _group == null ? context.l10n.billPickGroup : null);
 
   @override
   void initState() {
@@ -126,9 +127,9 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
 
   Future<bool> _confirmDiscard() => showConfirmDialog(
     context,
-    title: 'Değişiklikler kaydedilmedi',
-    message: 'Çıkarsan yaptığın düzeltmeler silinir.',
-    action: 'Çık',
+    title: context.l10n.scanUnsavedTitle,
+    message: context.l10n.scanUnsavedMessage,
+    action: context.l10n.scanLeave,
     danger: true,
   );
 
@@ -159,11 +160,9 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
     if (duplicate != null) {
       final saveAnyway = await showConfirmDialog(
         context,
-        title: 'Bu fatura zaten kayıtlı',
-        message:
-            '${billSummary(duplicate)} Faturalar\'da var. '
-            'Yine de kaydedilsin mi?',
-        action: 'Yine de kaydet',
+        title: context.l10n.billDuplicateTitle,
+        message: context.l10n.billDuplicateMessage(billSummary(duplicate)),
+        action: context.l10n.billSaveAnyway,
       );
       if (!saveAnyway || !mounted) return;
     }
@@ -201,8 +200,10 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Fatura kaydedildi · ${candidate.type.label} · '
-            '${formatKurus(candidate.amountKurus)}',
+            context.l10n.billSavedSnack(
+              candidate.type.label,
+              formatKurus(candidate.amountKurus),
+            ),
           ),
         ),
       );
@@ -247,7 +248,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
                       const SizedBox(height: _gap),
                       _BillBanner(draft: draft),
                       SwitchDocumentButton(
-                        label: 'Fiş mi? Fiş olarak kontrol et',
+                        label: context.l10n.scanSwitchToReceipt,
                         onTap: () => ref
                             .read(scanControllerProvider.notifier)
                             .switchToReceipt(draft.toScanned()),
@@ -255,13 +256,13 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
                       _typeChips(draft),
                       const SizedBox(height: _gap),
                       LabeledSection(
-                        label: 'Şirket',
+                        label: context.l10n.billCompany,
                         gap: 6,
                         child: TextField(
                           controller: _companyController,
                           textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            hintText: 'Örn. CK Enerji',
+                          decoration: InputDecoration(
+                            hintText: context.l10n.billCompanyHint,
                           ),
                           onChanged: (text) =>
                               _update(_draft!.withCompany(text)),
@@ -308,20 +309,20 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
       children: [
         AppIconButton(
           icon: Icons.chevron_left,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           // maybePop: PopScope asks first when there are edits.
           onTap: () => Navigator.of(context).maybePop(),
         ),
         Expanded(
           child: Text(
-            'Faturayı kontrol et',
+            context.l10n.billCheckTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
         ),
         ScanPhotoThumbnail(
           photo: scan.photo,
-          label: 'Faturanın fotoğrafı',
+          label: context.l10n.billPhoto,
           onTap: () => showReceiptPhoto(context, MemoryImage(scan.photo)),
         ),
       ],
@@ -330,7 +331,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
 
   Widget _typeChips(BillDraft draft) {
     return LabeledSection(
-      label: 'Tür',
+      label: context.l10n.billType,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -349,13 +350,13 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
   Widget _dueDateField(BillDraft draft) {
     final due = draft.dueDate;
     return LabeledSection(
-      label: 'Son ödeme tarihi',
+      label: context.l10n.billDueDate,
       gap: 6,
       child: TextField(
         controller: _dueDateController,
         readOnly: true,
         decoration: InputDecoration(
-          hintText: 'Tarih seç',
+          hintText: context.l10n.commonPickDate,
           suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
           enabledBorder: due == null
               ? const OutlineInputBorder(
@@ -371,18 +372,20 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
   Widget _periodField(BillDraft draft) {
     final period = draft.periodMonth;
     return LabeledSection(
-      label: 'Dönem',
+      label: context.l10n.billPeriod,
       gap: 6,
       child: Row(
         children: [
           IconButton(
             onPressed: () => _stepPeriod(draft, -1),
             icon: const Icon(Icons.chevron_left),
-            tooltip: 'Önceki ay',
+            tooltip: context.l10n.commonPrevMonth,
           ),
           Expanded(
             child: Text(
-              period == null ? 'Seçilmedi' : formatMonth(period),
+              period == null
+                  ? context.l10n.commonNotChosen
+                  : formatMonth(period),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyStrong,
             ),
@@ -390,7 +393,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
           IconButton(
             onPressed: () => _stepPeriod(draft, 1),
             icon: const Icon(Icons.chevron_right),
-            tooltip: 'Sonraki ay',
+            tooltip: context.l10n.commonNextMonth,
           ),
         ],
       ),
@@ -407,7 +410,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OwnerToggle(
-          label: 'Kime ait?',
+          label: context.l10n.commonWhoseIsIt,
           selected: _isShared ? _owner : ExpenseOwner.me,
           onChanged: groups.isNotEmpty
               ? (owner) => setState(() {
@@ -418,7 +421,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
           hint: groupsState.isLoading
               ? null
               : groupsState.hasError
-              ? 'Gruplar yüklenemedi.'
+              ? context.l10n.groupsLoadFailed
               : OwnerToggle.noGroupHint,
         ),
         if (_isShared && groups.length > 1) ...[
@@ -432,8 +435,10 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
         if (_isShared && group != null) ...[
           const SizedBox(height: 8),
           Text(
-            '${group.group.name} · ${group.currentMembers.length} kişi · '
-            'ödendiğinde eşit bölünür',
+            context.l10n.billSplitWhenPaid(
+              group.group.name,
+              group.currentMembers.length,
+            ),
             style: AppTextStyles.small,
           ),
         ],
@@ -454,19 +459,19 @@ class _BillBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (text, icon, background, foreground) = switch (draft) {
       _ when draft.dueDateMissing => (
-        'Son ödeme tarihi okunamadı. Kaydetmeden önce tarihi seç.',
+        currentL10n.billDueMissing,
         Icons.warning_amber_rounded,
         AppColors.warningSoft,
         AppColors.warningTextStrong,
       ),
       _ when draft.amountMissing => (
-        'Ödenecek tutar okunamadı. Tutarı gir.',
+        currentL10n.billAmountMissing,
         Icons.warning_amber_rounded,
         AppColors.warningSoft,
         AppColors.warningTextStrong,
       ),
       _ => (
-        'AI faturayı okudu. Kontrol edip düzelt.',
+        currentL10n.billAiRead,
         Icons.auto_awesome_outlined,
         AppColors.primarySoft,
         AppColors.primaryDark,

@@ -10,6 +10,7 @@ import '../../data/group.dart';
 import '../../data/groups_repository.dart';
 import '../../providers/groups_providers.dart';
 import 'invite_code_card.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Grup oluştur": a name, then the new group's invite code to share.
 Future<void> showCreateGroupSheet(BuildContext context) =>
@@ -83,22 +84,19 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Grup oluştur', style: AppTextStyles.sectionTitle),
+        Text(context.l10n.groupCreate, style: AppTextStyles.sectionTitle),
         const SizedBox(height: 4),
-        Text(
-          'Ev veya yurt odası için bir grup kur, arkadaşlarını davet et.',
-          style: AppTextStyles.small,
-        ),
+        Text(context.l10n.groupCreateInfo, style: AppTextStyles.small),
         const SizedBox(height: AppSpacing.sectionGap),
         LabeledSection(
-          label: 'Grup adı',
+          label: context.l10n.groupNameLabel,
           gap: 6,
           child: TextField(
             controller: _nameController,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(hintText: 'Örn. Kuzeykent Evi'),
+            decoration: InputDecoration(hintText: context.l10n.groupNameHint),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _create(),
           ),
@@ -113,7 +111,11 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
         ],
         FilledButton(
           onPressed: _saving || !_canSave ? null : _create,
-          child: Text(_saving ? 'Oluşturuluyor…' : 'Oluştur'),
+          child: Text(
+            _saving
+                ? context.l10n.groupCreating
+                : context.l10n.groupCreateAction,
+          ),
         ),
       ],
     );
@@ -123,18 +125,18 @@ class _CreateGroupSheetState extends ConsumerState<CreateGroupSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('${group.name} hazır', style: AppTextStyles.sectionTitle),
-        const SizedBox(height: 4),
         Text(
-          'Ev arkadaşların bu kodla "Kodla katıl" diyerek gruba girebilir.',
-          style: AppTextStyles.small,
+          context.l10n.groupReady(group.name),
+          style: AppTextStyles.sectionTitle,
         ),
+        const SizedBox(height: 4),
+        Text(context.l10n.groupInviteInfo, style: AppTextStyles.small),
         const SizedBox(height: AppSpacing.sectionGap),
         InviteCodeCard(group: group),
         const SizedBox(height: AppSpacing.sectionGap),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Tamam'),
+          child: Text(context.l10n.commonOk),
         ),
       ],
     );

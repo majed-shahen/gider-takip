@@ -1,4 +1,5 @@
 import 'approval.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Hesap defteri (task 42): the lines between me and one other member,
 /// from group_ledger (0022). No debt simplification: every line is between
@@ -77,12 +78,14 @@ class LedgerLine {
     final d = detail?.trim();
     switch (kind) {
       case LedgerKind.payment:
-        return 'Ödeme';
+        return currentL10n.ledgerPayment;
       case LedgerKind.manual:
-        return label.trim().isEmpty ? 'Elle eklenen satır' : label;
+        return label.trim().isEmpty ? currentL10n.ledgerManualLine : label;
       case LedgerKind.expense:
         if (part == 'ortak') {
-          return d == null || d.isEmpty ? '$label · ortak' : '$label ($d)';
+          return d == null || d.isEmpty
+              ? currentL10n.ledgerSharedPart(label)
+              : currentL10n.ledgerWithDetail(label, d);
         }
         if (isItem && d != null && d.isNotEmpty) return d;
         return label;

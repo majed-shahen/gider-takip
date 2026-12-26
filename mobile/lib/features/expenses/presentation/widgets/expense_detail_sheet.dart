@@ -16,6 +16,7 @@ import '../../../groups/data/group.dart';
 import '../../../groups/providers/groups_providers.dart';
 import '../../data/expense_actions.dart';
 import '../expense_delete.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Tapping an expense row that isn't a receipt (Geçmiş, Home): what it is,
 /// and Düzenle / Sil when allowed ([expenseActions]).
@@ -64,15 +65,28 @@ class ExpenseDetailSheet extends ConsumerWidget {
           ),
           if (share != null) ...[
             const SizedBox(height: 4),
-            Text('Payın ${formatKurus(share)}', style: AppTextStyles.small),
+            Text(
+              context.l10n.expenseYourShare(formatKurus(share)),
+              style: AppTextStyles.small,
+            ),
           ],
           const SizedBox(height: AppSpacing.sectionGap),
-          _Line(label: 'Kategori', value: expense.category.label),
-          _Line(label: 'Tarih', value: formatDate(expense.date)),
-          _Line(label: 'Kaynak', value: expense.source.label),
-          if (groupName != null) _Line(label: 'Grup', value: groupName),
+          _Line(
+            label: context.l10n.commonCategory,
+            value: expense.category.label,
+          ),
+          _Line(
+            label: context.l10n.commonDate,
+            value: formatDate(expense.date),
+          ),
+          _Line(
+            label: context.l10n.expenseSourceLabel,
+            value: expense.source.label,
+          ),
+          if (groupName != null)
+            _Line(label: context.l10n.commonGroup, value: groupName),
           if (note != null && note != expense.title)
-            _Line(label: 'Not', value: note),
+            _Line(label: context.l10n.commonNote, value: note),
           const SizedBox(height: AppSpacing.sectionGap),
           ..._actions(context, ref, actions),
         ],
@@ -88,7 +102,7 @@ class ExpenseDetailSheet extends ConsumerWidget {
     final delete = FilledButton(
       style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
       onPressed: () => _delete(context, ref),
-      child: const Text('Sil'),
+      child: Text(context.l10n.commonDelete),
     );
     return switch (actions) {
       ExpenseActions.editAndDelete => [
@@ -100,7 +114,7 @@ class ExpenseDetailSheet extends ConsumerWidget {
                   Navigator.of(context).pop();
                   context.push(AppRoutes.editExpensePath(expense.id));
                 },
-                child: const Text('Düzenle'),
+                child: Text(context.l10n.commonEdit),
               ),
             ),
             const SizedBox(width: 10),

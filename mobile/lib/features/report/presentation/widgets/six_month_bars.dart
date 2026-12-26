@@ -6,6 +6,7 @@ import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../data/month_report.dart';
 import 'report_card.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Son 6 ay": my total per month, the selected month highlighted with its
 /// amount on top. Tapping a bar opens that month.
@@ -31,7 +32,7 @@ class SixMonthBars extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Son 6 ay', style: AppTextStyles.bodyBold),
+          Text(context.l10n.reportLastSixMonths, style: AppTextStyles.bodyBold),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

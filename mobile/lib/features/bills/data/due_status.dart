@@ -1,3 +1,5 @@
+import '../../../core/l10n/l10n.dart';
+
 enum DueStatusKind { paid, upcoming, overdue }
 
 class DueStatus {
@@ -15,15 +17,19 @@ DueStatus dueStatus({
   required DateTime? paidAt,
   required DateTime today,
 }) {
-  if (paidAt != null) return const DueStatus(DueStatusKind.paid, 'Ödendi');
+  if (paidAt != null) {
+    return DueStatus(DueStatusKind.paid, currentL10n.ledgerPaid);
+  }
 
   // Compare as UTC dates: a daylight-saving day has 23 or 25 hours, which
   // would make inDays off by one.
   DateTime utcDay(DateTime d) => DateTime.utc(d.year, d.month, d.day);
   final daysLeft = utcDay(dueDate).difference(utcDay(today)).inDays;
-  if (daysLeft < 0) return const DueStatus(DueStatusKind.overdue, 'Gecikti');
-  if (daysLeft == 0) {
-    return const DueStatus(DueStatusKind.upcoming, 'Bugün son gün');
+  if (daysLeft < 0) {
+    return DueStatus(DueStatusKind.overdue, currentL10n.dueOverdue);
   }
-  return DueStatus(DueStatusKind.upcoming, '$daysLeft gün kaldı');
+  if (daysLeft == 0) {
+    return DueStatus(DueStatusKind.upcoming, currentL10n.dueToday);
+  }
+  return DueStatus(DueStatusKind.upcoming, currentL10n.dueDaysLeft(daysLeft));
 }

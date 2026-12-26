@@ -1,6 +1,7 @@
 import '../../../core/utils/text_utils.dart';
 import 'receipt_math.dart';
 import 'scanned_receipt.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The receipt as the user is reviewing it on Tarama Sonucu ("Fişi kontrol
 /// et"). Immutable: every edit returns a new draft with [edited] set.
@@ -153,12 +154,12 @@ class ReceiptDraft {
   /// Why Kaydet can't save yet, or null. A total mismatch is only a warning:
   /// the user may know better than the paper.
   String? get blockReason {
-    if (merchant.trim().isEmpty) return 'Mağaza adını yaz.';
-    if (items.isEmpty) return 'En az bir ürün olmalı.';
+    if (merchant.trim().isEmpty) return currentL10n.receiptNeedMerchant;
+    if (items.isEmpty) return currentL10n.receiptNeedItem;
     if (items.any((i) => i.totalKurus == 0)) {
-      return 'Fiyatı okunamayan ürünü düzelt ya da sil.';
+      return currentL10n.receiptFixUnpriced;
     }
-    if (paidKurus == 0) return 'Toplam ₺0 olamaz.';
+    if (paidKurus == 0) return currentL10n.receiptZeroTotal;
     return null;
   }
 

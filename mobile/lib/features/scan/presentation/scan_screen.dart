@@ -18,6 +18,7 @@ import '../providers/scan_providers.dart';
 import 'camera_problem.dart';
 import 'widgets/scan_frame.dart';
 import 'widgets/scan_icon_button.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Fiş tara (Scan.dc.html): live camera with a frame, shutter and
 /// "Galeriden seç". The photo goes through [ScanController]; when it's read,
@@ -233,7 +234,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       await _scan(bytes, photoExtension(file.path) ?? 'jpg');
     } on CameraException catch (error, stack) {
       logError('ScanScreen.takePicture', error, stack);
-      _showMessage('Fotoğraf çekilemedi. Tekrar dene.');
+      _showMessage(currentL10n.scanTakeFailed);
     } finally {
       if (mounted) setState(() => _capturing = false);
       // Picker cancelled, or the scan already ended (rejected / failed).
@@ -256,7 +257,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       await _scan(bytes, photoExtension(picked.name));
     } on PlatformException catch (error, stack) {
       logError('ScanScreen.gallery', error, stack);
-      _showMessage('Fotoğraf seçilemedi. Tekrar dene.');
+      _showMessage(currentL10n.scanPickFailed);
     } finally {
       if (mounted) setState(() => _capturing = false);
       // Picker cancelled, or the scan already ended (rejected / failed).
@@ -335,12 +336,12 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
       children: [
         ScanIconButton(
           icon: Icons.close,
-          semanticLabel: 'Kapat',
+          semanticLabel: context.l10n.commonClose,
           onTap: () => context.pop(),
         ),
         Expanded(
           child: Text(
-            'Fiş tara',
+            context.l10n.scanTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle.copyWith(
               color: AppColors.surface,
@@ -351,7 +352,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
         if (_status == _CameraStatus.ready && _hasFlash)
           ScanIconButton(
             icon: _torchOn ? Icons.flash_on : Icons.flash_off,
-            semanticLabel: _torchOn ? 'Flaşı kapat' : 'Flaşı aç',
+            semanticLabel: _torchOn
+                ? context.l10n.scanFlashOff
+                : context.l10n.scanFlashOn,
             onTap: _toggleTorch,
           )
         else
@@ -399,7 +402,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
           const CircularProgressIndicator(color: AppColors.scanAccent),
           const SizedBox(height: AppSpacing.sectionGap),
           Text(
-            'Fiş okunuyor…',
+            context.l10n.scanReading,
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyStrong.copyWith(color: AppColors.surface),
           ),
@@ -429,7 +432,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
           if (problem != CameraProblem.noCamera)
             TextButton(
               onPressed: _startCamera,
-              child: Text('Tekrar dene', style: _actionStyle),
+              child: Text(context.l10n.commonRetry, style: _actionStyle),
             ),
         ],
       ),
@@ -451,28 +454,30 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
         maintainAnimation: true,
         maintainState: true,
         child: Text(
-          'Fişi çerçevenin içine al. Tüm satırlar görünsün.',
+          context.l10n.scanHint,
           textAlign: TextAlign.center,
           style: _hintStyle,
         ),
       ),
       ScanRejected(:final status) => _Banner(
         message: scanRejectedMessage(status),
-        actionLabel: 'Tamam',
+        actionLabel: context.l10n.commonOk,
         onAction: controller.reset,
       ),
       ScanFailed(error: ScanError.dailyLimit) => _Banner(
         message: scanErrorMessage(ScanError.dailyLimit),
-        actionLabel: 'Elle gir',
+        actionLabel: context.l10n.entryManual,
         onAction: () => context.pushReplacement(AppRoutes.addExpense),
       ),
       ScanFailed(:final error, :final canRetry) => _Banner(
         message: scanErrorMessage(error),
-        actionLabel: canRetry ? 'Tekrar dene' : 'Tamam',
+        actionLabel: canRetry
+            ? context.l10n.commonRetry
+            : context.l10n.commonOk,
         onAction: canRetry ? controller.retry : controller.reset,
       ),
       _ => Text(
-        'Fişi çerçevenin içine al. Tüm satırlar görünsün.',
+        context.l10n.scanHint,
         textAlign: TextAlign.center,
         style: _hintStyle,
       ),
@@ -488,7 +493,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
         children: [
           ScanIconButton(
             icon: Icons.photo_outlined,
-            semanticLabel: 'Galeriden seç',
+            semanticLabel: context.l10n.scanGallery,
             large: true,
             onTap: busy ? null : _pickFromGallery,
           ),
@@ -574,7 +579,7 @@ class _Shutter extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: 'Fotoğraf çek',
+      label: context.l10n.scanShutter,
       child: GestureDetector(
         onTap: onTap,
         child: Opacity(

@@ -14,6 +14,7 @@ import '../../../auth/providers/auth_provider.dart';
 import '../../data/groups_repository.dart';
 import '../../data/ledger.dart';
 import '../../providers/groups_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "+ Satır ekle" in a Hesap defteri (task 42), or my unpaid manual line
 /// ([existing]) to edit or delete. Both people see the line.
@@ -32,8 +33,8 @@ Future<void> showLedgerEntrySheet(
 );
 
 /// The two directions of a manual line.
-const theyOweMeLabel = 'O bana borçlu';
-const iOweThemLabel = 'Ben ona borçluyum';
+String get theyOweMeLabel => currentL10n.ledgerTheyOweMe;
+String get iOweThemLabel => currentL10n.ledgerIOweThem;
 
 class _LedgerEntrySheet extends ConsumerStatefulWidget {
   const _LedgerEntrySheet({
@@ -115,9 +116,9 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
     if (id == null) return;
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Satır silinsin mi?',
-      message: 'Bu satır iki tarafın defterinden de silinir.',
-      action: 'Sil',
+      title: context.l10n.ledgerDeleteQuestion,
+      message: context.l10n.ledgerDeleteInfo,
+      action: context.l10n.commonDelete,
       danger: true,
     );
     if (!confirmed || !mounted) return;
@@ -138,7 +139,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            editing ? 'Satırı düzenle' : 'Satır ekle',
+            editing ? context.l10n.ledgerEditLine : context.l10n.ledgerAddLine,
             style: AppTextStyles.sectionTitle,
           ),
           const SizedBox(height: 4),
@@ -148,9 +149,9 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
             initialKurus: _amountKurus,
             onChanged: (kurus) => setState(() => _amountKurus = kurus),
           ),
-          const SizedBox(height: AppSpacing.sectionGap),
+          SizedBox(height: AppSpacing.sectionGap),
           SegmentedToggle<bool>(
-            options: const [(true, theyOweMeLabel), (false, iOweThemLabel)],
+            options: [(true, theyOweMeLabel), (false, iOweThemLabel)],
             selected: _iAmCreditor,
             onChanged: (v) => setState(() => _iAmCreditor = v),
           ),
@@ -158,9 +159,9 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
           TextField(
             controller: _note,
             maxLength: _maxNote,
-            decoration: const InputDecoration(
-              labelText: 'Not',
-              hintText: 'Ne için?',
+            decoration: InputDecoration(
+              labelText: context.l10n.commonNote,
+              hintText: context.l10n.ledgerNoteHint,
             ),
           ),
           const SizedBox(height: 8),
@@ -178,7 +179,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
                   Expanded(
                     child: Text(formatDate(_date), style: AppTextStyles.body),
                   ),
-                  Text('Değiştir', style: AppTextStyles.link),
+                  Text(context.l10n.commonChange, style: AppTextStyles.link),
                 ],
               ),
             ),
@@ -194,7 +195,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
             TextButton(
               onPressed: _saving ? null : _delete,
               style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-              child: const Text('Satırı sil'),
+              child: Text(context.l10n.ledgerDeleteLine),
             ),
           ],
         ],

@@ -21,6 +21,7 @@ import '../data/scan_photo.dart';
 import '../data/scan_switch.dart';
 import '../data/scanned_bill.dart';
 import '../data/scanned_receipt.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Where receipts go. Tests override this with a fake.
 final receiptRepositoryProvider = Provider<ReceiptRepository>(
@@ -167,8 +168,8 @@ class ScanFailed extends ScanState {
 
 /// Turkish message for a rejected photo.
 String scanRejectedMessage(ScanStatus status) => switch (status) {
-  ScanStatus.notReceipt => 'Bu bir fiş ya da fatura gibi görünmüyor.',
-  _ => 'Okunamadı. Fişi ya da faturayı düz tut, ışığı artır ve tekrar çek.',
+  ScanStatus.notReceipt => currentL10n.scanNotReceipt,
+  _ => currentL10n.scanUnreadable,
 };
 
 /// Sends a photo through scan-receipt: checks it on the phone, uploads it,

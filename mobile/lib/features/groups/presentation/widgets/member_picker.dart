@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../data/group.dart';
 import 'member_avatars.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Task 38: one checkbox row per current member of a group ("Kişi…" on a
 /// receipt item, "Kişiye özel" on Gider Ekle). [me] is marked "(sen)".
@@ -36,7 +37,9 @@ class MemberChecklist extends StatelessWidget {
             activeColor: AppColors.primary,
             secondary: MemberAvatar(name: m.displayName, color: memberColor(i)),
             title: Text(
-              m.userId == me ? '${m.displayName} (sen)' : m.displayName,
+              m.userId == me
+                  ? context.l10n.memberYou(m.displayName)
+                  : m.displayName,
               style: AppTextStyles.bodyStrong,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -93,9 +96,12 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Kimin için?', style: AppTextStyles.sectionTitle),
+          Text(
+            context.l10n.memberPickerTitle,
+            style: AppTextStyles.sectionTitle,
+          ),
           const SizedBox(height: 4),
-          Text('Seçilenler arasında eşit bölünür.', style: AppTextStyles.small),
+          Text(context.l10n.memberPickerInfo, style: AppTextStyles.small),
           const SizedBox(height: 8),
           MemberChecklist(
             members: members,
@@ -109,7 +115,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           SaveButton(
-            label: 'Tamam',
+            label: context.l10n.commonOk,
             saving: false,
             onPressed: _selected.isEmpty
                 ? null

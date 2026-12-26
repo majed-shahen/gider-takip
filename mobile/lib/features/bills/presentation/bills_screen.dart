@@ -33,6 +33,7 @@ import 'widgets/reminder_card.dart';
 import 'widgets/undo_bill_payment.dart';
 import '../../../core/widgets/scroll_into_view.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Faturalar — docs/design/screens/Bills.dc.html
 class BillsScreen extends ConsumerWidget {
@@ -118,11 +119,14 @@ class BillsScreen extends ConsumerWidget {
         const SizedBox(height: _gap),
         ScrollIntoView(
           active: showRecurring,
-          child: Text('Tekrarlanan giderler', style: AppTextStyles.label),
+          child: Text(
+            context.l10n.profileRecurringExpenses,
+            style: AppTextStyles.label,
+          ),
         ),
         const SizedBox(height: _gap),
         _RowsCard(
-          emptyText: 'Tekrarlanan gider yok',
+          emptyText: context.l10n.billsNoRecurring,
           rows: [
             for (final (i, r) in recurring.indexed)
               _recurringRow(
@@ -137,10 +141,10 @@ class BillsScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: _gap),
-        Text('Faturalar', style: AppTextStyles.label),
+        Text(context.l10n.homeBills, style: AppTextStyles.label),
         const SizedBox(height: _gap),
         _RowsCard(
-          emptyText: 'Henüz fatura yok',
+          emptyText: context.l10n.billsNone,
           rows: [
             for (final (i, bill) in bills.indexed)
               _billRow(
@@ -166,20 +170,20 @@ class BillsScreen extends ConsumerWidget {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         Expanded(
           child: Text(
-            'Faturalar',
+            context.l10n.homeBills,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
         ),
         AppIconButton(
           icon: Icons.add,
-          semanticLabel: 'Fatura ekle',
+          semanticLabel: context.l10n.billsAdd,
           filled: true,
           onTap: () => showAddBillSheet(context),
         ),
@@ -197,7 +201,7 @@ class BillsScreen extends ConsumerWidget {
     required bool showDivider,
   }) {
     final status = hasRecurringExpenseInMonth(r, expenses, today)
-        ? const DueStatus(DueStatusKind.paid, 'Ödendi')
+        ? DueStatus(DueStatusKind.paid, context.l10n.ledgerPaid)
         : dueStatus(
             dueDate: dueDateInMonth(r, today.year, today.month),
             paidAt: null,
@@ -218,8 +222,13 @@ class BillsScreen extends ConsumerWidget {
       ),
       title: r.title,
       subtitle: !r.isShared
-          ? '$day · ${_ownerLabel(r.owner)}'
-          : [day, 'Ortak', group?.group.name ?? 'Grup', ?payer].join(' · '),
+          ? context.l10n.billsRecurringOwnerLine(day, _ownerLabel(r.owner))
+          : [
+              day,
+              context.l10n.historyFilterShared,
+              group?.group.name ?? context.l10n.commonGroup,
+              ?payer,
+            ].join(' · '),
       amount: formatKurusCompact(r.amountKurus),
       caption: payerLeft ? payerLeftLabel : status.label,
       captionColor: payerLeft
@@ -254,7 +263,7 @@ class BillsScreen extends ConsumerWidget {
     // A scanned bill also shows its month: "Kasım 2026 · Son ödeme 28 Kas".
     final due = [
       if (period != null) formatMonth(period),
-      'Son ödeme ${formatDayMonth(bill.dueDate)}',
+      context.l10n.billsDue(formatDayMonth(bill.dueDate)),
     ].join(' · ');
     final company = bill.company;
     // A group bill another member paid: "Ahmet ödedi".
@@ -271,12 +280,17 @@ class BillsScreen extends ConsumerWidget {
       // "Elektrik · CK Enerji" for a scanned bill.
       title: company == null
           ? bill.type.label
-          : '${bill.type.label} · $company',
+          : context.l10n.billsTitleCompany(bill.type.label, company),
       subtitle: bill.isGroupBill
-          ? '$due · Ortak · ${group?.group.name ?? 'Grup'}'
+          ? context.l10n.billsGroupLine(
+              due,
+              group?.group.name ?? context.l10n.commonGroup,
+            )
           : due,
       amount: formatKurusCompact(bill.amountKurus),
-      caption: payer == null ? status.label : '$payer ödedi',
+      caption: payer == null
+          ? status.label
+          : context.l10n.ledgerOtherPaid(payer),
       captionColor: dueStatusColor(status.kind),
       verticalPadding: _rowPadding,
       showDivider: showDivider,
@@ -290,8 +304,9 @@ class BillsScreen extends ConsumerWidget {
     );
   }
 
-  static String _ownerLabel(ExpenseOwner owner) =>
-      owner == ExpenseOwner.shared ? 'Ortak' : 'Bana';
+  static String _ownerLabel(ExpenseOwner owner) => owner == ExpenseOwner.shared
+      ? currentL10n.historyFilterShared
+      : currentL10n.billsForMe;
 
   static Bill? _unpaid(List<Bill> bills, String id) {
     for (final b in bills) {
@@ -360,7 +375,7 @@ class _SummaryCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Bu ay sabit giderler',
+                    context.l10n.billsFixedThisMonth,
                     style: AppTextStyles.labelRegular,
                   ),
                   Text(
@@ -373,7 +388,10 @@ class _SummaryCard extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('Bekleyen', style: AppTextStyles.labelRegular),
+                Text(
+                  context.l10n.billsPending,
+                  style: AppTextStyles.labelRegular,
+                ),
                 Text(
                   formatKurusCompact(summary.pendingKurus),
                   style: AppTextStyles.amountSmall.copyWith(
@@ -432,7 +450,7 @@ class _ReminderToggle extends ConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                'Son ödeme günü hatırlat',
+                context.l10n.profileBillReminders,
                 style: AppTextStyles.control.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

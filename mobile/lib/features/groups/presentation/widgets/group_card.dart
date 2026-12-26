@@ -10,6 +10,7 @@ import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/icon_tile.dart';
 import '../../data/group.dart';
 import 'member_avatars.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Tile colors for the groups in the list, in turn (Groups mockup: brown
 /// house, then purple).
@@ -77,8 +78,11 @@ class GroupCard extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          '${members.length} kişi · $month: '
-                          '${formatKurusCompact(details.monthTotalKurus)}',
+                          context.l10n.groupCardLine(
+                            members.length,
+                            month,
+                            formatKurusCompact(details.monthTotalKurus),
+                          ),
                           style: AppTextStyles.labelRegular.copyWith(
                             color: AppColors.textSecondary,
                           ),
@@ -119,7 +123,11 @@ class BalancePill extends StatelessWidget {
         AppColors.dangerSoft,
         AppColors.dangerText,
       ),
-      _ => ('Denk', AppColors.divider, AppColors.textSecondary),
+      _ => (
+        context.l10n.groupSquare,
+        AppColors.divider,
+        AppColors.textSecondary,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

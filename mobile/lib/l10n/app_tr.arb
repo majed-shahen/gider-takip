@@ -296,5 +296,1451 @@
         "type": "String"
       }
     }
+  },
+  "categoryMarket": "Market",
+  "categoryYemeIcme": "Yeme İçme",
+  "categoryUlasim": "Ulaşım",
+  "categoryTemizlik": "Temizlik",
+  "categoryEglence": "Eğlence",
+  "categoryFatura": "Fatura",
+  "categoryKira": "Kira",
+  "categoryKisiselBakim": "Kişisel bakım",
+  "categorySebzeMeyve": "Sebze Meyve",
+  "categoryDiger": "Diğer",
+  "billTypeElektrik": "Elektrik",
+  "billTypeSu": "Su",
+  "billTypeDogalgaz": "Doğal gaz",
+  "billTypeInternet": "İnternet",
+  "billTypeTelefon": "Telefon",
+  "billTypeDiger": "Diğer",
+  "sourceReceipt": "Fişten okundu",
+  "sourceBank": "Banka SMS'i",
+  "sourceManual": "Elle eklendi",
+  "sourceReceiptShort": "Fiş",
+  "sourceBankShort": "Banka",
+  "sourceManualShort": "Elle",
+  "pastMonthTitle": "Bu {noun} {day} tarihli.",
+  "@pastMonthTitle": {
+    "placeholders": {
+      "noun": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "pastMonthOtherYear": "O tarihe kaydet",
+  "pastMonthSaveTo": "{month}'{suffix} kaydet",
+  "@pastMonthSaveTo": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "suffix": {
+        "type": "String"
+      }
+    }
+  },
+  "pastMonthChangeDate": "Tarihi değiştir",
+  "pastMonthThisMonth": "Bu aya kaydet",
+  "pastMonthNounReceipt": "fiş",
+  "pastMonthNounExpense": "harcama",
+  "expenseBillInfo": "Faturalar'dan \"Geri al\" ile geri alabilirsin.",
+  "expenseRecurringInfo": "Tekrarlanan gider. Durdurmak için Faturalar › Tekrarlanan giderler.",
+  "historyFilterAll": "Tümü",
+  "historyFilterShared": "Ortak",
+  "dayToday": "Bugün",
+  "dayYesterday": "Dün",
+  "groupNotMember": "Artık bu grubun üyesi değilsin.",
+  "expenseUpdated": "Gider güncellendi",
+  "expenseNotFound": "Bu gider bulunamadı.",
+  "commonClose": "Kapat",
+  "expenseEditTitle": "Gideri düzenle",
+  "commonCategory": "Kategori",
+  "commonDate": "Tarih",
+  "expenseTitleLabel": "Başlık",
+  "commonNote": "Not",
+  "commonOptional": "İsteğe bağlı",
+  "commonWhoseIsIt": "Kime ait?",
+  "groupsLoadFailed": "Gruplar yüklenemedi.",
+  "splitEqual": "Eşit böl",
+  "splitCustom": "Kişiye özel",
+  "splitPickPeople": "Kimler için olduğunu seç.",
+  "splitOnlyYou": "Sadece sen seçildin: bu senin giderin.",
+  "splitHead": "{group} · {count} kişi",
+  "@splitHead": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "splitEqualPreview": "{head} · eşit bölünür",
+  "@splitEqualPreview": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      }
+    }
+  },
+  "splitHeadYourShare": "{head} · senin payın {amount}",
+  "@splitHeadYourShare": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitPerPerson": "{head} · kişi başı {amount}",
+  "@splitPerPerson": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "splitYouAndOthers": "{head} · senin payın {mine}, diğerleri {others}",
+  "@splitYouAndOthers": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "mine": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSharedTitle": "Ortak gider silinsin mi?",
+  "deleteSharedMessage": "Grup bakiyeleri değişecek.",
+  "deleteExpenseTitle": "Gider silinsin mi?",
+  "deleteOwnSideMessage": "Sadece senin kısmın silinir; ortak kısım grupta kalır.",
+  "deleteReceiptTitle": "Fiş silinsin mi?",
+  "deleteReceiptMessage": "Fiş, ürünleri ve fotoğrafı silinir.",
+  "deleteNamedMessage": "\"{title}\" silinecek.",
+  "@deleteNamedMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteOnlyPayer": "Sadece ödeyen silebilir.",
+  "deleteGone": "Bu gider artık yok.",
+  "deleteFailed": "Silinemedi. Tekrar dene.",
+  "commonDelete": "Sil",
+  "deleted": "Silindi",
+  "commonUndo": "Geri al",
+  "historyMonthLabel": "{month}: ",
+  "@historyMonthLabel": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "historySearchHint": "Mağaza veya ürün ara",
+  "historySharedSuffix": " · Ortak",
+  "historyNoResults": "Sonuç bulunamadı",
+  "historyNoResultsHint": "Farklı bir arama veya filtre dene.",
+  "entryManual": "Elle gir",
+  "entryBill": "Fatura",
+  "expenseYourShare": "Payın {amount}",
+  "@expenseYourShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseSourceLabel": "Kaynak",
+  "commonGroup": "Grup",
+  "budgetLeft": "{amount} kaldı",
+  "@budgetLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLeftCareful": "{amount} kaldı · dikkat",
+  "@budgetLeftCareful": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOver": "{amount} aşıldı",
+  "@budgetOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLastDay": "Bugün ayın son günü.",
+  "budgetDaysLeft": "Ay bitimine {days} gün var.",
+  "@budgetDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "budgetAlertMessage": " limitinin %{suffixed} kullandın. {days}",
+  "@budgetAlertMessage": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "suffixed": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLimitOver": "{name} limiti {amount} aşıldı",
+  "@budgetLimitOver": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetLimitUsed": "{name} limitinin %{suffixed} kullanıldı",
+  "@budgetLimitUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      },
+      "suffixed": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetCategoryTaken": "Bir kategori zaten başka bir limitte.",
+  "budgetEmptyTitle": "Henüz limit yok",
+  "budgetEmptyMessage": "Bir kategori için aylık limit belirle, yaklaştığında seni uyaralım.",
+  "budgetOfLimit": " / {limit}",
+  "@budgetOfLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAddLimit": "+ Yeni limit ekle",
+  "budgetLimitTitle": "{name} limiti",
+  "@budgetLimitTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetNewLimit": "Yeni limit",
+  "categoryNewShort": "+ Yeni",
+  "budgetNameOptional": "Ad (isteğe bağlı)",
+  "budgetNameHint": "Örn. Mutfak",
+  "budgetDeleteLimit": "Limiti sil",
+  "budgetCategoryInOther": "{category} zaten \"{limit}\" limitinde",
+  "@budgetCategoryInOther": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetEnable": "Aç",
+  "categoryNameTaken": "Bu isimde bir kategori zaten var.",
+  "categoryMine": "Benim kategorilerim",
+  "categoryNew": "+ Yeni kategori",
+  "categoryBuiltIn": "Hazır kategoriler",
+  "categoryCannotChange": "Değiştirilemez",
+  "categoryNoneYet": "Henüz kendi kategorin yok.",
+  "categoryDeleteQuestion": "\"{name}\" silinsin mi?",
+  "@categoryDeleteQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "categoryNoExpenses": "Bu kategoride gider yok.",
+  "categoryMoveToOther": "Bu kategorideki {count} gider \"Diğer\" kategorisine taşınacak.",
+  "@categoryMoveToOther": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryDeleted": "Kategori silindi",
+  "categoryNameRequired": "Bir ad yaz.",
+  "categoryNameTooLong": "En fazla {max} karakter.",
+  "@categoryNameTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryNewTitle": "Yeni kategori",
+  "categoryEditTitle": "Kategoriyi düzenle",
+  "categoryNameHint": "Örn. Kırtasiye",
+  "categoryIcon": "Simge",
+  "categoryColor": "Renk",
+  "groupPendingApprovals": "Onay bekleyen kayıtlar var. Önce onları tamamla.",
+  "groupSettleBeforeLeaving": "Önce hesaplaş: ayrılmak için bakiyen ₺0 olmalı.",
+  "groupErrorInvalidCode": "Bu kodla açık bir grup bulunamadı. Kodu kontrol et.",
+  "groupErrorNameRequired": "Grup adını yaz.",
+  "groupErrorSignedOut": "Oturumun sona erdi. Tekrar giriş yap.",
+  "groupErrorNotMember": "Bu kişi artık grubun üyesi değil.",
+  "groupErrorOnlyOwnerRemoves": "Üyeleri yalnızca grup kurucusu çıkarabilir.",
+  "groupErrorOnlyPayerUndoes": "Bu faturayı yalnızca ödeyen geri alabilir.",
+  "groupErrorNotCreditor": "Bu satırı yalnızca alacaklı olan işaretleyebilir.",
+  "groupErrorLinePaid": "Ödenmiş satır değiştirilemez.",
+  "groupErrorNotEntryCreator": "Bu satırı yalnızca ekleyen değiştirebilir.",
+  "groupErrorLineNotApproved": "Onaylanmamış satır ödendi işaretlenemez.",
+  "groupErrorNothingToApprove": "Bu kayıt artık onay beklemiyor.",
+  "groupErrorNothingToResubmit": "Bu kayıt zaten onay bekliyor.",
+  "groupErrorEntryNotFound": "Bu kayıt artık yok.",
+  "groupErrorReasonTooLong": "Neden en fazla 200 karakter olabilir.",
+  "groupErrorOnlyOwnerRecurring": "Ortak tekrarlanan gideri yalnızca grup kurucusu değiştirebilir; ödeyen de grupta olmalı.",
+  "ledgerPayment": "Ödeme",
+  "ledgerManualLine": "Elle eklenen satır",
+  "ledgerSharedPart": "{label} · ortak",
+  "@ledgerSharedPart": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerWithDetail": "{label} ({detail})",
+  "@ledgerWithDetail": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "groupsSubtitle": "Ev ve yurt arkadaşlarınla masrafları böl.",
+  "groupsEmptyTitle": "Henüz bir grubun yok",
+  "groupsEmptyMessage": "Ev arkadaşlarınla bir grup kur ya da davet koduyla katıl.",
+  "groupsYours": "Grupların",
+  "groupCreate": "Grup oluştur",
+  "groupJoinWithCode": "Kodla katıl",
+  "groupJoined": "{name} grubuna katıldın",
+  "@groupJoined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupAlreadyIn": "Zaten {name} grubundasın",
+  "@groupAlreadyIn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupOwesYou": "Sana borçlu",
+  "groupYouOwe": "Senin borcun",
+  "groupNotFound": "Grup bulunamadı",
+  "groupNotMemberYou": "Bu grubun üyesi değilsin.",
+  "groupInvite": "Üye davet et",
+  "groupInviteInfo": "Ev arkadaşların bu kodla \"Kodla katıl\" diyerek gruba girebilir.",
+  "groupAddSharedExpense": "Ortak gider ekle",
+  "groupSettlement": "Hesaplaşma",
+  "groupWhoPaidWhat": "Kim ne kadar ödedi?",
+  "groupMembers": "Üyeler",
+  "groupLeave": "Gruptan ayrıl",
+  "groupLeaveLastMember": "Son üye sensin: grup kapanır ve kimse katılamaz.",
+  "groupLeaveOwnerPasses": "Grup kuruculuğu {name} adlı üyeye geçer.",
+  "@groupLeaveOwnerPasses": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLeaveNeedCode": "Tekrar katılmak için davet kodu gerekir.",
+  "groupLeaveQuestion": "{name} grubundan ayrılınsın mı?",
+  "@groupLeaveQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupLeaveAction": "Ayrıl",
+  "groupLeft": "{name} grubundan ayrıldın",
+  "@groupLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupTotalOwedToYou": "Toplamda sana borçlular",
+  "groupTotalYouOwe": "Toplamda borcun",
+  "groupAllSquare": "Hesaplar denk",
+  "groupMonthShared": "{month} ortak harcama: {total} · senin payın {share}",
+  "@groupMonthShared": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "groupNoOtherMembers": "Henüz başka üye yok.",
+  "memberYou": "{name} (sen)",
+  "@memberYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupMemberMonthShare": "Bu ay payı {amount}",
+  "@groupMemberMonthShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "groupOwner": "Kurucu",
+  "groupRemoveMember": "{name} adlı üyeyi çıkar",
+  "@groupRemoveMember": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRemoveQuestion": "{name} gruptan çıkarılsın mı?",
+  "@groupRemoveQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRemoveInfo": "Bakiyesi grupta kalır ve hesaplaşmada görünmeye devam eder.",
+  "groupRemoveAction": "Çıkar",
+  "groupRemoved": "{name} gruptan çıkarıldı",
+  "@groupRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "memberLeft": "{name} (ayrıldı)",
+  "@memberLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "memberFormer": "Ayrılan üye",
+  "ledgerTitle": "Hesap defteri",
+  "ledgerWith": "{name} ile hesap",
+  "@ledgerWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerAddLine": "Satır ekle",
+  "ledgerEmptyTitle": "Henüz satır yok",
+  "ledgerEmptyMessage": "Ortak giderler ve eklediğin satırlar burada görünür.",
+  "commonYou": "Sen",
+  "ledgerPayer": "Ödeyen",
+  "ledgerStatus": "Durum",
+  "ledgerPaid": "Ödendi",
+  "ledgerYouPaid": "Sen ödedin",
+  "ledgerOtherPaid": "{name} ödedi",
+  "@ledgerOtherPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalPending": "Onay bekliyor",
+  "approvalRejected": "Reddedildi",
+  "approvalRejectedReason": "Reddedildi · {reason}",
+  "@approvalRejectedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerMarkAfterApproval": "Onaydan sonra işaretlenebilir",
+  "ledgerMarkUnpaid": "Ödenmedi olarak işaretle",
+  "ledgerMarkPaid": "Ödendi olarak işaretle",
+  "approvalsWaiting": "Onay bekleyenler",
+  "approvalsRejected": "Reddedilenler",
+  "approvalsSomeMember": "Bir üye",
+  "approvalNameAmount": "{name}: {amount}",
+  "@approvalNameAmount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalYouPaid": "Ödeyen sen · {amount}",
+  "@approvalYouPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalYouOwe": "Borcun {amount}",
+  "@approvalYouOwe": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalOwesYou": "Sana borçlu {amount}",
+  "@approvalOwesYou": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalRejectedBy": "{name} reddetti · {label}",
+  "@approvalRejectedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalAddedBy": "{name} ekledi · {label}",
+  "@approvalAddedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReason": "Neden: {reason}",
+  "@approvalReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "approvalReject": "Reddet",
+  "approvalApprove": "Onayla",
+  "approvalEditInLedger": "Defterde düzenle",
+  "billUndoPayment": "Ödemeyi geri al",
+  "approvalResend": "Tekrar gönder",
+  "approvalRejectInfo": "Ekleyen kişi nedenini görür.",
+  "approvalReasonLabel": "Neden (isteğe bağlı)",
+  "approvalReasonHint": "Örn. tutar yanlış",
+  "groupCreateInfo": "Ev veya yurt odası için bir grup kur, arkadaşlarını davet et.",
+  "groupNameLabel": "Grup adı",
+  "groupNameHint": "Örn. Kuzeykent Evi",
+  "groupCreating": "Oluşturuluyor…",
+  "groupCreateAction": "Oluştur",
+  "groupReady": "{name} hazır",
+  "@groupReady": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commonOk": "Tamam",
+  "groupCardLine": "{count} kişi · {month}: {total}",
+  "@groupCardLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "groupSquare": "Denk",
+  "groupWhich": "Hangi grup?",
+  "inviteCopied": "Kod kopyalandı",
+  "inviteCode": "Davet kodu",
+  "inviteCopy": "Kopyala",
+  "inviteShare": "Paylaş",
+  "groupJoinInfo": "Ev arkadaşından aldığın 6 haneli davet kodunu yaz.",
+  "groupJoining": "Katılınıyor…",
+  "groupJoinAction": "Katıl",
+  "ledgerTheyOweMe": "O bana borçlu",
+  "ledgerIOweThem": "Ben ona borçluyum",
+  "ledgerDeleteQuestion": "Satır silinsin mi?",
+  "ledgerDeleteInfo": "Bu satır iki tarafın defterinden de silinir.",
+  "ledgerEditLine": "Satırı düzenle",
+  "ledgerNoteHint": "Ne için?",
+  "commonChange": "Değiştir",
+  "ledgerDeleteLine": "Satırı sil",
+  "ledgerYouAreOwed": "Alacağın {amount}",
+  "@ledgerYouAreOwed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ledgerClosed": "Hesap kapandı",
+  "memberPickerTitle": "Kimin için?",
+  "memberPickerInfo": "Seçilenler arasında eşit bölünür.",
+  "payerWho": "Kim ödüyor?",
+  "payerYou": "Sen ödersin",
+  "payerName": "{name} öder",
+  "@payerName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payerLeft": "Ödeyen gruptan ayrıldı",
+  "inviteShareText": "Payım'da {name} grubuna katıl. Davet kodu: {code}",
+  "@inviteShareText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "dueOverdue": "Gecikti",
+  "dueToday": "Bugün son gün",
+  "dueDaysLeft": "{days} gün kaldı",
+  "@dueDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recurringReminder": "{title} yarın — {amount}",
+  "@recurringReminder": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringReminderGroup": "{text} ({group})",
+  "@recurringReminderGroup": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "paidBillTitle": "{type} faturası",
+  "@paidBillTitle": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "dayOfMonthLabel": "Her ayın {day}",
+  "@dayOfMonthLabel": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "dayOfMonthQuestion": "Her ayın kaçında?",
+  "profileRecurringExpenses": "Tekrarlanan giderler",
+  "billsNoRecurring": "Tekrarlanan gider yok",
+  "billsNone": "Henüz fatura yok",
+  "billsAdd": "Fatura ekle",
+  "billsRecurringOwnerLine": "{day} · {owner}",
+  "@billsRecurringOwnerLine": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "billsDue": "Son ödeme {date}",
+  "@billsDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "billsTitleCompany": "{type} · {company}",
+  "@billsTitleCompany": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "company": {
+        "type": "String"
+      }
+    }
+  },
+  "billsGroupLine": "{due} · Ortak · {group}",
+  "@billsGroupLine": {
+    "placeholders": {
+      "due": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "billsForMe": "Bana",
+  "billsFixedThisMonth": "Bu ay sabit giderler",
+  "billsPending": "Bekleyen",
+  "billOnlyOwnerRecurring": "Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir.",
+  "billAddNew": "Yeni ekle",
+  "billRecurringExpense": "Tekrarlanan gider",
+  "billTitleHint": "Örn. Ev kirası",
+  "billDueDate": "Son ödeme tarihi",
+  "billSplitWhenPaid": "{group} · {count} kişi · ödendiğinde eşit bölünür",
+  "@billSplitWhenPaid": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "billSplitPayer": "{group} · {count} kişi · {payer}, eşit bölünür",
+  "@billSplitPayer": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "billType": "Tür",
+  "billPaidSnack": "{type} ödendi",
+  "@billPaidSnack": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "billSplitYourShare": "{group} · {count} kişiye bölünür · payın {share}",
+  "@billSplitYourShare": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "billsDueOn": "Son ödeme {date}",
+  "@billsDueOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringOnlyOwner": "Yalnızca grup kurucusu değiştirebilir.",
+  "recurringStopQuestion": "{title} durdurulsun mu?",
+  "@recurringStopQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringStopInfo": "Artık her ay kaydedilmez. Bu ay kaydedilen gider kalır.",
+  "recurringStop": "Durdur",
+  "recurringDayGroup": "{day} · {group}",
+  "@recurringDayGroup": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringPayerLeft": "{label} · kurucu yeni bir ödeyen seçmeli",
+  "@recurringPayerLeft": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "recurringSplit": "{payer} · {count} kişiye bölünür · payın {share}",
+  "@recurringSplit": {
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "billUndoQuestion": "Ödemeyi geri al?",
+  "billUndoInfo": "Ortak gider silinir, fatura yeniden ödenmedi olarak görünür.",
+  "billUndone": "Ödeme geri alındı",
+  "billNeedAmount": "Ödenecek tutarı gir.",
+  "billNeedDueDate": "Son ödeme tarihini seç.",
+  "receiptNeedMerchant": "Mağaza adını yaz.",
+  "receiptNeedItem": "En az bir ürün olmalı.",
+  "receiptFixUnpriced": "Fiyatı okunamayan ürünü düzelt ya da sil.",
+  "receiptZeroTotal": "Toplam ₺0 olamaz.",
+  "receiptItemsTotalDiscounted": "Ürünlerin toplamı (indirimle) {amount}",
+  "@receiptItemsTotalDiscounted": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptItemsTotal": "Ürünlerin toplamı {amount}",
+  "@receiptItemsTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptMismatch": "{read}, fişteki toplam {printed}. {difference} fark var. Eksik ya da yanlış okunan ürünü düzelt.",
+  "@receiptMismatch": {
+    "placeholders": {
+      "read": {
+        "type": "String"
+      },
+      "printed": {
+        "type": "String"
+      },
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "scanErrorDailyLimit": "Bugünkü tarama hakkın doldu. Yarın tekrar dene ya da gideri elle gir.",
+  "scanErrorTooLarge": "Fotoğraf çok büyük (en fazla 5 MB).",
+  "scanErrorUnsupported": "Bu fotoğraf biçimi desteklenmiyor. JPG ya da PNG seç.",
+  "scanErrorFailed": "Fiş okunamadı, tekrar dene.",
+  "scanErrorSignedOut": "Oturumun sona erdi. Tekrar giriş yap.",
+  "cameraNoPermission": "Kamera izni yok. Ayarlar › Uygulamalar › Payım › İzinler'den aç.",
+  "cameraNotFound": "Kamera bulunamadı. Galeriden fotoğraf seçebilirsin.",
+  "cameraFailed": "Kamera açılamadı. Galeriden fotoğraf seçebilirsin.",
+  "scanNotReceipt": "Bu bir fiş ya da fatura gibi görünmüyor.",
+  "scanUnreadable": "Okunamadı. Fişi ya da faturayı düz tut, ışığı artır ve tekrar çek.",
+  "billPickGroup": "Ortak fatura için bir grup seç.",
+  "scanUnsavedTitle": "Değişiklikler kaydedilmedi",
+  "scanUnsavedMessage": "Çıkarsan yaptığın düzeltmeler silinir.",
+  "scanLeave": "Çık",
+  "billDuplicateTitle": "Bu fatura zaten kayıtlı",
+  "billDuplicateMessage": "{summary} Faturalar'da var. Yine de kaydedilsin mi?",
+  "@billDuplicateMessage": {
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
+  "billSaveAnyway": "Yine de kaydet",
+  "billSavedSnack": "Fatura kaydedildi · {type} · {amount}",
+  "@billSavedSnack": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanSwitchToReceipt": "Fiş mi? Fiş olarak kontrol et",
+  "billCompany": "Şirket",
+  "billCompanyHint": "Örn. CK Enerji",
+  "billCheckTitle": "Faturayı kontrol et",
+  "billPhoto": "Faturanın fotoğrafı",
+  "commonPickDate": "Tarih seç",
+  "billPeriod": "Dönem",
+  "commonPrevMonth": "Önceki ay",
+  "commonNotChosen": "Seçilmedi",
+  "commonNextMonth": "Sonraki ay",
+  "billDueMissing": "Son ödeme tarihi okunamadı. Kaydetmeden önce tarihi seç.",
+  "billAmountMissing": "Ödenecek tutar okunamadı. Tutarı gir.",
+  "billAiRead": "AI faturayı okudu. Kontrol edip düzelt.",
+  "receiptMe": "Ben",
+  "receiptGroupNeeded": "Ortak ürünler için bir grup gerekli.",
+  "receiptPickGroup": "Ortak ürünler için bir grup seç.",
+  "receiptGroupFirst": "Önce grubu seç, sonra kişileri.",
+  "groupsLoading": "Gruplar yükleniyor…",
+  "receiptNotMember": "Artık bu grubun üyesi değilsin.",
+  "receiptPayerNotMember": "Ödeyen artık bu grubun üyesi değil.",
+  "scanSwitchToBill": "Fatura mı? Fatura olarak kontrol et",
+  "receiptItemHeader": "Ürün",
+  "receiptSaveAndSplit": "Kaydet ve böl",
+  "receiptCheckTitle": "Fişi kontrol et",
+  "receiptPayerPaid": "{name} (ödedi)",
+  "@receiptPayerPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptPeopleCount": "{count} kişi",
+  "@receiptPeopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptGroupTotalShare": "{group} · {count} kişi · toplam payın {share}",
+  "@receiptGroupTotalShare": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptSharedLabel": "Ortak kısım adı (isteğe bağlı)",
+  "receiptSharedLabelHint": "Örn. akşam yemeği",
+  "receiptAddItem": "Ürün ekle",
+  "receiptItemCount": "{count} ürün",
+  "@receiptItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptEditInfo": "Mağaza ve tarihi düzenle",
+  "receiptDateMissingLine": "Tarih okunamadı · bugün ({today}) kullanılacak · {count}",
+  "@receiptDateMissingLine": {
+    "placeholders": {
+      "today": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptYearFixed": "Yıl düzeltildi (fişte geçen yıl okunmuştu)",
+  "receiptTotalMissing": "Fişteki toplam okunamadı. Ürünleri kontrol et.",
+  "receiptAiRead": "AI ürünleri okudu ve kategorilere ayırdı. Kontrol edip düzelt.",
+  "receiptPriceMissing": "Fiyat okunamadı",
+  "receiptQuantityMismatch": "Miktar ile fiyat tutmuyor",
+  "receiptMyShare": "Benim payım",
+  "receiptMember": "Üye",
+  "receiptItems": "Ürünler",
+  "receiptDiscount": "Fiş indirimi",
+  "receiptPhoto": "Fişin fotoğrafı",
+  "receiptBudgetImpact": "Bütçene etkisi",
+  "scanTakeFailed": "Fotoğraf çekilemedi. Tekrar dene.",
+  "scanPickFailed": "Fotoğraf seçilemedi. Tekrar dene.",
+  "scanTitle": "Fiş tara",
+  "scanFlashOff": "Flaşı kapat",
+  "scanFlashOn": "Flaşı aç",
+  "scanReading": "Fiş okunuyor…",
+  "scanHint": "Fişi çerçevenin içine al. Tüm satırlar görünsün.",
+  "scanGallery": "Galeriden seç",
+  "scanShutter": "Fotoğraf çek",
+  "receiptPeoplePick": "Kişi…",
+  "receiptPayerPrefix": "Ödeyen: ",
+  "receiptPickPayer": "Ödeyeni seç",
+  "receiptWhoPaid": "Kim ödedi?",
+  "receiptInfoTitle": "Fiş bilgileri",
+  "receiptShop": "Mağaza",
+  "receiptShopHint": "Örn. ŞOK Market",
+  "receiptNoDateHint": "Fişte tarih yok: bugün kaydedilir",
+  "receiptEditItem": "Ürünü düzenle",
+  "receiptItemName": "Ürün adı",
+  "receiptItemNameHint": "Örn. Süt 1L",
+  "receiptOnPaper": "Fişte: {name}",
+  "@receiptOnPaper": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptDeleteItem": "Ürünü sil",
+  "receiptPinchHint": "Yakınlaştırmak için iki parmakla aç",
+  "bankMerged": "Birleştirildi · iki kez sayılmayacak",
+  "bankSaved": "Harcama kaydedildi · {category} · {amount}",
+  "@bankSaved": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bankIgnored": "Yok sayıldı",
+  "bankPasteSms": "SMS yapıştır",
+  "bankEmptyTitle": "Yeni banka harcaması yok",
+  "bankEmptyMessage": "Banka SMS'lerindeki harcamalar burada görünür; kaydetmeden önce sen onaylarsın.",
+  "bankTitle": "Banka harcamaları",
+  "bankSmsUnsupported": "Bu telefonda SMS okunamıyor. Banka mesajını \"SMS yapıştır\" ile ekleyebilirsin.",
+  "bankReadingOff": "Banka SMS'lerini okuma kapalı. Profil'den açabilir ya da SMS yapıştırabilirsin.",
+  "bankNoSmsPermission": "SMS izni yok. Profil'den tekrar açabilir ya da SMS yapıştırabilirsin.",
+  "bankPendingCount": "{count} banka harcaması onay bekliyor",
+  "@bankPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankSuggested": "Önerilen: {category}",
+  "@bankSuggested": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "bankIgnore": "Yok say",
+  "bankOnlineCode": "Online ödeme (onay kodu)",
+  "bankOnlineCodeInfo": "Ödeme tamamlanmamış olabilir; kesinleştiyse kaydet.",
+  "bankExistingItems": "{title} · {count} ürün",
+  "@bankExistingItems": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankDuplicateTitle": "Bu harcama zaten kayıtlı olabilir",
+  "bankDuplicateInfo": "Banka mesajındaki tutar, aynı gün kaydettiğin bir harcamayla eşleşiyor. Aynı harcama mı? Tek kayıt olarak birleştirebilirsin.",
+  "bankLabel": "Banka",
+  "bankMatches": "Tutar ve gün eşleşiyor",
+  "bankMerge": "Aynı harcama, birleştir",
+  "bankSeparate": "Farklı harcama, ayrı ekle",
+  "bankPasteInfo": "Banka mesajını buraya yapıştır. Mesaj sadece telefonunda okunur ve saklanmaz; şifreler ve numaralar alınmaz.",
+  "bankPasteHint": "Banka SMS metni",
+  "bankReading": "Okunuyor…",
+  "bankRead": "Oku",
+  "bankPickGroup": "Ortak harcama için bir grup seç.",
+  "bankSplitEqual": "{group} · {count} kişi · eşit bölünür",
+  "@bankSplitEqual": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bankPasteAdded": "Harcama bulundu ve listeye eklendi",
+  "bankPasteKnown": "Bu mesaj zaten işlendi.",
+  "bankPasteTransfer": "Havale/EFT ve gelen para mesajları şimdilik eklenmiyor.",
+  "bankPasteNoPurchase": "Bu mesajda bir harcama bulunamadı.",
+  "reportErrorDailyLimit": "Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene.",
+  "reportErrorNoData": "Bu ay harcama olmadığı için rapor oluşturulamaz.",
+  "reportErrorFailed": "Rapor oluşturulamadı. Biraz sonra tekrar dene.",
+  "reportChangeUp": "↑ %{percent}",
+  "@reportChangeUp": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "reportChangeDown": "↓ %{percent}",
+  "@reportChangeDown": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "reportNew": "Yeni",
+  "reportSame": "Aynı",
+  "reportEmptyTitle": "Bu ay gider yok",
+  "reportEmptyMessage": "Gider ekledikçe raporun burada oluşur.",
+  "reportAiTitle": "AI yorumları",
+  "reportPreparing": "Rapor hazırlanıyor…",
+  "reportCreate": "AI raporu oluştur",
+  "reportCreatedAt": "Oluşturuldu: {at}",
+  "@reportCreatedAt": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      }
+    }
+  },
+  "reportRefresh": "Yenile",
+  "reportLoadFailed": "AI raporu yüklenemedi.",
+  "reportPercentThisMonth": "%{percent} · bu ay",
+  "@reportPercentThisMonth": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "reportLastSixMonths": "Son 6 ay",
+  "reportTotalSpent": "Toplam harcama",
+  "reportVsLastDown": "Geçen aya göre −%{percent}",
+  "@reportVsLastDown": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "reportVsLastUp": "Geçen aya göre +%{percent}",
+  "@reportVsLastUp": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSameAsLast": "Geçen ayla aynı",
+  "notifBillLate": "{title} gecikti",
+  "@notifBillLate": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBillToday": "{title} bugün son gün",
+  "@notifBillToday": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBillInDays": "{title} {days} gün sonra",
+  "@notifBillInDays": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifRecurringTomorrow": "{title} yarın",
+  "@notifRecurringTomorrow": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notifBankPending": "{count} banka harcaması bekliyor",
+  "@notifBankPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLimitExceeded": "{name} limiti aşıldı",
+  "@notifLimitExceeded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLimitFull": "{name} limiti doldu",
+  "@notifLimitFull": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifAwaitsApproval": "{name} onayını bekliyor: {label}",
+  "@notifAwaitsApproval": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "notifApproved": "{name} onayladı: {label}",
+  "@notifApproved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "notifRejected": "{name} reddetti: {label}",
+  "@notifRejected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "notifMarkedPaid": "{name} ödendi olarak işaretledi: {label}",
+  "@notifMarkedPaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "notifJoined": "{name} {group} grubuna katıldı",
+  "@notifJoined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLeft": "{name} {group} grubundan ayrıldı",
+  "@notifLeft": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLastWeek": "Son 7 gün",
+  "notifOlder": "Daha eski",
+  "notifJustNow": "Az önce",
+  "notifMinutesAgo": "{minutes} dk önce",
+  "@notifMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "notifHoursAgo": "{hours} saat önce",
+  "@notifHoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "notifDaysAgo": "{days} gün önce",
+  "@notifDaysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderErrorDays": "Gün sayısı 1 ile 14 arasında olmalı.",
+  "reminderErrorEvery": "Hatırlatma sıklığı, başlangıç gününden büyük olamaz.",
+  "reminderErrorTimes": "En az 1, en çok 3 saat seçilebilir.",
+  "reminderErrorBadTime": "Geçersiz saat.",
+  "reminderErrorSameTime": "Aynı saat iki kez seçilemez.",
+  "reminderSummary": "{before} gün önce · {every} günde bir · {times}",
+  "@reminderSummary": {
+    "placeholders": {
+      "before": {
+        "type": "int"
+      },
+      "every": {
+        "type": "int"
+      },
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderPreview": "Son ödeme {due} ise: {days} · {times}",
+  "@reminderPreview": {
+    "placeholders": {
+      "due": {
+        "type": "String"
+      },
+      "days": {
+        "type": "String"
+      },
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "commonListAnd": "{head} ve {last}",
+  "@commonListAnd": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "notifPermissionExplanation": "Payım, faturaların son ödeme gününden önce ve kira gibi tekrarlanan giderlerden bir gün önce telefonuna bildirim gönderir. Banka SMS'lerini okuma açıksa, uygulama kapalıyken gelen banka harcamalarını da haber verir.",
+  "notifRemindersDenied": "Bildirim izni verilmedi. Hatırlatmalar uygulama içinde görünmeye devam eder.",
+  "notifBankDenied": "Bildirim izni verilmedi; yeni banka harcamalarını uygulamayı açınca görürsün.",
+  "notifBackgroundTitle": "Bildirimlerin zamanında gelmesi için arka planda çalışmaya izin ver",
+  "notifPermissionOffTitle": "Bildirim izni kapalı",
+  "notifPermissionOffMessage": "Android bu izni artık sormuyor. Ayarlar › Bildirimler bölümünden Payım için açabilirsin.",
+  "notifOpenSettings": "Ayarları aç",
+  "notifAllowTitle": "Bildirimlere izin ver",
+  "notifAllow": "İzin ver",
+  "notifTurnOn": "Aç",
+  "notifNotNow": "Şimdi değil",
+  "notifEmptyTitle": "Yeni bildirim yok",
+  "notifEmptyMessage": "Onaylar, faturalar, bütçe ve banka harcamaları burada görünür.",
+  "notifTitle": "Bildirimler",
+  "reminderSettingsTitle": "Hatırlatma ayarları",
+  "reminderDaysBefore": "Kaç gün önce",
+  "reminderEvery": "Kaç günde bir",
+  "reminderTimes": "Saatler",
+  "reminderAddTime": "Saat ekle",
+  "reminderRemoveTime": "Saati kaldır",
+  "splashTagline": "Her fişte herkesin payı belli.",
+  "receiptSaved": "Fiş kaydedildi · {count} ürün · {amount}",
+  "@receiptSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "receiptYourShare": "payın {amount}",
+  "@receiptYourShare": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

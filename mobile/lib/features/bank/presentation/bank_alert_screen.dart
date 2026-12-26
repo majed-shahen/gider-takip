@@ -21,6 +21,7 @@ import 'widgets/bank_tx_card.dart';
 import 'widgets/duplicate_sheet.dart';
 import 'widgets/paste_sms_sheet.dart';
 import 'widgets/save_bank_sheet.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Banka harcamaları (task 34): the purchases found in bank SMS, waiting
 /// for Kaydet or Yoksay. Nothing is saved without the user. The duplicate
@@ -73,7 +74,7 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
       if (choice == DuplicateChoice.merge) {
         await _run(tx, () async {
           await _notifier.merge(tx, duplicate);
-          if (mounted) _snack('Birleştirildi · iki kez sayılmayacak');
+          if (mounted) _snack(currentL10n.bankMerged);
         });
         return;
       }
@@ -82,15 +83,17 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
     final category = await showSaveBankSheet(context, tx);
     if (category != null && mounted) {
       _snack(
-        'Harcama kaydedildi · ${category.label} · '
-        '${formatKurusCompact(tx.amountKurus)}',
+        currentL10n.bankSaved(
+          category.label,
+          formatKurusCompact(tx.amountKurus),
+        ),
       );
     }
   }
 
   Future<void> _ignore(BankTransaction tx) => _run(tx, () async {
     await _notifier.ignore(tx);
-    if (mounted) _snack('Yok sayıldı');
+    if (mounted) _snack(currentL10n.bankIgnored);
   });
 
   Future<void> _paste() async {
@@ -121,7 +124,7 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
               OutlinedButton.icon(
                 onPressed: _paste,
                 icon: const Icon(Icons.content_paste_outlined),
-                label: const Text('SMS yapıştır'),
+                label: Text(context.l10n.bankPasteSms),
               ),
               const SizedBox(height: AppSpacing.sectionGap),
               AsyncStateView(
@@ -138,14 +141,12 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
 
   Widget _buildList(List<BankTransaction> list) {
     if (list.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
         child: EmptyState(
           icon: Icons.sms_outlined,
-          title: 'Yeni banka harcaması yok',
-          message:
-              'Banka SMS\'lerindeki harcamalar burada görünür; kaydetmeden '
-              'önce sen onaylarsın.',
+          title: context.l10n.bankEmptyTitle,
+          message: context.l10n.bankEmptyMessage,
         ),
       );
     }
@@ -170,13 +171,13 @@ class _BankAlertScreenState extends ConsumerState<BankAlertScreen> {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         Expanded(
           child: Text(
-            'Banka harcamaları',
+            context.l10n.bankTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -198,16 +199,10 @@ class _ReadingInfo extends ConsumerWidget {
     final permission = ref.watch(smsPermissionProvider).value;
     final String? text = switch (permission) {
       null => null,
-      SmsPermission.unsupported =>
-        'Bu telefonda SMS okunamıyor. Banka mesajını "SMS yapıştır" ile '
-            'ekleyebilirsin.',
-      _ when !enabled =>
-        "Banka SMS'lerini okuma kapalı. Profil'den açabilir ya da SMS "
-            'yapıştırabilirsin.',
+      SmsPermission.unsupported => context.l10n.bankSmsUnsupported,
+      _ when !enabled => context.l10n.bankReadingOff,
       SmsPermission.granted => null,
-      _ =>
-        'SMS izni yok. Profil\'den tekrar açabilir ya da SMS '
-            'yapıştırabilirsin.',
+      _ => context.l10n.bankNoSmsPermission,
     };
     if (text == null) return const SizedBox.shrink();
     return Padding(

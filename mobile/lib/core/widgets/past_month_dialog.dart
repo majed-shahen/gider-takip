@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/date_format.dart';
+import '../l10n/l10n.dart';
 
 /// What to do with an expense dated in a past month (task 41).
 enum PastMonthChoice {
@@ -19,21 +20,22 @@ bool isPastMonth(DateTime date, DateTime now) =>
     date.year < now.year || (date.year == now.year && date.month < now.month);
 
 /// "Bu fiş 25 Kasım tarihli." / "Bu fiş 25 Kasım 2024 tarihli." (another
-/// year). [noun]: "fiş", "harcama".
+/// year). [noun]: pastMonthNounReceipt / pastMonthNounExpense.
 String pastMonthTitle(String noun, DateTime date, DateTime now) {
   final day = date.year == now.year ? formatDayMonth(date) : formatDate(date);
-  return 'Bu $noun $day tarihli.';
+  return currentL10n.pastMonthTitle(noun, day);
 }
 
 /// "Kasım'a kaydet", "Eylül'e kaydet". Another year: "O tarihe kaydet" (a
 /// year's suffix depends on how it's read aloud, so it's left out).
 String pastMonthOriginalLabel(DateTime date, DateTime now) {
-  if (date.year != now.year) return 'O tarihe kaydet';
+  if (date.year != now.year) return currentL10n.pastMonthOtherYear;
   final month = monthName(date);
-  return "$month'${_dativeSuffix(month)} kaydet";
+  return currentL10n.pastMonthSaveTo(month, _dativeSuffix(month));
 }
 
 /// Turkish vowel harmony on the last vowel: e i ö ü → 'e', else 'a'.
+/// Only the Turkish text uses it; English ignores {suffix}.
 String _dativeSuffix(String word) {
   const front = 'eiöüEİÖÜ';
   const back = 'aıouAIOU';
@@ -64,11 +66,11 @@ Future<PastMonthChoice?> showPastMonthDialog(
         actions: [
           TextButton(
             onPressed: () => pick(PastMonthChoice.change),
-            child: const Text('Tarihi değiştir'),
+            child: Text(dialogContext.l10n.pastMonthChangeDate),
           ),
           TextButton(
             onPressed: () => pick(PastMonthChoice.thisMonth),
-            child: const Text('Bu aya kaydet'),
+            child: Text(dialogContext.l10n.pastMonthThisMonth),
           ),
           TextButton(
             onPressed: () => pick(PastMonthChoice.original),

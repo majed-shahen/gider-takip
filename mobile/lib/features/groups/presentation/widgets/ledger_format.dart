@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Hesap defteri colors (task 42): green when the other person owes me,
 /// red when I owe them, each with its sign too (+ / −).
@@ -20,9 +21,13 @@ String signedOwed(int kurus, {required bool toMe, bool compact = false}) =>
 /// "sana +₺275" (they owe me), "senden −₺120" (I owe them), "Hesap
 /// kapandı".
 String pairBalanceText(int balance) => switch (balance) {
-  > 0 => 'Alacağın ${signedOwed(balance, toMe: true, compact: true)}',
-  < 0 => 'Borcun ${signedOwed(-balance, toMe: false, compact: true)}',
-  _ => 'Hesap kapandı',
+  > 0 => currentL10n.ledgerYouAreOwed(
+    signedOwed(balance, toMe: true, compact: true),
+  ),
+  < 0 => currentL10n.approvalYouOwe(
+    signedOwed(-balance, toMe: false, compact: true),
+  ),
+  _ => currentL10n.ledgerClosed,
 };
 
 Color pairBalanceColor(int balance) =>

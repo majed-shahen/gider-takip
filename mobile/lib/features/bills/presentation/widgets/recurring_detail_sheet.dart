@@ -19,6 +19,7 @@ import '../../data/bill.dart';
 import '../../data/recurring_logic.dart';
 import '../../providers/bills_providers.dart';
 import 'day_of_month_picker.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// A shared recurring item (group rent) on Faturalar. The group owner
 /// (Kurucu) changes its amount, day and payer, or stops it; other members
@@ -45,7 +46,7 @@ class RecurringDetailSheet extends ConsumerStatefulWidget {
   final GroupDetails group;
 
   /// Shown to members who aren't the owner.
-  static const readOnlyHint = 'Yalnızca grup kurucusu değiştirebilir.';
+  static String get readOnlyHint => currentL10n.recurringOnlyOwner;
 
   @override
   ConsumerState<RecurringDetailSheet> createState() =>
@@ -91,9 +92,9 @@ class _RecurringDetailSheetState extends ConsumerState<RecurringDetailSheet> {
   Future<void> _stop() async {
     final confirmed = await showConfirmDialog(
       context,
-      title: '${_item.title} durdurulsun mu?',
-      message: 'Artık her ay kaydedilmez. Bu ay kaydedilen gider kalır.',
-      action: 'Durdur',
+      title: context.l10n.recurringStopQuestion(_item.title),
+      message: context.l10n.recurringStopInfo,
+      action: context.l10n.recurringStop,
       danger: true,
     );
     if (!confirmed || !mounted) return;
@@ -158,8 +159,10 @@ class _RecurringDetailSheetState extends ConsumerState<RecurringDetailSheet> {
                 children: [
                   Text(_item.title, style: AppTextStyles.sectionTitle),
                   Text(
-                    '${dayOfMonthLabel(_item.dayOfMonth)} · '
-                    '${_group.group.name}',
+                    context.l10n.recurringDayGroup(
+                      dayOfMonthLabel(_item.dayOfMonth),
+                      _group.group.name,
+                    ),
                     style: AppTextStyles.small,
                   ),
                 ],
@@ -174,8 +177,8 @@ class _RecurringDetailSheetState extends ConsumerState<RecurringDetailSheet> {
         const SizedBox(height: 12),
         Text(
           payer == null
-              ? '$payerLeftLabel · kurucu yeni bir ödeyen seçmeli'
-              : '$payer · $count kişiye bölünür · payın ${formatKurus(mine)}',
+              ? context.l10n.recurringPayerLeft(payerLeftLabel)
+              : context.l10n.recurringSplit(payer, count, formatKurus(mine)),
           style: AppTextStyles.small.copyWith(
             color: payer == null ? AppColors.warningText : null,
           ),
@@ -213,7 +216,7 @@ class _RecurringDetailSheetState extends ConsumerState<RecurringDetailSheet> {
       TextButton(
         onPressed: _saving ? null : _stop,
         style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-        child: const Text('Durdur'),
+        child: Text(context.l10n.recurringStop),
       ),
     ];
   }

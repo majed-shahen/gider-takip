@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "‹ Kasım 2026 ›": the design's 40px month button, with arrows. A null
 /// callback disables its arrow (no future months; nothing before the
@@ -34,7 +35,7 @@ class MonthSwitcher extends StatelessWidget {
         children: [
           _Arrow(
             icon: Icons.chevron_left,
-            tooltip: 'Önceki ay',
+            tooltip: context.l10n.commonPrevMonth,
             onTap: onPrevious,
           ),
           Text(
@@ -43,7 +44,7 @@ class MonthSwitcher extends StatelessWidget {
           ),
           _Arrow(
             icon: Icons.chevron_right,
-            tooltip: 'Sonraki ay',
+            tooltip: context.l10n.commonNextMonth,
             onTap: onNext,
           ),
         ],

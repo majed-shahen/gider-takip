@@ -1,5 +1,6 @@
 import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The 1st of [date]'s month, at midnight.
 DateTime monthStart(DateTime date) => DateTime(date.year, date.month);
@@ -158,8 +159,8 @@ DateTime firstReportMonth(List<Expense> expenses, DateTime today) {
 /// "↑ %12", "↓ %8", "Yeni", "Aynı".
 String changeLabel(ChangeDirection direction, int? percent) =>
     switch (direction) {
-      ChangeDirection.up => '↑ %$percent',
-      ChangeDirection.down => '↓ %$percent',
-      ChangeDirection.isNew => 'Yeni',
-      ChangeDirection.same => 'Aynı',
+      ChangeDirection.up => currentL10n.reportChangeUp('$percent'),
+      ChangeDirection.down => currentL10n.reportChangeDown('$percent'),
+      ChangeDirection.isNew => currentL10n.reportNew,
+      ChangeDirection.same => currentL10n.reportSame,
     };

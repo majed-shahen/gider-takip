@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../core/utils/date_format.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// When bill reminders arrive (task 40), saved on the profile
 /// (profiles.reminder_*, migration 0021, which checks the same rules).
@@ -52,23 +53,23 @@ class ReminderSettings {
   /// Null when valid, otherwise a short Turkish reason.
   String? validate() {
     if (daysBefore < minDaysBefore || daysBefore > maxDaysBefore) {
-      return 'Gün sayısı 1 ile 14 arasında olmalı.';
+      return currentL10n.reminderErrorDays;
     }
     if (everyDays < minEveryDays ||
         everyDays > maxEveryDays ||
         everyDays > daysBefore) {
-      return 'Hatırlatma sıklığı, başlangıç gününden büyük olamaz.';
+      return currentL10n.reminderErrorEvery;
     }
     if (times.isEmpty || times.length > maxTimes) {
-      return 'En az 1, en çok 3 saat seçilebilir.';
+      return currentL10n.reminderErrorTimes;
     }
     for (final t in times) {
       if (t < 0 || t >= 24 * 60 || t % minuteStep != 0) {
-        return 'Geçersiz saat.';
+        return currentL10n.reminderErrorBadTime;
       }
     }
     if (times.toSet().length != times.length) {
-      return 'Aynı saat iki kez seçilemez.';
+      return currentL10n.reminderErrorSameTime;
     }
     return null;
   }
@@ -85,9 +86,11 @@ class ReminderSettings {
   ];
 
   /// "10 gün önce · 2 günde bir · 09:00, 20:00" (Profil).
-  String get summary =>
-      '$daysBefore gün önce · $everyDays günde bir · '
-      '${sorted().times.map(formatReminderTime).join(', ')}';
+  String get summary => currentL10n.reminderSummary(
+    daysBefore,
+    everyDays,
+    sorted().times.map(formatReminderTime).join(', '),
+  );
 
   /// "Son ödeme 20 Aralık ise: 10, 12, 14, 16, 18, 20 Aralık · 09:00 ve
   /// 20:00". Days in two months name each month ("28, 30 Kasım, 2 Aralık").
@@ -99,8 +102,11 @@ class ReminderSettings {
       final lastOfMonth = i == days.length - 1 || days[i + 1].month != d.month;
       parts.add(lastOfMonth ? formatDayMonth(d) : '${d.day}');
     }
-    return 'Son ödeme ${formatDayMonth(due)} ise: ${parts.join(', ')} · '
-        '${joinTimes(sorted().times)}';
+    return currentL10n.reminderPreview(
+      formatDayMonth(due),
+      parts.join(', '),
+      joinTimes(sorted().times),
+    );
   }
 
   @override
@@ -123,5 +129,8 @@ String formatReminderTime(int minutes) =>
 String joinTimes(List<int> times) {
   final texts = times.map(formatReminderTime).toList();
   if (texts.length == 1) return texts.single;
-  return '${texts.sublist(0, texts.length - 1).join(', ')} ve ${texts.last}';
+  return currentL10n.commonListAnd(
+    texts.sublist(0, texts.length - 1).join(', '),
+    texts.last,
+  );
 }

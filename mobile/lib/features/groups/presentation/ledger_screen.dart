@@ -21,6 +21,7 @@ import '../data/ledger.dart';
 import '../providers/groups_providers.dart';
 import 'widgets/ledger_entry_sheet.dart';
 import 'widgets/ledger_format.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Hesap defteri (task 42): every line between me and [otherId] in
 /// [groupId], like the paper notebook. Green: they owe me; red: I owe
@@ -57,7 +58,7 @@ class LedgerScreen extends ConsumerWidget {
               children: [
                 AppIconButton(
                   icon: Icons.arrow_back,
-                  semanticLabel: 'Geri',
+                  semanticLabel: context.l10n.commonBack,
                   onTap: () => context.canPop()
                       ? context.pop()
                       : context.go(AppRoutes.groupDetailPath(groupId)),
@@ -66,7 +67,10 @@ class LedgerScreen extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      Text('Hesap defteri', style: AppTextStyles.sectionTitle),
+                      Text(
+                        context.l10n.ledgerTitle,
+                        style: AppTextStyles.sectionTitle,
+                      ),
                       Text(
                         other?.displayName ?? '',
                         style: AppTextStyles.small,
@@ -121,7 +125,7 @@ class _LedgerBody extends ConsumerWidget {
   /// I'm a current member (a former one can only look).
   final bool canWrite;
 
-  String get _otherName => other?.displayName ?? 'Ayrılan üye';
+  String get _otherName => other?.displayName ?? currentL10n.memberFormer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,7 +141,10 @@ class _LedgerBody extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$_otherName ile hesap', style: AppTextStyles.label),
+              Text(
+                context.l10n.ledgerWith(_otherName),
+                style: AppTextStyles.label,
+              ),
               const SizedBox(height: 6),
               Text(
                 pairBalanceText(balance),
@@ -159,15 +166,15 @@ class _LedgerBody extends ConsumerWidget {
               otherName: _otherName,
             ),
             icon: const Icon(Icons.add),
-            label: const Text('Satır ekle'),
+            label: Text(context.l10n.ledgerAddLine),
           ),
         ],
         const SizedBox(height: 16),
         if (months.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: Icons.menu_book_outlined,
-            title: 'Henüz satır yok',
-            message: 'Ortak giderler ve eklediğin satırlar burada görünür.',
+            title: context.l10n.ledgerEmptyTitle,
+            message: context.l10n.ledgerEmptyMessage,
           )
         else
           for (final (i, m) in months.indexed) ...[
@@ -237,7 +244,7 @@ class _LedgerBody extends ConsumerWidget {
     for (final e in ref.read(loadedExpensesProvider)) {
       if (e.id == line.expenseId) total = e.amountKurus;
     }
-    final payer = line.owedToMe(me) ? 'Sen' : _otherName;
+    final payer = line.owedToMe(me) ? context.l10n.commonYou : _otherName;
     showAppBottomSheet<void>(
       context: context,
       builder: (_) => Padding(
@@ -256,12 +263,15 @@ class _LedgerBody extends ConsumerWidget {
             Text(formatDate(line.date), style: AppTextStyles.small),
             const SizedBox(height: AppSpacing.sectionGap),
             if (line.kind == LedgerKind.expense) ...[
-              _InfoRow('Ödeyen', payer),
-              if (total != null) _InfoRow('Toplam', formatKurus(total)),
+              _InfoRow(context.l10n.ledgerPayer, payer),
+              if (total != null)
+                _InfoRow(context.l10n.onboardingTotal, formatKurus(total)),
             ],
-            if (line.kind == LedgerKind.payment) _InfoRow('Ödeyen', payer),
-            _InfoRow('Tutar', formatKurus(line.amountKurus)),
-            if (line.paid) const _InfoRow('Durum', 'Ödendi'),
+            if (line.kind == LedgerKind.payment)
+              _InfoRow(context.l10n.ledgerPayer, payer),
+            _InfoRow(context.l10n.commonAmount, formatKurus(line.amountKurus)),
+            if (line.paid)
+              _InfoRow(context.l10n.ledgerStatus, context.l10n.ledgerPaid),
           ],
         ),
       ),
@@ -293,16 +303,18 @@ class _LineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPayment = line.kind == LedgerKind.payment;
     final subtitle = isPayment
-        ? (line.owedToMe(me) ? 'Sen ödedin' : '$otherName ödedi')
+        ? (line.owedToMe(me)
+              ? context.l10n.ledgerYouPaid
+              : context.l10n.ledgerOtherPaid(otherName))
         : line.subtitle;
     final reason = line.rejectReason;
     final status = switch (line.approval) {
       ApprovalState.approved => null,
-      ApprovalState.pending => 'Onay bekliyor',
+      ApprovalState.pending => context.l10n.approvalPending,
       ApprovalState.rejected =>
         reason == null || reason.isEmpty
-            ? 'Reddedildi'
-            : 'Reddedildi · $reason',
+            ? context.l10n.approvalRejected
+            : context.l10n.approvalRejectedReason(reason),
     };
     final amountColor = isPayment
         ? AppColors.textSecondary
@@ -366,10 +378,10 @@ class _LineRow extends StatelessWidget {
               else
                 IconButton(
                   tooltip: !line.counts
-                      ? 'Onaydan sonra işaretlenebilir'
+                      ? context.l10n.ledgerMarkAfterApproval
                       : line.paid
-                      ? 'Ödenmedi olarak işaretle'
-                      : 'Ödendi olarak işaretle',
+                      ? context.l10n.ledgerMarkUnpaid
+                      : context.l10n.ledgerMarkPaid,
                   onPressed: canToggle ? onToggle : null,
                   icon: Icon(
                     line.paid

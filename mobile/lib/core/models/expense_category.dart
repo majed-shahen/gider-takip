@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import 'category_style.dart';
 
@@ -11,14 +12,15 @@ import 'category_style.dart';
 /// is the same map key (budget and report totals).
 @immutable
 class ExpenseCategory {
-  const ExpenseCategory._(this.key, this.label, this.icon, this.colors)
-    : id = null,
+  const ExpenseCategory._(this.key, this.icon, this.colors)
+    : _name = null,
+      id = null,
       iconName = null,
       colorName = null;
 
-  const ExpenseCategory._custom({
+  const ExpenseCategory._custom(
+    String this._name, {
     required String this.id,
-    required this.label,
     required this.icon,
     required this.colors,
     required String this.iconName,
@@ -33,8 +35,8 @@ class ExpenseCategory {
     required String iconName,
     required String colorName,
   }) => ExpenseCategory._custom(
+    name,
     id: id,
-    label: name,
     icon: categoryIconFor(iconName),
     colors: categoryColorFor(colorName),
     iconName: iconName,
@@ -43,49 +45,41 @@ class ExpenseCategory {
 
   static const market = ExpenseCategory._(
     'market',
-    'Market',
     Icons.shopping_basket_outlined,
     CategoryColor.market,
   );
   static const yemeIcme = ExpenseCategory._(
     'yemeIcme',
-    'Yeme İçme',
     Icons.restaurant_outlined,
     CategoryColor.yemeIcme,
   );
   static const ulasim = ExpenseCategory._(
     'ulasim',
-    'Ulaşım',
     Icons.directions_bus_outlined,
     CategoryColor.ulasim,
   );
   static const temizlik = ExpenseCategory._(
     'temizlik',
-    'Temizlik',
     Icons.cleaning_services_outlined,
     CategoryColor.temizlik,
   );
   static const eglence = ExpenseCategory._(
     'eglence',
-    'Eğlence',
     Icons.celebration_outlined,
     CategoryColor.eglence,
   );
   static const fatura = ExpenseCategory._(
     'fatura',
-    'Fatura',
     Icons.bolt_outlined,
     CategoryColor.fatura,
   );
   static const kira = ExpenseCategory._(
     'kira',
-    'Kira',
     Icons.home_outlined,
     CategoryColor.kira,
   );
   static const kisiselBakim = ExpenseCategory._(
     'kisiselBakim',
-    'Kişisel bakım',
     Icons.spa_outlined,
     CategoryColor.ulasim,
   );
@@ -93,7 +87,6 @@ class ExpenseCategory {
   /// Mostly from receipt items (ScanResult.dc.html uses the market colors).
   static const sebzeMeyve = ExpenseCategory._(
     'sebzeMeyve',
-    'Sebze Meyve',
     Icons.eco_outlined,
     CategoryColor.market,
   );
@@ -102,7 +95,6 @@ class ExpenseCategory {
   /// member's custom one), so a row from the database never breaks a list.
   static const diger = ExpenseCategory._(
     'diger',
-    'Diğer',
     Icons.category_outlined,
     CategoryColor.neutral,
   );
@@ -133,7 +125,14 @@ class ExpenseCategory {
   /// The built-in key in public.categories (0006_seed.sql), or the id of a
   /// custom category.
   final String key;
-  final String label;
+
+  /// A custom category's name, as the user typed it (never translated).
+  final String? _name;
+
+  /// The name shown: a built-in's in the app's language (task 51; the key
+  /// stays the same), a custom one's as typed.
+  String get label => _name ?? builtInCategoryLabel(currentL10n, key);
+
   final IconData icon;
   final CategoryColor colors;
 
@@ -180,3 +179,18 @@ class ExpenseCategory {
   @override
   String toString() => 'ExpenseCategory($key)';
 }
+
+/// A built-in category's name by its key (0006_seed.sql), in [l10n]'s
+/// language. Unknown keys read as Diğer.
+String builtInCategoryLabel(AppLocalizations l10n, String key) => switch (key) {
+  'market' => l10n.categoryMarket,
+  'yemeIcme' => l10n.categoryYemeIcme,
+  'ulasim' => l10n.categoryUlasim,
+  'temizlik' => l10n.categoryTemizlik,
+  'eglence' => l10n.categoryEglence,
+  'fatura' => l10n.categoryFatura,
+  'kira' => l10n.categoryKira,
+  'kisiselBakim' => l10n.categoryKisiselBakim,
+  'sebzeMeyve' => l10n.categorySebzeMeyve,
+  _ => l10n.categoryDiger,
+};

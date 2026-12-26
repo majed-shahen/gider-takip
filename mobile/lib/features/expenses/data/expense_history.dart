@@ -2,18 +2,24 @@ import '../../../core/models/expense.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/text_utils.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Filter chips on the Geçmiş screen.
 enum HistoryFilter {
-  all('Tümü'),
-  market('Market'),
-  fatura('Fatura'),
-  bank('Banka'),
-  shared('Ortak');
+  all,
+  market,
+  fatura,
+  bank,
+  shared;
 
-  const HistoryFilter(this.label);
-
-  final String label;
+  /// The chip text, in the app's language (task 51).
+  String get label => switch (this) {
+    all => currentL10n.historyFilterAll,
+    market => currentL10n.categoryMarket,
+    fatura => currentL10n.categoryFatura,
+    bank => currentL10n.sourceBankShort,
+    shared => currentL10n.historyFilterShared,
+  };
 
   bool matches(Expense e) => switch (this) {
     all => true,
@@ -80,7 +86,7 @@ String dayLabel(DateTime day, DateTime today) {
   final yesterday = DateTime(today.year, today.month, today.day - 1);
   final d = DateTime(day.year, day.month, day.day);
 
-  if (d == todayDate) return 'Bugün';
-  if (d == yesterday) return 'Dün';
+  if (d == todayDate) return currentL10n.dayToday;
+  if (d == yesterday) return currentL10n.dayYesterday;
   return formatDate(d);
 }

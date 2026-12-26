@@ -11,6 +11,7 @@ import '../../../bills/providers/bills_providers.dart';
 import '../../data/group.dart';
 import '../../data/groups_repository.dart';
 import '../../providers/groups_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Kodla katıl". Returns the group and whether you were already in it, or
 /// null when closed without joining.
@@ -80,15 +81,15 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Kodla katıl', style: AppTextStyles.sectionTitle),
-          const SizedBox(height: 4),
           Text(
-            'Ev arkadaşından aldığın 6 haneli davet kodunu yaz.',
-            style: AppTextStyles.small,
+            context.l10n.groupJoinWithCode,
+            style: AppTextStyles.sectionTitle,
           ),
+          const SizedBox(height: 4),
+          Text(context.l10n.groupJoinInfo, style: AppTextStyles.small),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Davet kodu',
+            label: context.l10n.inviteCode,
             gap: 6,
             child: TextField(
               controller: _codeController,
@@ -116,7 +117,11 @@ class _JoinGroupSheetState extends ConsumerState<JoinGroupSheet> {
           ],
           FilledButton(
             onPressed: _joining || !_complete ? null : _join,
-            child: Text(_joining ? 'Katılınıyor…' : 'Katıl'),
+            child: Text(
+              _joining
+                  ? context.l10n.groupJoining
+                  : context.l10n.groupJoinAction,
+            ),
           ),
         ],
       ),

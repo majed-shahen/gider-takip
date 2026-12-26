@@ -9,6 +9,7 @@ import '../data/group.dart';
 import '../data/ledger.dart';
 import '../data/groups_repository.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Where groups are stored. Tests override this.
 final groupsRepositoryProvider = Provider<GroupsRepository>(
@@ -24,7 +25,7 @@ final shareTextProvider = Provider<Future<void> Function(String text)>(
 
 /// The message shared with an invite code.
 String inviteShareText(Group group) =>
-    "Payım'da ${group.name} grubuna katıl. Davet kodu: ${group.inviteCode}";
+    currentL10n.inviteShareText(group.name, group.inviteCode);
 
 /// What joining with a code did.
 enum JoinResult { joined, alreadyMember }

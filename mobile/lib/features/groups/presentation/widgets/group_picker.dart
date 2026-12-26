@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/category_chip.dart';
 import '../../../../core/widgets/labeled_section.dart';
 import '../../data/group.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// The group a shared expense, receipt part or bill goes to: the one picked
 /// ([pickedId]), or the only group. Null when there is no group or none is
@@ -34,7 +35,7 @@ class GroupPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     if (groups.length < 2) return const SizedBox.shrink();
     return LabeledSection(
-      label: 'Hangi grup?',
+      label: context.l10n.groupWhich,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,

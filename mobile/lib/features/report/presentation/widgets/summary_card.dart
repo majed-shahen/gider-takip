@@ -8,6 +8,7 @@ import '../../data/month_report.dart';
 import 'change_chip.dart';
 import 'donut_chart.dart';
 import 'report_card.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// A legend row / donut segment: a category, or "Diğer" for the rest.
 typedef ShareSlice = ({String label, int kurus, Color color});
@@ -57,7 +58,10 @@ class SummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Toplam harcama', style: AppTextStyles.labelRegular),
+                    Text(
+                      context.l10n.reportTotalSpent,
+                      style: AppTextStyles.labelRegular,
+                    ),
                     Text(
                       formatKurusCompact(report.totalKurus),
                       style: AppTextStyles.amountReport,
@@ -143,7 +147,7 @@ class _LegendRow extends StatelessWidget {
 /// "Geçen aya göre -%8" / "+%12" / "Geçen ayla aynı".
 String totalChangeText(ChangeDirection direction, int? percent) =>
     switch (direction) {
-      ChangeDirection.down => 'Geçen aya göre −%$percent',
-      ChangeDirection.up => 'Geçen aya göre +%$percent',
-      _ => 'Geçen ayla aynı',
+      ChangeDirection.down => currentL10n.reportVsLastDown('$percent'),
+      ChangeDirection.up => currentL10n.reportVsLastUp('$percent'),
+      _ => currentL10n.reportSameAsLast,
     };

@@ -15,6 +15,7 @@ import '../data/bank_repository.dart';
 import '../data/bank_transaction.dart';
 import '../data/sms_parser.dart';
 import '../data/sms_source.dart';
+import '../../../core/l10n/l10n.dart';
 
 final smsSourceProvider = Provider<SmsSource>((ref) => AndroidSmsSource());
 
@@ -31,14 +32,17 @@ const bankInboxWindow = Duration(days: 30);
 
 /// What happened to a pasted SMS ("SMS yapıştır").
 enum PasteResult {
-  added('Harcama bulundu ve listeye eklendi'),
-  alreadyKnown('Bu mesaj zaten işlendi.'),
-  transfer('Havale/EFT ve gelen para mesajları şimdilik eklenmiyor.'),
-  noPurchase('Bu mesajda bir harcama bulunamadı.');
+  added,
+  alreadyKnown,
+  transfer,
+  noPurchase;
 
-  const PasteResult(this.message);
-
-  final String message;
+  String get message => switch (this) {
+    added => currentL10n.bankPasteAdded,
+    alreadyKnown => currentL10n.bankPasteKnown,
+    transfer => currentL10n.bankPasteTransfer,
+    noPurchase => currentL10n.bankPasteNoPurchase,
+  };
 }
 
 /// The bank purchases waiting on BankAlert (status pending).

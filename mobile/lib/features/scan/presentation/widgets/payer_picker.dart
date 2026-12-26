@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../groups/data/group.dart';
 import '../../../groups/presentation/widgets/member_avatars.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Task 44: who paid the receipt, picked on the "Kim ödedi?" sheet. A
 /// person always comes with their group (the receipt goes to it).
@@ -34,7 +35,7 @@ class PayerButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Text('Ödeyen: ', style: AppTextStyles.label),
+              Text(context.l10n.receiptPayerPrefix, style: AppTextStyles.label),
               Expanded(
                 child: Text(
                   name,
@@ -43,10 +44,10 @@ class PayerButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.expand_more,
                 color: AppColors.textSecondary,
-                semanticLabel: 'Ödeyeni seç',
+                semanticLabel: context.l10n.receiptPickPayer,
               ),
             ],
           ),
@@ -76,7 +77,10 @@ Future<PayerChoice?> showPayerPickerSheet(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Kim ödedi?', style: AppTextStyles.sectionTitle),
+          Text(
+            sheetContext.l10n.receiptWhoPaid,
+            style: AppTextStyles.sectionTitle,
+          ),
           for (final g in groups) ...[
             const SizedBox(height: 12),
             Text(g.group.name, style: AppTextStyles.label),
@@ -88,7 +92,7 @@ Future<PayerChoice?> showPayerPickerSheet(
                   color: memberColor(i),
                 ),
                 title: Text(
-                  m.userId == me ? 'Sen' : m.displayName,
+                  m.userId == me ? sheetContext.l10n.commonYou : m.displayName,
                   style: AppTextStyles.bodyStrong,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

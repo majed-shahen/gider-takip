@@ -6,6 +6,7 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/text_utils.dart';
 import 'budget_limit.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Warn from this share of the limit (requirements §2: "warnings at 80%").
 const warningPercent = 80;
@@ -45,10 +46,15 @@ class CategoryBudget {
 
   /// "₺1.860 kaldı", "₺210 kaldı · dikkat", "₺120 aşıldı".
   String get caption => switch (level) {
-    BudgetLevel.ok => '${formatKurusCompact(remainingKurus)} kaldı',
-    BudgetLevel.warning =>
-      '${formatKurusCompact(remainingKurus)} kaldı · dikkat',
-    BudgetLevel.exceeded => '${formatKurusCompact(-remainingKurus)} aşıldı',
+    BudgetLevel.ok => currentL10n.budgetLeft(
+      formatKurusCompact(remainingKurus),
+    ),
+    BudgetLevel.warning => currentL10n.budgetLeftCareful(
+      formatKurusCompact(remainingKurus),
+    ),
+    BudgetLevel.exceeded => currentL10n.budgetOver(
+      formatKurusCompact(-remainingKurus),
+    ),
   };
 }
 
@@ -104,10 +110,14 @@ class BudgetAlert {
   /// " limitinin %86'sını kullandın. Ay bitimine 14 gün var."
   String get message {
     final days = daysLeft == 0
-        ? 'Bugün ayın son günü.'
-        : 'Ay bitimine $daysLeft gün var.';
-    return " limitinin %${trNumberSuffix(percent, accusative: true)} "
-        'kullandın. $days';
+        ? currentL10n.budgetLastDay
+        : currentL10n.budgetDaysLeft(daysLeft);
+    // Turkish adds a case suffix to the number ("%86'sını").
+    return currentL10n.budgetAlertMessage(
+      percent,
+      trNumberSuffix(percent, accusative: true),
+      days,
+    );
   }
 }
 
@@ -139,8 +149,14 @@ String? limitCrossedMessage(CategoryBudget? before, CategoryBudget? after) {
 
   final name = after.name;
   return switch (after.level) {
-    BudgetLevel.exceeded =>
-      '$name limiti ${formatKurusCompact(-after.remainingKurus)} aşıldı',
-    _ => '$name limitinin %${trNumberSuffix(after.percent)} kullanıldı',
+    BudgetLevel.exceeded => currentL10n.budgetLimitOver(
+      name,
+      formatKurusCompact(-after.remainingKurus),
+    ),
+    _ => currentL10n.budgetLimitUsed(
+      name,
+      after.percent,
+      trNumberSuffix(after.percent),
+    ),
   };
 }

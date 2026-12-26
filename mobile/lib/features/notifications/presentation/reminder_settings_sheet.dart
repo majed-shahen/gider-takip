@@ -11,6 +11,7 @@ import '../../../core/widgets/save_button.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/reminder_settings.dart';
 import '../providers/notification_providers.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// "Hatırlatma ayarları" (task 40): when bill reminders arrive. Saved on
 /// the profile; the reminders are rescheduled at once (reminderSyncProvider).
@@ -106,13 +107,16 @@ class _ReminderSettingsSheetState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Hatırlatma ayarları', style: AppTextStyles.sectionTitle),
+          Text(
+            context.l10n.reminderSettingsTitle,
+            style: AppTextStyles.sectionTitle,
+          ),
           const SizedBox(height: AppSpacing.sectionGap),
           Row(
             children: [
               Expanded(
                 child: _Panel(
-                  label: 'Kaç gün önce',
+                  label: context.l10n.reminderDaysBefore,
                   child: NumberStepper(
                     key: reminderDaysKey,
                     value: s.daysBefore,
@@ -125,7 +129,7 @@ class _ReminderSettingsSheetState
               const SizedBox(width: 12),
               Expanded(
                 child: _Panel(
-                  label: 'Kaç günde bir',
+                  label: context.l10n.reminderEvery,
                   child: NumberStepper(
                     key: reminderEveryKey,
                     value: s.everyDays,
@@ -141,7 +145,7 @@ class _ReminderSettingsSheetState
           ),
           const SizedBox(height: 12),
           _Panel(
-            label: 'Saatler',
+            label: context.l10n.reminderTimes,
             child: Column(
               children: [
                 for (var i = 0; i < s.times.length; i++)
@@ -155,7 +159,7 @@ class _ReminderSettingsSheetState
                   TextButton.icon(
                     onPressed: _addTime,
                     icon: const Icon(Icons.add),
-                    label: const Text('Saat ekle'),
+                    label: Text(context.l10n.reminderAddTime),
                   ),
               ],
             ),
@@ -185,7 +189,7 @@ class _ReminderSettingsSheetState
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Vazgeç'),
+                  child: Text(context.l10n.commonCancel),
                 ),
               ),
               const SizedBox(width: 12),
@@ -286,7 +290,7 @@ class _TimeRow extends StatelessWidget {
             child: onRemove == null
                 ? null
                 : IconButton(
-                    tooltip: 'Saati kaldır',
+                    tooltip: context.l10n.reminderRemoveTime,
                     onPressed: onRemove,
                     icon: const Icon(Icons.close),
                     color: AppColors.textSecondary,

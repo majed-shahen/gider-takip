@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../data/group.dart';
 import '../../providers/groups_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// A group's invite code in large letters, with "Kopyala" (clipboard) and
 /// "Paylaş" (the phone's share sheet).
@@ -22,7 +23,7 @@ class InviteCodeCard extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Kod kopyalandı')));
+      ..showSnackBar(SnackBar(content: Text(context.l10n.inviteCopied)));
   }
 
   @override
@@ -37,7 +38,7 @@ class InviteCodeCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Davet kodu',
+            context.l10n.inviteCode,
             style: AppTextStyles.label.copyWith(color: AppColors.primaryDark),
             textAlign: TextAlign.center,
           ),
@@ -57,7 +58,7 @@ class InviteCodeCard extends ConsumerWidget {
                 child: OutlinedButton.icon(
                   onPressed: () => _copy(context),
                   icon: const Icon(Icons.copy_outlined),
-                  label: const Text('Kopyala'),
+                  label: Text(context.l10n.inviteCopy),
                 ),
               ),
               const SizedBox(width: 10),
@@ -66,7 +67,7 @@ class InviteCodeCard extends ConsumerWidget {
                   onPressed: () =>
                       ref.read(shareTextProvider)(inviteShareText(group)),
                   icon: const Icon(Icons.share_outlined),
-                  label: const Text('Paylaş'),
+                  label: Text(context.l10n.inviteShare),
                 ),
               ),
             ],

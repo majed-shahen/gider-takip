@@ -1,6 +1,7 @@
 import '../../../core/models/expense_category.dart';
 import 'receipt_math.dart';
 import 'scanned_receipt.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// A receipt that is already saved (public.receipts + its items), for the
 /// receipt detail on Geçmiş. The content is a [ScannedReceipt], so the
@@ -109,11 +110,13 @@ String itemOwnerLabel(
   required String Function(String userId) nameOf,
 }) {
   final people = item.sharedWith;
-  if (!item.shared) return 'Sen';
+  if (!item.shared) return currentL10n.commonYou;
   if (people == null ||
       (people.length == groupMemberIds.length &&
           groupMemberIds.containsAll(people))) {
-    return 'Ortak';
+    return currentL10n.historyFilterShared;
   }
-  return [for (final id in people) id == me ? 'Sen' : nameOf(id)].join(', ');
+  return [
+    for (final id in people) id == me ? currentL10n.commonYou : nameOf(id),
+  ].join(', ');
 }

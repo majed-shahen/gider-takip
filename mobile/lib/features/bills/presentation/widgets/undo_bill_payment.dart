@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../groups/data/groups_repository.dart';
 import '../../providers/bills_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Task 50: a group bill I added and paid myself waits for the others. If
 /// it's still waiting or someone rejected it, I can undo the payment
@@ -18,9 +19,9 @@ Future<void> confirmUndoBillPayment(
 ) async {
   final ok = await showConfirmDialog(
     context,
-    title: 'Ödemeyi geri al?',
-    message: 'Ortak gider silinir, fatura yeniden ödenmedi olarak görünür.',
-    action: 'Geri al',
+    title: context.l10n.billUndoQuestion,
+    message: context.l10n.billUndoInfo,
+    action: context.l10n.commonUndo,
     danger: true,
   );
   if (!ok || !context.mounted) return;
@@ -32,7 +33,7 @@ Future<void> confirmUndoBillPayment(
     await ref.read(billsProvider.notifier).undoMarkPaid(billId);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Ödeme geri alındı')));
+      ..showSnackBar(SnackBar(content: Text(currentL10n.billUndone)));
   } catch (error) {
     // Logged by the repository.
     messenger

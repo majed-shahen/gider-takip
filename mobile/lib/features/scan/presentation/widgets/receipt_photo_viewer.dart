@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import 'scan_icon_button.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Opens the receipt photo full screen, to compare the items with the paper.
 /// [photo]: the bytes just taken (Tarama Sonucu) or a signed link to the
@@ -92,7 +93,7 @@ class _ReceiptPhotoViewerState extends State<ReceiptPhotoViewer> {
                 top: AppSpacing.screenPaddingTop,
                 child: ScanIconButton(
                   icon: Icons.close,
-                  semanticLabel: 'Kapat',
+                  semanticLabel: context.l10n.commonClose,
                   onTap: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -102,7 +103,7 @@ class _ReceiptPhotoViewerState extends State<ReceiptPhotoViewer> {
                 bottom: AppSpacing.screenPaddingBottom,
                 child: IgnorePointer(
                   child: Text(
-                    'Yakınlaştırmak için iki parmakla aç',
+                    context.l10n.receiptPinchHint,
                     textAlign: TextAlign.center,
                     style: AppTextStyles.small.copyWith(
                       color: AppColors.scanHint,

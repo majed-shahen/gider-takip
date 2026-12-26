@@ -5,6 +5,7 @@ import '../../../../core/models/expense_category.dart';
 import '../../../../core/widgets/category_chip.dart';
 import '../../providers/categories_providers.dart';
 import 'category_form_sheet.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// A category chip list: [choices] (built-ins), then my custom categories,
 /// then "+ Yeni", which creates a category and selects it (task 39).
@@ -48,7 +49,7 @@ class CategoryPicker extends ConsumerWidget {
             onTap: () => onSelected(category),
           ),
         CategoryChip.add(
-          label: '+ Yeni',
+          label: context.l10n.categoryNewShort,
           onTap: () async {
             final created = await showCategoryFormSheet(context);
             if (created != null) onSelected(created);

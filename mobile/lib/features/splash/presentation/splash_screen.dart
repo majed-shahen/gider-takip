@@ -14,6 +14,7 @@ import '../../notifications/providers/notification_providers.dart';
 import '../providers/splash_image_provider.dart';
 import 'splash_geometry.dart';
 import 'widgets/split_receipts.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Açılış — docs/design/screens/SplashB.dc.html
 ///
@@ -127,7 +128,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               _fadingIn(
                 top: geometry.taglineTop,
                 child: Text(
-                  'Her fişte herkesin payı belli.',
+                  context.l10n.splashTagline,
                   style: AppTextStyles.body.copyWith(
                     color: AppColors.surface.withValues(alpha: 0.88),
                     height: 1.3,

@@ -1,5 +1,7 @@
 import 'package:camera/camera.dart';
 
+import '../../../core/l10n/l10n.dart';
+
 /// Why the camera preview can't be shown.
 enum CameraProblem {
   /// The user said no to the camera permission (or it's turned off in
@@ -23,9 +25,7 @@ CameraProblem cameraProblemFor(CameraException error) =>
 
 /// Turkish text shown in the preview area.
 String cameraProblemMessage(CameraProblem problem) => switch (problem) {
-  CameraProblem.permissionDenied =>
-    "Kamera izni yok. Ayarlar › Uygulamalar › Payım › İzinler'den aç.",
-  CameraProblem.noCamera =>
-    'Kamera bulunamadı. Galeriden fotoğraf seçebilirsin.',
-  CameraProblem.other => 'Kamera açılamadı. Galeriden fotoğraf seçebilirsin.',
+  CameraProblem.permissionDenied => currentL10n.cameraNoPermission,
+  CameraProblem.noCamera => currentL10n.cameraNotFound,
+  CameraProblem.other => currentL10n.cameraFailed,
 };

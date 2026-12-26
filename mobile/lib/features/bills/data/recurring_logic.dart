@@ -4,6 +4,7 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/utils/text_utils.dart';
 import 'bill.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The day [r] is due in [month] of [year]; day 31 falls on the last day of
 /// shorter months (e.g. Feb 28).
@@ -95,8 +96,13 @@ List<String> recurringReminders(
 /// "Kira yarın — ₺8.000 (Test evi)". Also the phone notification's text
 /// (task 35), so the card and the notification always say the same.
 String recurringReminderText(RecurringExpense r, String? groupName) {
-  final text = '${r.title} yarın — ${formatKurusCompact(r.amountKurus)}';
-  return groupName == null ? text : '$text ($groupName)';
+  final text = currentL10n.recurringReminder(
+    r.title,
+    formatKurusCompact(r.amountKurus),
+  );
+  return groupName == null
+      ? text
+      : currentL10n.recurringReminderGroup(text, groupName);
 }
 
 Expense expenseForRecurring(RecurringExpense r, DateTime date) => Expense(
@@ -113,7 +119,7 @@ Expense expenseForRecurring(RecurringExpense r, DateTime date) => Expense(
 
 /// The expense title for a paid bill, e.g. "Elektrik faturası". The same
 /// text is sent to mark_bill_paid.
-String paidBillTitle(Bill bill) => '${bill.type.label} faturası';
+String paidBillTitle(Bill bill) => currentL10n.paidBillTitle(bill.type.label);
 
 /// The expense recorded when [bill] is paid on [today]. [id] is the one the
 /// database gave it (mark_bill_paid).
@@ -131,4 +137,23 @@ Expense expenseForPaidBill(Bill bill, DateTime today, {required String id}) =>
     );
 
 /// "Her ayın 1'i", "Her ayın 6'sı", "Her ayın 20'si" …
-String dayOfMonthLabel(int day) => "Her ayın ${trNumberSuffix(day)}";
+String dayOfMonthLabel(int day) =>
+    currentL10n.dayOfMonthLabel(dayOfMonthNumber(day));
+
+/// "1'i" / "1st": a day of the month on its own (the picker's items).
+String dayOfMonthNumber(int day) =>
+    appLanguage == AppLanguage.en ? englishOrdinal(day) : trNumberSuffix(day);
+
+/// 1st, 2nd, 3rd, 4th … 11th, 12th, 13th, 21st …
+String englishOrdinal(int n) {
+  final teen = n % 100 >= 11 && n % 100 <= 13;
+  final suffix = teen
+      ? 'th'
+      : switch (n % 10) {
+          1 => 'st',
+          2 => 'nd',
+          3 => 'rd',
+          _ => 'th',
+        };
+  return '$n$suffix';
+}

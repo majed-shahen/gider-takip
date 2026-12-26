@@ -31,6 +31,7 @@ import '../../groups/providers/groups_providers.dart';
 import '../providers/expenses_provider.dart';
 import 'widgets/entry_mode_tabs.dart';
 import '../../categories/presentation/widgets/category_picker.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Gider Ekle — docs/design/screens/AddExpense.dc.html
 ///
@@ -275,7 +276,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
       setState(() {
         _saving = false;
         _error = groupErrorCode(error) == 'not_a_member'
-            ? 'Artık bu grubun üyesi değilsin.'
+            ? context.l10n.groupNotMember
             : saveErrorMessageFor(error);
       });
       return;
@@ -333,7 +334,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
       ..showSnackBar(
         SnackBar(
           content: Text(
-            limitCrossedMessage(before, after) ?? 'Gider güncellendi',
+            limitCrossedMessage(before, after) ?? context.l10n.expenseUpdated,
           ),
         ),
       );
@@ -422,7 +423,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
             children: [
               _buildHeader(),
               const SizedBox(height: AppSpacing.sectionGap),
-              Text('Bu gider bulunamadı.', style: AppTextStyles.body),
+              Text(context.l10n.expenseNotFound, style: AppTextStyles.body),
             ],
           ),
         ),
@@ -433,10 +434,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
   Widget _buildHeader() {
     return Row(
       children: [
-        AppIconButton(icon: Icons.close, semanticLabel: 'Kapat', onTap: _close),
+        AppIconButton(
+          icon: Icons.close,
+          semanticLabel: context.l10n.commonClose,
+          onTap: _close,
+        ),
         Expanded(
           child: Text(
-            _isEdit ? 'Gideri düzenle' : 'Gider ekle',
+            _isEdit
+                ? context.l10n.expenseEditTitle
+                : context.l10n.navAddExpense,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -449,7 +456,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
 
   Widget _buildCategories() {
     return LabeledSection(
-      label: 'Kategori',
+      label: context.l10n.commonCategory,
       child: CategoryPicker(
         // An edited expense's category even if Gider Ekle doesn't offer it
         // (e.g. a bank expense under Fatura).
@@ -473,7 +480,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
       children: [
         Expanded(
           child: LabeledSection(
-            label: 'Tarih',
+            label: context.l10n.commonDate,
             gap: 6,
             child: TextField(
               controller: _dateController,
@@ -485,12 +492,16 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
         const SizedBox(width: 10),
         Expanded(
           child: LabeledSection(
-            label: _isEdit ? 'Başlık' : 'Not',
+            label: _isEdit
+                ? context.l10n.expenseTitleLabel
+                : context.l10n.commonNote,
             gap: 6,
             child: TextField(
               controller: _noteController,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(hintText: 'İsteğe bağlı'),
+              decoration: InputDecoration(
+                hintText: context.l10n.commonOptional,
+              ),
             ),
           ),
         ),
@@ -507,7 +518,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OwnerToggle(
-          label: 'Kime ait?',
+          label: context.l10n.commonWhoseIsIt,
           selected: _owner,
           onChanged: groups.isEmpty
               ? null
@@ -515,7 +526,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
           hint: groupsState.isLoading
               ? null
               : groupsState.hasError
-              ? 'Gruplar yüklenemedi.'
+              ? context.l10n.groupsLoadFailed
               : OwnerToggle.noGroupHint,
         ),
         if (_isShared && groups.length > 1) ...[
@@ -533,7 +544,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
         if (group != null) ...[
           const SizedBox(height: AppSpacing.sectionGap),
           SegmentedToggle<bool>(
-            options: const [(false, 'Eşit böl'), (true, 'Kişiye özel')],
+            options: [
+              (false, context.l10n.splitEqual),
+              (true, context.l10n.splitCustom),
+            ],
             selected: _custom,
             onChanged: (custom) => setState(() => _custom = custom),
           ),
@@ -564,15 +578,15 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
         Expanded(
           child: Text(
             _people.isEmpty
-                ? 'Kimler için olduğunu seç.'
-                : 'Sadece sen seçildin: bu senin giderin.',
+                ? context.l10n.splitPickPeople
+                : context.l10n.splitOnlyYou,
             style: AppTextStyles.small,
           ),
         ),
         if (_people.isNotEmpty)
           TextButton(
             onPressed: () => setState(() => _owner = ExpenseOwner.me),
-            child: const Text('Sadece bana'),
+            child: Text(context.l10n.commonOnlyMe),
           ),
       ],
     );
@@ -586,19 +600,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
     final picked = _peopleFor(group);
     final me = _me;
     if (picked != null && me != null) {
-      final head = '${group.group.name} · ${picked.length} kişi';
-      if (_amountKurus == 0) return '$head · eşit bölünür';
+      final head = context.l10n.splitHead(group.group.name, picked.length);
+      if (_amountKurus == 0) return context.l10n.splitEqualPreview(head);
       final shares = peopleSplit(_amountKurus, picked, me);
-      return '$head · senin payın ${formatKurus(shares[me] ?? 0)}';
+      return context.l10n.splitHeadYourShare(
+        head,
+        formatKurus(shares[me] ?? 0),
+      );
     }
     final count = group.currentMembers.length;
-    final people = '${group.group.name} · $count kişi';
-    if (_amountKurus == 0) return '$people · eşit bölünür';
+    final people = context.l10n.splitHead(group.group.name, count);
+    if (_amountKurus == 0) return context.l10n.splitEqualPreview(people);
     final split = equalSplit(_amountKurus, count);
     if (split.each == split.payer) {
-      return '$people · kişi başı ${formatKurus(split.each)}';
+      return context.l10n.splitPerPerson(people, formatKurus(split.each));
     }
-    return '$people · senin payın ${formatKurus(split.payer)}, '
-        'diğerleri ${formatKurus(split.each)}';
+    return context.l10n.splitYouAndOthers(
+      people,
+      formatKurus(split.payer),
+      formatKurus(split.each),
+    );
   }
 }

@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../providers/bank_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Home: "2 banka harcaması onay bekliyor ›", only when there are some.
 /// (Not in Home.dc.html: the only way to notice new ones on Home.)
@@ -36,7 +37,7 @@ class BankPendingBanner extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    '$count banka harcaması onay bekliyor',
+                    context.l10n.bankPendingCount(count),
                     style: AppTextStyles.control.copyWith(
                       color: AppColors.primaryDark,
                       fontWeight: FontWeight.w600,

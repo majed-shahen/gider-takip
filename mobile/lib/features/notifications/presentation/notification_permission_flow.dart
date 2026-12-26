@@ -5,21 +5,15 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/local_notifications.dart';
 import '../providers/notification_providers.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Shown before Android's notification permission dialog.
-const notificationPermissionExplanation =
-    'Payım, faturaların son ödeme gününden önce ve kira gibi tekrarlanan '
-    'giderlerden bir gün önce telefonuna bildirim gönderir. Banka '
-    "SMS'lerini okuma açıksa, uygulama kapalıyken gelen banka harcamalarını "
-    'da haber verir.';
+String get notificationPermissionExplanation =>
+    currentL10n.notifPermissionExplanation;
 
-const remindersDeniedMessage =
-    'Bildirim izni verilmedi. Hatırlatmalar uygulama içinde görünmeye devam '
-    'eder.';
+String get remindersDeniedMessage => currentL10n.notifRemindersDenied;
 
-const bankNotificationsDeniedMessage =
-    'Bildirim izni verilmedi; yeni banka harcamalarını uygulamayı açınca '
-    'görürsün.';
+String get bankNotificationsDeniedMessage => currentL10n.notifBankDenied;
 
 /// Makes sure the app may post notifications: explains first, then asks
 /// Android. True when allowed (or on a phone without the permission, where
@@ -40,20 +34,18 @@ Future<bool> ensureNotificationPermission(
     case NotificationPermission.permanentlyDenied:
       final open = await showConfirmDialog(
         context,
-        title: 'Bildirim izni kapalı',
-        message:
-            'Android bu izni artık sormuyor. Ayarlar › Bildirimler '
-            'bölümünden Payım için açabilirsin.',
-        action: 'Ayarları aç',
+        title: context.l10n.notifPermissionOffTitle,
+        message: context.l10n.notifPermissionOffMessage,
+        action: context.l10n.notifOpenSettings,
       );
       if (open) await ref.read(localNotificationsProvider).openSettings();
       return false;
     case NotificationPermission.denied:
       final agreed = await showConfirmDialog(
         context,
-        title: 'Bildirimlere izin ver',
+        title: context.l10n.notifAllowTitle,
         message: notificationPermissionExplanation,
-        action: 'İzin ver',
+        action: context.l10n.notifAllow,
       );
       if (!agreed) return false;
       permission = await ref
@@ -71,8 +63,7 @@ Future<bool> ensureNotificationPermission(
 }
 
 /// Shown once on phones whose maker stops background work (task 40).
-const backgroundWorkTitle =
-    'Bildirimlerin zamanında gelmesi için arka planda çalışmaya izin ver';
+String get backgroundWorkTitle => currentL10n.notifBackgroundTitle;
 
 /// After the notification permission (task 40): Android's "ignore battery
 /// optimizations" dialog, then, once and only on a maker known to stop
@@ -87,8 +78,8 @@ Future<void> ensureBackgroundWork(BuildContext context, WidgetRef ref) async {
   final open = await showConfirmDialog(
     context,
     title: backgroundWorkTitle,
-    action: 'Aç',
-    cancel: 'Şimdi değil',
+    action: context.l10n.notifTurnOn,
+    cancel: context.l10n.notifNotNow,
   );
   await notifications.markBackgroundAsked();
   if (open) await notifications.openBackgroundSettings();

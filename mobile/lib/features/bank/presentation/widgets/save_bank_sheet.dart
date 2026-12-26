@@ -21,6 +21,7 @@ import '../../providers/bank_providers.dart';
 import 'bank_format.dart';
 import '../../../../core/widgets/large_amount_dialog.dart';
 import '../../../categories/presentation/widgets/category_picker.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// The categories offered for a bank purchase.
 const bankCategoryChoices = [
@@ -74,7 +75,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
   Future<void> _save() async {
     // Ortak with several groups and none picked yet.
     if (_isShared && _group == null) {
-      setState(() => _error = 'Ortak harcama için bir grup seç.');
+      setState(() => _error = context.l10n.bankPickGroup);
       return;
     }
     // Task 41: an SMS from a past month is counted there unless the user
@@ -85,7 +86,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
     if (isPastMonth(date, now)) {
       final choice = await showPastMonthDialog(
         context,
-        noun: 'harcama',
+        noun: context.l10n.pastMonthNounExpense,
         date: date,
         now: now,
       );
@@ -165,7 +166,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Kategori',
+            label: context.l10n.commonCategory,
             child: CategoryPicker(
               choices: bankCategoryChoices,
               selected: _category,
@@ -174,7 +175,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           OwnerToggle(
-            label: 'Kime ait?',
+            label: context.l10n.commonWhoseIsIt,
             selected: _isShared ? _owner : ExpenseOwner.me,
             onChanged: groups.isEmpty
                 ? null
@@ -182,7 +183,7 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
             hint: groupsState.isLoading
                 ? null
                 : groupsState.hasError
-                ? 'Gruplar yüklenemedi.'
+                ? context.l10n.groupsLoadFailed
                 : OwnerToggle.noGroupHint,
           ),
           if (_isShared && groups.length > 1) ...[
@@ -196,8 +197,10 @@ class _SaveBankSheetState extends ConsumerState<SaveBankSheet> {
           if (_group != null) ...[
             const SizedBox(height: 8),
             Text(
-              '${_group!.group.name} · '
-              '${_group!.currentMembers.length} kişi · eşit bölünür',
+              context.l10n.bankSplitEqual(
+                _group!.group.name,
+                _group!.currentMembers.length,
+              ),
               style: AppTextStyles.small,
             ),
           ],

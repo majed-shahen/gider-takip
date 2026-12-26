@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Task 38: who pays what for a receipt, one row per person ("Sen ₺14,00",
 /// "Muhammed ₺40,00", ...), after the discount; with [showTotal] a
@@ -21,7 +22,8 @@ class PersonTotals extends StatelessWidget {
       children: [
         for (final (name, kurus) in rows)
           _line(name, kurus, AppTextStyles.labelRegular),
-        if (showTotal) _line('Toplam', total, AppTextStyles.bodyStrong),
+        if (showTotal)
+          _line(context.l10n.onboardingTotal, total, AppTextStyles.bodyStrong),
       ],
     );
   }

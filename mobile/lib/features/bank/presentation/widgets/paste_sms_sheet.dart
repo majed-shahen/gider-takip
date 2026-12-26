@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../providers/bank_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "SMS yapıştır": works without the SMS permission (and on any phone).
 /// Returns [PasteResult.added] when a purchase was added.
@@ -76,19 +77,15 @@ class _PasteSmsSheetState extends ConsumerState<PasteSmsSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('SMS yapıştır', style: AppTextStyles.sectionTitle),
+          Text(context.l10n.bankPasteSms, style: AppTextStyles.sectionTitle),
           const SizedBox(height: 4),
-          Text(
-            'Banka mesajını buraya yapıştır. Mesaj sadece telefonunda okunur '
-            've saklanmaz; şifreler ve numaralar alınmaz.',
-            style: AppTextStyles.small,
-          ),
+          Text(context.l10n.bankPasteInfo, style: AppTextStyles.small),
           const SizedBox(height: 12),
           TextField(
             controller: _controller,
             minLines: 3,
             maxLines: 6,
-            decoration: const InputDecoration(hintText: 'Banka SMS metni'),
+            decoration: InputDecoration(hintText: context.l10n.bankPasteHint),
           ),
           if (_message != null) ...[
             const SizedBox(height: 8),
@@ -100,7 +97,9 @@ class _PasteSmsSheetState extends ConsumerState<PasteSmsSheet> {
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _reading ? null : _read,
-            child: Text(_reading ? 'Okunuyor…' : 'Oku'),
+            child: Text(
+              _reading ? context.l10n.bankReading : context.l10n.bankRead,
+            ),
           ),
         ],
       ),

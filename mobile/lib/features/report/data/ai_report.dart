@@ -1,4 +1,5 @@
 import '../../../core/errors/error_messages.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// One "AI yorumları" card (public.ai_insights).
 enum InsightKind { trend, saving, forecast }
@@ -41,10 +42,10 @@ enum ReportError {
   failed;
 
   String get message => switch (this) {
-    dailyLimit => 'Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene.',
-    noData => 'Bu ay harcama olmadığı için rapor oluşturulamaz.',
+    dailyLimit => currentL10n.reportErrorDailyLimit,
+    noData => currentL10n.reportErrorNoData,
     network => networkErrorMessage,
-    failed => 'Rapor oluşturulamadı. Biraz sonra tekrar dene.',
+    failed => currentL10n.reportErrorFailed,
   };
 }
 

@@ -5,6 +5,7 @@ import '../../../core/utils/debug_log.dart';
 import 'approval.dart';
 import 'group.dart';
 import 'ledger.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Reads and changes the signed-in user's groups. The app uses
 /// [SupabaseGroupsRepository]; tests use a fake. Methods throw on error.
@@ -376,12 +377,10 @@ String? groupErrorCode(Object error) {
 
 /// Task 44b: leaving (or "Her şeyi sıfırla") is refused while something in
 /// the group waits for approval.
-const pendingApprovalsMessage =
-    'Onay bekleyen kayıtlar var. Önce onları tamamla.';
+String get pendingApprovalsMessage => currentL10n.groupPendingApprovals;
 
 /// Leaving is refused while your balance in the group isn't ₺0.
-const settleBeforeLeavingMessage =
-    'Önce hesaplaş: ayrılmak için bakiyen ₺0 olmalı.';
+String get settleBeforeLeavingMessage => currentL10n.groupSettleBeforeLeaving;
 
 /// Thrown by the app itself when leaving while the balance isn't ₺0 (so it
 /// doesn't depend on the database check, which comes with migration 0011).
@@ -396,29 +395,26 @@ class SettleBeforeLeaving implements Exception {
 String groupErrorMessage(Object error) => error is SettleBeforeLeaving
     ? settleBeforeLeavingMessage
     : switch (groupErrorCode(error)) {
-        'invalid_invite_code' =>
-          'Bu kodla açık bir grup bulunamadı. Kodu kontrol et.',
-        'group_name_required' => 'Grup adını yaz.',
-        'not_signed_in' => 'Oturumun sona erdi. Tekrar giriş yap.',
-        'not_a_member' => 'Bu kişi artık grubun üyesi değil.',
+        'invalid_invite_code' => currentL10n.groupErrorInvalidCode,
+        'group_name_required' => currentL10n.groupErrorNameRequired,
+        'not_signed_in' => currentL10n.groupErrorSignedOut,
+        'not_a_member' => currentL10n.groupErrorNotMember,
         'settle_before_leaving' => settleBeforeLeavingMessage,
-        'only_owner_can_remove' =>
-          'Üyeleri yalnızca grup kurucusu çıkarabilir.',
-        'only_payer_can_undo' => 'Bu faturayı yalnızca ödeyen geri alabilir.',
+        'only_owner_can_remove' => currentL10n.groupErrorOnlyOwnerRemoves,
+        'only_payer_can_undo' => currentL10n.groupErrorOnlyPayerUndoes,
         // Hesap defteri (0022).
-        'not_creditor' => 'Bu satırı yalnızca alacaklı olan işaretleyebilir.',
-        'line_paid' => 'Ödenmiş satır değiştirilemez.',
-        'not_entry_creator' => 'Bu satırı yalnızca ekleyen değiştirebilir.',
-        'member_not_in_group' => 'Bu kişi artık grubun üyesi değil.',
+        'not_creditor' => currentL10n.groupErrorNotCreditor,
+        'line_paid' => currentL10n.groupErrorLinePaid,
+        'not_entry_creator' => currentL10n.groupErrorNotEntryCreator,
+        'member_not_in_group' => currentL10n.groupErrorNotMember,
         // Onay (0024).
         'pending_approvals_before_leaving' => pendingApprovalsMessage,
-        'line_not_approved' => 'Onaylanmamış satır ödendi işaretlenemez.',
-        'nothing_to_approve' => 'Bu kayıt artık onay beklemiyor.',
-        'nothing_to_resubmit' => 'Bu kayıt zaten onay bekliyor.',
-        'entry_not_found' => 'Bu kayıt artık yok.',
-        'reason_too_long' => 'Neden en fazla 200 karakter olabilir.',
+        'line_not_approved' => currentL10n.groupErrorLineNotApproved,
+        'nothing_to_approve' => currentL10n.groupErrorNothingToApprove,
+        'nothing_to_resubmit' => currentL10n.groupErrorNothingToResubmit,
+        'entry_not_found' => currentL10n.groupErrorEntryNotFound,
+        'reason_too_long' => currentL10n.groupErrorReasonTooLong,
         'only_owner_edits_recurring' =>
-          'Ortak tekrarlanan gideri yalnızca grup kurucusu değiştirebilir; '
-              'ödeyen de grupta olmalı.',
+          currentL10n.groupErrorOnlyOwnerRecurring,
         _ => saveErrorMessageFor(error),
       };

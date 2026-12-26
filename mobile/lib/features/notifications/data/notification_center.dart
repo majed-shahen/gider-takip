@@ -11,6 +11,7 @@ import '../../bills/data/recurring_logic.dart';
 import '../../budget/data/budget_progress.dart';
 import '../../groups/data/group.dart';
 import 'reminder_settings.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Bildirimler shows the last 30 days (task 45).
 const notificationWindow = Duration(days: 30);
@@ -161,7 +162,10 @@ List<AppNotification> buildNotifications({
           key: 'bill-late:${bill.id}',
           at: DateTime(due.year, due.month, due.day + 1),
           icon: Icons.error_outline,
-          text: _withGroup('${paidBillTitle(bill)} gecikti', groupName),
+          text: _withGroup(
+            currentL10n.notifBillLate(paidBillTitle(bill)),
+            groupName,
+          ),
           amountKurus: bill.amountKurus,
           route: route,
         ),
@@ -185,8 +189,9 @@ List<AppNotification> buildNotifications({
           ),
           icon: Icons.receipt_long_outlined,
           text: _withGroup(
-            '${paidBillTitle(bill)} '
-            '${daysLeft == 0 ? 'bugün son gün' : '$daysLeft gün sonra'}',
+            daysLeft == 0
+                ? currentL10n.notifBillToday(paidBillTitle(bill))
+                : currentL10n.notifBillInDays(paidBillTitle(bill), daysLeft),
             groupName,
           ),
           amountKurus: bill.amountKurus,
@@ -220,7 +225,10 @@ List<AppNotification> buildNotifications({
           firstTime % 60,
         ),
         icon: Icons.autorenew,
-        text: _withGroup('${r.title} yarın', groupName),
+        text: _withGroup(
+          currentL10n.notifRecurringTomorrow(r.title),
+          groupName,
+        ),
         amountKurus: r.amountKurus,
         route: AppRoutes.billsRecurringPath,
       ),
@@ -236,7 +244,7 @@ List<AppNotification> buildNotifications({
         key: 'bank',
         at: newest,
         icon: Icons.sms_outlined,
-        text: '${bankPending.length} banka harcaması bekliyor',
+        text: currentL10n.notifBankPending(bankPending.length),
         route: AppRoutes.bankAlert,
       ),
     );
@@ -252,10 +260,13 @@ List<AppNotification> buildNotifications({
           icon: full ? Icons.warning_amber_rounded : Icons.pie_chart_outline,
           text: full
               ? (b.spentKurus > b.limitKurus
-                    ? '${b.name} limiti aşıldı'
-                    : '${b.name} limiti doldu')
-              : '${b.name} limitinin '
-                    '%${trNumberSuffix(warningPercent)} kullanıldı',
+                    ? currentL10n.notifLimitExceeded(b.name)
+                    : currentL10n.notifLimitFull(b.name))
+              : currentL10n.budgetLimitUsed(
+                  b.name,
+                  warningPercent,
+                  trNumberSuffix(warningPercent),
+                ),
           amountKurus: b.spentKurus,
           ofKurus: b.limitKurus,
           route: AppRoutes.budgetLimitPath(b.limit.id),
@@ -302,8 +313,9 @@ AppNotification? _fromServer(
 ) {
   final group = groupById(groups, s.groupId);
   if (group == null) return null;
-  final name = group.memberOf(s.otherId)?.displayName ?? 'Bir üye';
-  final label = s.label.isEmpty ? 'Elle eklenen satır' : s.label;
+  final name =
+      group.memberOf(s.otherId)?.displayName ?? currentL10n.approvalsSomeMember;
+  final label = s.label.isEmpty ? currentL10n.ledgerManualLine : s.label;
   final ledger = s.otherId == null
       ? AppRoutes.groupDetailPath(group.group.id)
       : AppRoutes.ledgerPath(group.group.id, s.otherId!);
@@ -314,35 +326,35 @@ AppNotification? _fromServer(
   final (IconData icon, String text, String route) = switch (s.kind) {
     'approval_pending' => (
       Icons.hourglass_top_rounded,
-      '$name onayını bekliyor: $label',
+      currentL10n.notifAwaitsApproval(name, label),
       AppRoutes.groupsApprovalPath(approvalKey),
     ),
     'approval_approved' => (
       Icons.check_circle_outline,
-      '$name onayladı: $label',
+      currentL10n.notifApproved(name, label),
       ledger,
     ),
     'approval_rejected' => (
       Icons.cancel_outlined,
-      '$name reddetti: $label'
-          '${s.reason == null || s.reason!.isEmpty ? '' : ' · ${s.reason}'}',
+      currentL10n.notifRejected(name, label) +
+          (s.reason == null || s.reason!.isEmpty ? '' : ' · ${s.reason}'),
       // A rejected group expense is resent / deleted on Ortak Ev; a
       // manual line is edited in Hesap defteri.
       s.entryId != null ? ledger : AppRoutes.groupsApprovalPath(approvalKey),
     ),
     'line_paid' => (
       Icons.done_all,
-      '$name ödendi olarak işaretledi: $label',
+      currentL10n.notifMarkedPaid(name, label),
       ledger,
     ),
     'member_joined' => (
       Icons.person_add_alt_1_outlined,
-      '$name ${s.label} grubuna katıldı',
+      currentL10n.notifJoined(name, s.label),
       AppRoutes.groupDetailPath(group.group.id),
     ),
     'member_left' => (
       Icons.person_remove_outlined,
-      '$name ${s.label} grubundan ayrıldı',
+      currentL10n.notifLeft(name, s.label),
       AppRoutes.groupDetailPath(group.group.id),
     ),
     _ => (Icons.notifications_none, '', ''),
@@ -358,19 +370,23 @@ AppNotification? _fromServer(
   );
 }
 
-String _withGroup(String text, String? groupName) =>
-    groupName == null ? text : '$text ($groupName)';
+String _withGroup(String text, String? groupName) => groupName == null
+    ? text
+    : currentL10n.recurringReminderGroup(text, groupName);
 
 /// The sections of Bildirimler.
 enum NotificationSection {
-  today('Bugün'),
-  yesterday('Dün'),
-  lastWeek('Son 7 gün'),
-  older('Daha eski');
+  today,
+  yesterday,
+  lastWeek,
+  older;
 
-  const NotificationSection(this.title);
-
-  final String title;
+  String get title => switch (this) {
+    today => currentL10n.dayToday,
+    yesterday => currentL10n.dayYesterday,
+    lastWeek => currentL10n.notifLastWeek,
+    older => currentL10n.notifOlder,
+  };
 }
 
 /// By calendar days back from today, rolling (like [relativeTime]):
@@ -394,11 +410,11 @@ int _daysAgo(DateTime at, DateTime now) => DateTime.utc(
 /// "Az önce", "5 dk önce", "3 saat önce", "Dün", "4 gün önce", "12 Kasım".
 String relativeTime(DateTime at, DateTime now) {
   final diff = now.difference(at);
-  if (diff.inMinutes < 1) return 'Az önce';
-  if (diff.inHours < 1) return '${diff.inMinutes} dk önce';
+  if (diff.inMinutes < 1) return currentL10n.notifJustNow;
+  if (diff.inHours < 1) return currentL10n.notifMinutesAgo(diff.inMinutes);
   final days = _daysAgo(at, now);
-  if (days == 0) return '${diff.inHours} saat önce';
-  if (days == 1) return 'Dün';
-  if (days < 7) return '$days gün önce';
+  if (days == 0) return currentL10n.notifHoursAgo(diff.inHours);
+  if (days == 1) return currentL10n.dayYesterday;
+  if (days < 7) return currentL10n.notifDaysAgo(days);
   return formatDayMonth(at);
 }

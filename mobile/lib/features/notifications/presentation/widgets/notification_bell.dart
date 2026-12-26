@@ -6,6 +6,7 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_icon_button.dart';
 import '../../providers/notification_center_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// The bell on Ana Sayfa (task 45): a red count of the unread notifications;
 /// opens Bildirimler.
@@ -21,7 +22,7 @@ class NotificationBell extends ConsumerWidget {
       backgroundColor: AppColors.danger,
       child: AppIconButton(
         icon: Icons.notifications_none,
-        semanticLabel: 'Bildirimler',
+        semanticLabel: context.l10n.notifTitle,
         onTap: () => context.push(AppRoutes.notifications),
       ),
     );

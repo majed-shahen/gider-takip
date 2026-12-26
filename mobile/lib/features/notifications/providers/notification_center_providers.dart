@@ -8,6 +8,7 @@ import '../../bills/providers/bills_providers.dart';
 import '../../budget/providers/budget_providers.dart';
 import '../../expenses/providers/expenses_provider.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../profile/providers/language_provider.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/notification_center.dart';
 import '../data/notification_center_repository.dart';
@@ -34,6 +35,8 @@ final serverNotificationsProvider = FutureProvider<List<ServerNotification>>((
 /// isn't loaded yet (or failed) simply adds nothing.
 final notificationsProvider = Provider<List<AppNotification>>((ref) {
   ref.watch(todayProvider);
+  // The rows are text: built again in a new language.
+  ref.watch(appLanguageProvider);
   return buildNotifications(
     server: ref.watch(serverNotificationsProvider).value ?? const [],
     groups: ref.watch(myGroupsProvider).value ?? const [],

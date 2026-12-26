@@ -16,6 +16,7 @@ import '../data/expense_history.dart';
 import '../providers/expenses_provider.dart';
 import '../providers/history_providers.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Geçmiş — docs/design/screens/History.dc.html
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -91,10 +92,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: [
-        Expanded(child: Text('Geçmiş', style: AppTextStyles.screenTitle)),
+        Expanded(
+          child: Text(
+            context.l10n.navHistory,
+            style: AppTextStyles.screenTitle,
+          ),
+        ),
         Text.rich(
           TextSpan(
-            text: '${monthName(ref.watch(currentMonthProvider))}: ',
+            text: context.l10n.historyMonthLabel(
+              monthName(ref.watch(currentMonthProvider)),
+            ),
             style: labelStyle,
             children: [
               TextSpan(
@@ -115,8 +123,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       controller: _searchController,
       textInputAction: TextInputAction.search,
       style: AppTextStyles.body,
-      decoration: const InputDecoration(
-        hintText: 'Mağaza veya ürün ara',
+      decoration: InputDecoration(
+        hintText: context.l10n.historySearchHint,
         prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
       ),
       onChanged: ref.read(historySearchProvider.notifier).set,
@@ -172,7 +180,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   static String _subtitle(Expense e) {
     final sharedTotal = ExpenseListTile.sharedTotalLabel(e);
     if (sharedTotal != null) return '${e.category.label} · $sharedTotal';
-    final shared = e.owner == ExpenseOwner.shared ? ' · Ortak' : '';
+    final shared = e.owner == ExpenseOwner.shared
+        ? currentL10n.historySharedSuffix
+        : '';
     return '${e.category.label} · ${e.source.shortLabel}$shared';
   }
 
@@ -183,10 +193,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       padding: const EdgeInsets.only(top: 48),
       child: EmptyState(
         icon: hasExpenses ? Icons.search_off : Icons.receipt_long_outlined,
-        title: hasExpenses ? 'Sonuç bulunamadı' : 'Henüz gider yok',
+        title: hasExpenses
+            ? context.l10n.historyNoResults
+            : context.l10n.homeNoExpensesTitle,
         message: hasExpenses
-            ? 'Farklı bir arama veya filtre dene.'
-            : '+ butonuyla ilk giderini ekle.',
+            ? context.l10n.historyNoResultsHint
+            : context.l10n.homeNoExpensesMessage,
       ),
     );
   }

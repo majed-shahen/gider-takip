@@ -16,6 +16,7 @@ import 'widgets/approvals_section.dart';
 import 'widgets/create_group_sheet.dart';
 import 'widgets/group_card.dart';
 import 'widgets/join_group_sheet.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Ortak Ev — docs/design/screens/Groups.dc.html
 class GroupsScreen extends ConsumerWidget {
@@ -47,10 +48,13 @@ class GroupsScreen extends ConsumerWidget {
               AppSpacing.sectionGap,
             ),
             children: [
-              Text('Ortak Ev', style: AppTextStyles.screenTitle),
+              Text(
+                context.l10n.commonSharedHouse,
+                style: AppTextStyles.screenTitle,
+              ),
               const SizedBox(height: 4),
               Text(
-                'Ev ve yurt arkadaşlarınla masrafları böl.',
+                context.l10n.groupsSubtitle,
                 style: AppTextStyles.control.copyWith(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w400,
@@ -82,13 +86,12 @@ class GroupsScreen extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (groups.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: EmptyState(
               icon: Icons.group_outlined,
-              title: 'Henüz bir grubun yok',
-              message:
-                  'Ev arkadaşlarınla bir grup kur ya da davet koduyla katıl.',
+              title: context.l10n.groupsEmptyTitle,
+              message: context.l10n.groupsEmptyMessage,
             ),
           )
         else ...[
@@ -97,7 +100,7 @@ class GroupsScreen extends ConsumerWidget {
           _TotalsCard(totals: totalBalances(groups, userId)),
           const SizedBox(height: _gap),
           Text(
-            'Grupların',
+            context.l10n.groupsYours,
             style: AppTextStyles.label.copyWith(color: AppColors.textSecondary),
           ),
           for (final (i, details) in groups.indexed) ...[
@@ -117,7 +120,7 @@ class GroupsScreen extends ConsumerWidget {
             Expanded(
               child: FilledButton(
                 onPressed: () => showCreateGroupSheet(context),
-                child: const Text('Grup oluştur'),
+                child: Text(context.l10n.groupCreate),
               ),
             ),
             const SizedBox(width: 10),
@@ -127,7 +130,7 @@ class GroupsScreen extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppColors.primary, width: 1.5),
                 ),
-                child: const Text('Kodla katıl'),
+                child: Text(context.l10n.groupJoinWithCode),
               ),
             ),
           ],
@@ -141,8 +144,8 @@ class GroupsScreen extends ConsumerWidget {
     if (result == null || !context.mounted) return;
     final (group, outcome) = result;
     final message = switch (outcome) {
-      JoinResult.joined => '${group.name} grubuna katıldın',
-      JoinResult.alreadyMember => 'Zaten ${group.name} grubundasın',
+      JoinResult.joined => context.l10n.groupJoined(group.name),
+      JoinResult.alreadyMember => context.l10n.groupAlreadyIn(group.name),
     };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -185,9 +188,9 @@ class _TotalsCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          column('Sana borçlu', totals.owedToMe, AppColors.primary),
+          column(context.l10n.groupOwesYou, totals.owedToMe, AppColors.primary),
           const SizedBox(width: 12),
-          column('Senin borcun', totals.iOwe, AppColors.danger),
+          column(context.l10n.groupYouOwe, totals.iOwe, AppColors.danger),
         ],
       ),
     );

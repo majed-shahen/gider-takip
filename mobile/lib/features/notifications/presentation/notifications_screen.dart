@@ -13,6 +13,7 @@ import '../../../core/widgets/icon_tile.dart';
 import '../../../core/widgets/section_header.dart';
 import '../data/notification_center.dart';
 import '../providers/notification_center_providers.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Bildirimler (task 45): only informs, no actions here. A tap opens the
 /// screen where the action is. Opening it marks everything read; the rows
@@ -56,14 +57,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               _buildHeader(context),
               const SizedBox(height: AppSpacing.sectionGap),
               if (list.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: EmptyState(
                     icon: Icons.notifications_none,
-                    title: 'Yeni bildirim yok',
-                    message:
-                        'Onaylar, faturalar, bütçe ve banka harcamaları '
-                        'burada görünür.',
+                    title: context.l10n.notifEmptyTitle,
+                    message: context.l10n.notifEmptyMessage,
                   ),
                 )
               else
@@ -104,13 +103,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         Expanded(
           child: Text(
-            'Bildirimler',
+            context.l10n.notifTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),

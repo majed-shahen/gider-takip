@@ -30,6 +30,10 @@ String formatKurus(
   return '$sign₺$grouped$fraction';
 }
 
+/// The decimal mark of the app's language: "," in Turkish, "." in English.
+/// The amount field shows it between lira and kuruş.
+String get decimalSeparator => appLanguage == AppLanguage.en ? '.' : ',';
+
 /// Like [formatKurus] but hides ",00": `₺9.115`, `₺183,40`.
 String formatKurusCompact(int kurus, {AppLanguage? language}) =>
     formatKurus(kurus, showDecimals: kurus % 100 != 0, language: language);

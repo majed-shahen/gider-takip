@@ -37,6 +37,7 @@ import 'widgets/switch_document_button.dart';
 import '../../../core/widgets/large_amount_dialog.dart';
 import '../../../core/widgets/past_month_dialog.dart';
 import '../../../core/providers/today_provider.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Tarama Sonucu, "Fişi kontrol et" (ScanResult.dc.html): what the AI read,
 /// for the user to check, fix and save. A correct scan saves with one tap.
@@ -87,9 +88,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   /// The payer's first name for the item toggle, or "Ben" when I paid.
   String _ownLabel() {
     final payer = _payerId;
-    if (payer == null) return 'Ben';
+    if (payer == null) return context.l10n.receiptMe;
     final name = chosenGroup(_groups, _groupId)?.memberOf(payer)?.displayName;
-    return name == null ? 'Ödeyen' : name.split(' ').first;
+    return name == null ? context.l10n.ledgerPayer : name.split(' ').first;
   }
 
   /// "Ödeyen: …" tapped: pick the payer, which also picks the group.
@@ -130,8 +131,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       return reason;
     }
     return _groups.isEmpty
-        ? 'Ortak ürünler için bir grup gerekli.'
-        : 'Ortak ürünler için bir grup seç.';
+        ? context.l10n.receiptGroupNeeded
+        : context.l10n.receiptPickGroup;
   }
 
   @override
@@ -201,9 +202,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       _update(_draft!.setShared(index, true));
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Önce grubu seç, sonra kişileri.')),
-        );
+        ..showSnackBar(SnackBar(content: Text(context.l10n.receiptGroupFirst)));
       return;
     }
     final picked = await showMemberPickerSheet(
@@ -228,9 +227,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   void _explainShared() {
     final groups = ref.read(myGroupsProvider);
     final text = groups.isLoading
-        ? 'Gruplar yükleniyor…'
+        ? context.l10n.groupsLoading
         : groups.hasError
-        ? 'Gruplar yüklenemedi.'
+        ? context.l10n.groupsLoadFailed
         : OwnerToggle.noGroupHint;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -243,17 +242,17 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Değişiklikler kaydedilmedi'),
-        content: const Text('Çıkarsan yaptığın düzeltmeler silinir.'),
+        title: Text(dialogContext.l10n.scanUnsavedTitle),
+        content: Text(dialogContext.l10n.scanUnsavedMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(dialogContext.l10n.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Çık'),
+            child: Text(dialogContext.l10n.scanLeave),
           ),
         ],
       ),
@@ -271,7 +270,7 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (date != null && isPastMonth(date, now)) {
       final choice = await showPastMonthDialog(
         context,
-        noun: 'fiş',
+        noun: context.l10n.pastMonthNounReceipt,
         date: date,
         now: now,
       );
@@ -312,8 +311,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       setState(() {
         _saving = false;
         _saveError = switch (groupErrorCode(error)) {
-          'not_a_member' => 'Artık bu grubun üyesi değilsin.',
-          'payer_not_in_group' => 'Ödeyen artık bu grubun üyesi değil.',
+          'not_a_member' => context.l10n.receiptNotMember,
+          'payer_not_in_group' => context.l10n.receiptPayerNotMember,
           _ => saveErrorMessageFor(error),
         };
       });
@@ -322,16 +321,24 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     if (!mounted) return;
     // The app-wide ScaffoldMessenger keeps the SnackBar visible on Home.
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    final amount = group == null
+        ? formatKurus(draft.paidKurus)
+        : l10n.receiptYourShare(
+            formatKurus(
+              myReceiptShare(
+                draft,
+                group,
+                ref.read(authProvider)?.id,
+                payerId: _payerId,
+              ),
+            ),
+          );
     context.go(AppRoutes.home);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Fiş kaydedildi · ${draft.items.length} ürün · '
-            '${group == null ? formatKurus(draft.paidKurus) : 'payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id, payerId: _payerId))}'}',
-          ),
-        ),
+        SnackBar(content: Text(l10n.receiptSaved(draft.items.length, amount))),
       );
   }
 
@@ -379,14 +386,16 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       if (_groups.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         PayerButton(
-                          name: _payerId == null ? 'Sen' : _payerName(),
+                          name: _payerId == null
+                              ? context.l10n.commonYou
+                              : _payerName(),
                           onTap: _pickPayer,
                         ),
                       ],
                       const SizedBox(height: _gap),
                       _CheckBanner(draft: draft),
                       SwitchDocumentButton(
-                        label: 'Fatura mı? Fatura olarak kontrol et',
+                        label: context.l10n.scanSwitchToBill,
                         onTap: () => ref
                             .read(scanControllerProvider.notifier)
                             .switchToBill(draft.toReceipt()),
@@ -394,8 +403,14 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Ürün', style: AppTextStyles.label),
-                          Text('Kime ait?', style: AppTextStyles.label),
+                          Text(
+                            context.l10n.receiptItemHeader,
+                            style: AppTextStyles.label,
+                          ),
+                          Text(
+                            context.l10n.commonWhoseIsIt,
+                            style: AppTextStyles.label,
+                          ),
                         ],
                       ),
                       const SizedBox(height: _gap),
@@ -422,8 +437,8 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
                   saving: _saving,
                   errorText: _saveError ?? _blockReason(draft),
                   label: draft.hasShared || _payerId != null
-                      ? 'Kaydet ve böl'
-                      : 'Kaydet',
+                      ? context.l10n.receiptSaveAndSplit
+                      : context.l10n.commonSave,
                 ),
               ),
             ],
@@ -441,13 +456,13 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
       children: [
         AppIconButton(
           icon: Icons.chevron_left,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           // maybePop: PopScope asks first when there are edits.
           onTap: () => Navigator.of(context).maybePop(),
         ),
         Expanded(
           child: Text(
-            'Fişi kontrol et',
+            context.l10n.receiptCheckTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -477,10 +492,10 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
     );
     // Another payer: their row says so ("Mohammed (ödedi)").
     String label(String name, String id) =>
-        id == _payerId ? '$name (ödedi)' : name;
+        id == _payerId ? context.l10n.receiptPayerPaid(name) : name;
     return PersonTotals(
       rows: [
-        ('Sen', totals[me] ?? 0),
+        (context.l10n.commonYou, totals[me] ?? 0),
         for (final m in members)
           if (m.userId != me)
             (label(m.displayName, m.userId), totals[m.userId] ?? 0),
@@ -491,18 +506,22 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
   /// The payer's full name ("Ödeyen" if they're no longer in the group).
   String _payerName() =>
       chosenGroup(_groups, _groupId)?.memberOf(_payerId)?.displayName ??
-      'Ödeyen';
+      context.l10n.ledgerPayer;
 
   /// The "Kişi…" chip of [item]: one person's first name ("Sen" for me),
   /// or "2 kişi". Null when the item isn't "Kişi…".
   String? _peopleLabel(ScannedItem item) {
     final people = item.sharedWith;
     if (people == null) return null;
-    if (people.length != 1) return '${people.length} kişi';
+    if (people.length != 1) {
+      return context.l10n.receiptPeopleCount(people.length);
+    }
     final id = people.single;
-    if (id == ref.read(authProvider)?.id) return 'Sen';
+    if (id == ref.read(authProvider)?.id) return context.l10n.commonYou;
     final name = chosenGroup(_groups, _groupId)?.memberOf(id)?.displayName;
-    return name == null ? '1 kişi' : name.split(' ').first;
+    return name == null
+        ? context.l10n.receiptPeopleCount(1)
+        : name.split(' ').first;
   }
 
   /// With "Ortak" items: "Hangi grup?" (two or more groups) and the line
@@ -531,8 +550,18 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
           ],
           if (group != null)
             Text(
-              '${group.group.name} · ${group.currentMembers.length} kişi · '
-              'toplam payın ${formatKurus(myReceiptShare(draft, group, ref.read(authProvider)?.id, payerId: _payerId))}',
+              context.l10n.receiptGroupTotalShare(
+                group.group.name,
+                group.currentMembers.length,
+                formatKurus(
+                  myReceiptShare(
+                    draft,
+                    group,
+                    ref.read(authProvider)?.id,
+                    payerId: _payerId,
+                  ),
+                ),
+              ),
               style: AppTextStyles.small,
             ),
           const SizedBox(height: 8),
@@ -540,9 +569,9 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
             controller: _sharedLabel,
             maxLength: _maxSharedLabel,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Ortak kısım adı (isteğe bağlı)',
-              hintText: 'Örn. akşam yemeği',
+            decoration: InputDecoration(
+              labelText: context.l10n.receiptSharedLabel,
+              hintText: context.l10n.receiptSharedLabelHint,
             ),
           ),
         ],
@@ -579,7 +608,10 @@ class _ScanResultScreenState extends ConsumerState<ScanResultScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Center(
-              child: CategoryChip.add(label: 'Ürün ekle', onTap: _addItem),
+              child: CategoryChip.add(
+                label: context.l10n.receiptAddItem,
+                onTap: _addItem,
+              ),
             ),
           ),
         ],
@@ -629,7 +661,7 @@ class _ReceiptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = draft.purchasedAt;
-    final count = '${draft.items.length} ürün';
+    final count = context.l10n.receiptItemCount(draft.items.length);
     final badge = draft.badge;
     return Material(
       color: AppColors.surface,
@@ -675,20 +707,21 @@ class _ReceiptCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.edit_outlined,
                           size: _editIconSize,
                           color: AppColors.textSecondary,
-                          semanticLabel: 'Mağaza ve tarihi düzenle',
+                          semanticLabel: context.l10n.receiptEditInfo,
                         ),
                       ],
                     ),
                     Text(
                       date == null
                           // Task 41: say which date is used instead.
-                          ? 'Tarih okunamadı · bugün '
-                                '(${formatDayMonth(today)}) kullanılacak · '
-                                '$count'
+                          ? context.l10n.receiptDateMissingLine(
+                              formatDayMonth(today),
+                              count,
+                            )
                           : '${formatDate(date)} · $count',
                       style: AppTextStyles.labelRegular.copyWith(
                         color: date == null ? AppColors.warningText : null,
@@ -696,7 +729,7 @@ class _ReceiptCard extends StatelessWidget {
                     ),
                     if (date != null && draft.yearCorrected)
                       Text(
-                        'Yıl düzeltildi (fişte geçen yıl okunmuştu)',
+                        context.l10n.receiptYearFixed,
                         style: AppTextStyles.labelRegular.copyWith(
                           color: AppColors.warningText,
                         ),
@@ -735,7 +768,7 @@ class _CheckBanner extends StatelessWidget {
     final mismatch = draft.mismatchMessage;
     final (text, icon, background, foreground) = switch (draft) {
       _ when draft.totalMissing => (
-        'Fişteki toplam okunamadı. Ürünleri kontrol et.',
+        context.l10n.receiptTotalMissing,
         Icons.warning_amber_rounded,
         AppColors.warningSoft,
         AppColors.warningTextStrong,
@@ -747,7 +780,7 @@ class _CheckBanner extends StatelessWidget {
         AppColors.warningTextStrong,
       ),
       _ => (
-        'AI ürünleri okudu ve kategorilere ayırdı. Kontrol edip düzelt.',
+        context.l10n.receiptAiRead,
         Icons.auto_awesome_outlined,
         AppColors.primarySoft,
         AppColors.primaryDark,
@@ -805,8 +838,8 @@ class _ItemRow extends StatelessWidget {
   final VoidCallback onSharedDisabledTap;
 
   static String? _warningText(ScanWarning? warning) => switch (warning) {
-    ScanWarning.priceMissing => 'Fiyat okunamadı',
-    ScanWarning.quantityMismatch => 'Miktar ile fiyat tutmuyor',
+    ScanWarning.priceMissing => currentL10n.receiptPriceMissing,
+    ScanWarning.quantityMismatch => currentL10n.receiptQuantityMismatch,
     _ => null,
   };
 
@@ -890,11 +923,15 @@ class _SplitSummary extends StatelessWidget {
         children: [
           // Flexible: long amounts or a large font wrap instead of
           // overflowing.
-          Flexible(child: Text.rich(part('Benim payım', split.mineKurus))),
+          Flexible(
+            child: Text.rich(
+              part(context.l10n.receiptMyShare, split.mineKurus),
+            ),
+          ),
           const SizedBox(width: 12),
           Flexible(
             child: Text.rich(
-              part('Ortak', split.sharedKurus),
+              part(context.l10n.historyFilterShared, split.sharedKurus),
               textAlign: TextAlign.end,
             ),
           ),

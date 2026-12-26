@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// The compact "Ben | Ortak | Kişi…" switch on each Tarama Sonucu row
 /// (ScanResult.dc.html): the selected side is filled, dark for "Ben",
@@ -19,12 +20,13 @@ class MiniOwnerToggle extends StatelessWidget {
     required this.onDisabledTap,
     this.peopleLabel,
     this.onPeople,
-    this.ownLabel = 'Ben',
+    this.ownLabel,
   });
 
   /// The first segment: "Ben", or the payer's name when another member
   /// paid (task 44: the item is the payer's own).
-  final String ownLabel;
+  /// Null: "Ben".
+  final String? ownLabel;
 
   /// The item is "Ortak" or "Kişi…".
   final bool shared;
@@ -61,20 +63,20 @@ class MiniOwnerToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _segment(
-            ownLabel,
+            ownLabel ?? context.l10n.receiptMe,
             selected: !shared,
             fill: AppColors.textPrimary,
             onTap: onChanged == null ? null : () => onChanged(false),
           ),
           _segment(
-            'Ortak',
+            context.l10n.historyFilterShared,
             selected: shared && peopleLabel == null,
             fill: AppColors.primary,
             enabled: onChanged != null,
             onTap: onChanged == null ? onDisabledTap : () => onChanged(true),
           ),
           _segment(
-            peopleLabel ?? 'Kişi…',
+            peopleLabel ?? context.l10n.receiptPeoplePick,
             selected: peopleLabel != null,
             fill: AppColors.primaryDark,
             enabled: onChanged != null,

@@ -16,6 +16,7 @@ import '../../data/approval.dart';
 import '../../data/group.dart';
 import '../../data/groups_repository.dart';
 import '../../providers/groups_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Task 44b, at the top of Ortak Ev: "Onay bekleyenler" (Onayla / Reddet)
 /// and "Reddedilenler" (what I entered and someone rejected: Tekrar gönder
@@ -48,7 +49,10 @@ class ApprovalsSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (waiting.isNotEmpty) ...[
-          Text('Onay bekleyenler', style: AppTextStyles.sectionTitleSmall),
+          Text(
+            context.l10n.approvalsWaiting,
+            style: AppTextStyles.sectionTitleSmall,
+          ),
           for (final item in waiting) ...[
             const SizedBox(height: _gap),
             _ApprovalCard(
@@ -60,7 +64,10 @@ class ApprovalsSection extends ConsumerWidget {
           const SizedBox(height: 18),
         ],
         if (rejected.isNotEmpty) ...[
-          Text('Reddedilenler', style: AppTextStyles.sectionTitleSmall),
+          Text(
+            context.l10n.approvalsRejected,
+            style: AppTextStyles.sectionTitleSmall,
+          ),
           for (final item in rejected) ...[
             const SizedBox(height: _gap),
             _ApprovalCard(
@@ -81,7 +88,7 @@ class ApprovalsSection extends ConsumerWidget {
       final name = g.memberOf(item.otherId)?.displayName;
       if (name != null) return name;
     }
-    return 'Bir üye';
+    return currentL10n.approvalsSomeMember;
   }
 }
 
@@ -111,7 +118,7 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
 
   String get _label {
     final label = _item.label.trim();
-    return label.isEmpty ? 'Elle eklenen satır' : label;
+    return label.isEmpty ? context.l10n.ledgerManualLine : label;
   }
 
   /// What the part means for me.
@@ -119,14 +126,17 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
     final amount = formatKurus(_item.amountKurus);
     if (_item.isRejectedOutgoing) {
       return _item.kind == ApprovalKind.expense && !_item.iOwe
-          ? '${widget.name.split(' ').first}: $amount'
+          ? context.l10n.approvalNameAmount(
+              widget.name.split(' ').first,
+              amount,
+            )
           : amount;
     }
     return switch ((_item.kind, _item.iOwe)) {
-      (ApprovalKind.expense, true) => 'Payın $amount',
-      (ApprovalKind.expense, false) => 'Ödeyen sen · $amount',
-      (ApprovalKind.ledger, true) => 'Borcun $amount',
-      (ApprovalKind.ledger, false) => 'Sana borçlu $amount',
+      (ApprovalKind.expense, true) => context.l10n.expenseYourShare(amount),
+      (ApprovalKind.expense, false) => context.l10n.approvalYouPaid(amount),
+      (ApprovalKind.ledger, true) => context.l10n.approvalYouOwe(amount),
+      (ApprovalKind.ledger, false) => context.l10n.approvalOwesYou(amount),
     };
   }
 
@@ -202,8 +212,8 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
             children: [
               Text(
                 rejected
-                    ? '${widget.name} reddetti · $_label'
-                    : '${widget.name} ekledi · $_label',
+                    ? context.l10n.approvalRejectedBy(widget.name, _label)
+                    : context.l10n.approvalAddedBy(widget.name, _label),
                 style: AppTextStyles.bodyStrong,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -219,7 +229,10 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
               ),
               if (rejected && reason != null && reason.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text('Neden: $reason', style: AppTextStyles.small),
+                Text(
+                  context.l10n.approvalReason(reason),
+                  style: AppTextStyles.small,
+                ),
               ],
               const SizedBox(height: 8),
               // Wrap: long button texts move to a second line on a narrow
@@ -244,20 +257,23 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
         TextButton(
           onPressed: _busy ? null : _reject,
           style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: const Text('Reddet'),
+          child: Text(context.l10n.approvalReject),
         ),
         FilledButton(
           onPressed: _busy
               ? null
               : () => _run(() => respondToApproval(ref, _item, approve: true)),
-          child: const Text('Onayla'),
+          child: Text(context.l10n.approvalApprove),
         ),
       ];
     }
     if (_item.kind == ApprovalKind.ledger) {
       // Edit (sends it again) or delete it in the Hesap defteri.
       return [
-        TextButton(onPressed: _open, child: const Text('Defterde düzenle')),
+        TextButton(
+          onPressed: _open,
+          child: Text(context.l10n.approvalEditInLedger),
+        ),
       ];
     }
     final isBill = _item.billId != null;
@@ -265,13 +281,15 @@ class _ApprovalCardState extends ConsumerState<_ApprovalCard> {
       TextButton(
         onPressed: _busy ? null : (isBill ? _undoBill : _delete),
         style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-        child: Text(isBill ? 'Ödemeyi geri al' : 'Sil'),
+        child: Text(
+          isBill ? context.l10n.billUndoPayment : context.l10n.commonDelete,
+        ),
       ),
       FilledButton(
         onPressed: _busy
             ? null
             : () => _run(() => resubmitRejectedExpense(ref, _item)),
-        child: const Text('Tekrar gönder'),
+        child: Text(context.l10n.approvalResend),
       ),
     ];
   }
@@ -315,22 +333,22 @@ class _RejectSheetState extends State<_RejectSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Reddet', style: AppTextStyles.sectionTitle),
+          Text(context.l10n.approvalReject, style: AppTextStyles.sectionTitle),
           const SizedBox(height: 4),
-          Text('Ekleyen kişi nedenini görür.', style: AppTextStyles.small),
+          Text(context.l10n.approvalRejectInfo, style: AppTextStyles.small),
           const SizedBox(height: 12),
           TextField(
             controller: _reason,
             maxLength: _maxReason,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Neden (isteğe bağlı)',
-              hintText: 'Örn. tutar yanlış',
+            decoration: InputDecoration(
+              labelText: context.l10n.approvalReasonLabel,
+              hintText: context.l10n.approvalReasonHint,
             ),
           ),
           const SizedBox(height: 12),
           SaveButton(
-            label: 'Reddet',
+            label: context.l10n.approvalReject,
             saving: false,
             onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
           ),

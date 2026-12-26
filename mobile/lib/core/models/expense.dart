@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'bill_type.dart';
 import 'expense_category.dart';
 import 'receipt_category_parts.dart';
@@ -6,16 +7,23 @@ export 'receipt_category_parts.dart' show CategoryItem;
 
 /// Where an expense came from.
 enum ExpenseSource {
-  receipt('Fişten okundu', 'Fiş'),
-  bank("Banka SMS'i", 'Banka'),
-  manual('Elle eklendi', 'Elle');
+  receipt,
+  bank,
+  manual;
 
-  const ExpenseSource(this.label, this.shortLabel);
-
-  final String label;
+  /// "Fişten okundu", in the app's language (task 51).
+  String get label => switch (this) {
+    receipt => currentL10n.sourceReceipt,
+    bank => currentL10n.sourceBank,
+    manual => currentL10n.sourceManual,
+  };
 
   /// Compact form used in History subtitles.
-  final String shortLabel;
+  String get shortLabel => switch (this) {
+    receipt => currentL10n.sourceReceiptShort,
+    bank => currentL10n.sourceBankShort,
+    manual => currentL10n.sourceManualShort,
+  };
 }
 
 /// "Bu gider kime ait?"

@@ -7,6 +7,7 @@ import '../../../../core/widgets/icon_tile.dart';
 import '../../data/month_report.dart';
 import 'change_chip.dart';
 import 'report_card.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Kategoriler": each category's amount, its share of the month and the
 /// change against last month.
@@ -21,7 +22,7 @@ class CategoryChangeList extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Kategoriler', style: AppTextStyles.bodyBold),
+          Text(context.l10n.profileCategories, style: AppTextStyles.bodyBold),
           for (final (i, line) in lines.indexed) ...[
             if (i > 0) const Divider(height: 1, color: AppColors.divider),
             _CategoryRow(line: line),
@@ -51,7 +52,7 @@ class _CategoryRow extends StatelessWidget {
               children: [
                 Text(line.category.label, style: AppTextStyles.bodyStrong),
                 Text(
-                  '%${line.percentOfMonth} · bu ay',
+                  context.l10n.reportPercentThisMonth('${line.percentOfMonth}'),
                   style: AppTextStyles.small,
                 ),
               ],

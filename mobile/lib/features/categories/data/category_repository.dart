@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/models/expense_category.dart';
 import '../../../core/utils/debug_log.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The signed-in user's custom categories (task 39). The app uses
 /// [SupabaseCategoryRepository]; tests use a fake. Methods throw on error.
@@ -92,5 +93,5 @@ class SupabaseCategoryRepository implements CategoryRepository {
 /// Message for a failed category save: a taken name has its own text.
 String categorySaveErrorFor(Object error) =>
     error.toString().contains('category_name_taken')
-    ? 'Bu isimde bir kategori zaten var.'
+    ? currentL10n.categoryNameTaken
     : saveErrorMessageFor(error);

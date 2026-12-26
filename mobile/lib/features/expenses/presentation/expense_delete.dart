@@ -11,6 +11,7 @@ import '../providers/expenses_provider.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/action_snack_bar.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The confirm dialog's title and text for deleting [expense].
 /// [otherReceiptSide]: its receipt also has the other side (Ben + Ortak).
@@ -20,24 +21,24 @@ import '../../../core/widgets/action_snack_bar.dart';
 }) {
   if (expense.groupId != null) {
     return (
-      title: 'Ortak gider silinsin mi?',
-      message: 'Grup bakiyeleri değişecek.',
+      title: currentL10n.deleteSharedTitle,
+      message: currentL10n.deleteSharedMessage,
     );
   }
   if (expense.receiptId != null) {
     return otherReceiptSide
         ? (
-            title: 'Gider silinsin mi?',
-            message: 'Sadece senin kısmın silinir; ortak kısım grupta kalır.',
+            title: currentL10n.deleteExpenseTitle,
+            message: currentL10n.deleteOwnSideMessage,
           )
         : (
-            title: 'Fiş silinsin mi?',
-            message: 'Fiş, ürünleri ve fotoğrafı silinir.',
+            title: currentL10n.deleteReceiptTitle,
+            message: currentL10n.deleteReceiptMessage,
           );
   }
   return (
-    title: 'Gider silinsin mi?',
-    message: '"${expense.title}" silinecek.',
+    title: currentL10n.deleteExpenseTitle,
+    message: currentL10n.deleteNamedMessage(expense.title),
   );
 }
 
@@ -45,13 +46,12 @@ import '../../../core/widgets/action_snack_bar.dart';
 String deleteErrorMessage(Object error) {
   final code = error is PostgrestException ? error.message.trim() : null;
   return switch (code) {
-    'not_expense_payer' => 'Sadece ödeyen silebilir.',
+    'not_expense_payer' => currentL10n.deleteOnlyPayer,
     'bill_expense_use_undo' => billExpenseInfo,
     'recurring_expense_cannot_delete' => recurringExpenseInfo,
-    'expense_not_found' => 'Bu gider artık yok.',
-    'not_a_member' => 'Artık bu grubun üyesi değilsin.',
-    _ =>
-      isNetworkError(error) ? networkErrorMessage : 'Silinemedi. Tekrar dene.',
+    'expense_not_found' => currentL10n.deleteGone,
+    'not_a_member' => currentL10n.groupNotMember,
+    _ => isNetworkError(error) ? networkErrorMessage : currentL10n.deleteFailed,
   };
 }
 
@@ -74,7 +74,7 @@ Future<bool> confirmAndDeleteExpense(
     context,
     title: text.title,
     message: text.message,
-    action: 'Sil',
+    action: context.l10n.commonDelete,
     danger: true,
   );
   if (!confirmed || !context.mounted) return false;
@@ -95,14 +95,14 @@ Future<bool> confirmAndDeleteExpense(
     return false;
   }
   if (!canUndoDelete(expense)) {
-    show(const SnackBar(content: Text('Silindi')));
+    show(SnackBar(content: Text(currentL10n.deleted)));
     return true;
   }
   showActionSnackBar(
     messenger: messenger,
     router: router,
-    message: 'Silindi',
-    actionLabel: 'Geri al',
+    message: currentL10n.deleted,
+    actionLabel: currentL10n.commonUndo,
     onAction: () async {
       try {
         await container.read(expensesProvider.notifier).restore(expense);

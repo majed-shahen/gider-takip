@@ -16,6 +16,7 @@ import '../../../categories/providers/categories_providers.dart';
 import '../../data/budget_limit.dart';
 import '../../data/budget_repository.dart';
 import '../../providers/budget_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Max length of a limit's name (the budgets.name check, 0020).
 const limitNameMaxLength = 40;
@@ -157,13 +158,13 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
         children: [
           Text(
             _isEditing
-                ? '${widget.existing!.displayName} limiti'
-                : 'Yeni limit',
+                ? context.l10n.budgetLimitTitle(widget.existing!.displayName)
+                : context.l10n.budgetNewLimit,
             style: AppTextStyles.sectionTitle,
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Kategoriler',
+            label: context.l10n.profileCategories,
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -178,7 +179,10 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
                         ? () => setState(() => _takenTapped = c)
                         : () => _toggle(c),
                   ),
-                CategoryChip.add(label: '+ Yeni', onTap: _createCategory),
+                CategoryChip.add(
+                  label: context.l10n.categoryNewShort,
+                  onTap: _createCategory,
+                ),
               ],
             ),
           ),
@@ -190,7 +194,7 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
             ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledSection(
-            label: 'Ad (isteğe bağlı)',
+            label: context.l10n.budgetNameOptional,
             gap: 6,
             child: TextField(
               controller: _name,
@@ -200,7 +204,7 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
               ],
               decoration: InputDecoration(
                 hintText: _selected.isEmpty
-                    ? 'Örn. Mutfak'
+                    ? context.l10n.budgetNameHint
                     : autoLimitName(sortCategories(_selected)),
               ),
             ),
@@ -224,7 +228,7 @@ class _LimitSheetState extends ConsumerState<_LimitSheet> {
                 foregroundColor: AppColors.danger,
                 textStyle: AppTextStyles.bodyStrong,
               ),
-              child: const Text('Limiti sil'),
+              child: Text(context.l10n.budgetDeleteLimit),
             ),
           ],
         ],
@@ -251,7 +255,10 @@ class _TakenHint extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            '${category.label} zaten "${other.displayName}" limitinde',
+            context.l10n.budgetCategoryInOther(
+              category.label,
+              other.displayName,
+            ),
             style: AppTextStyles.small,
           ),
         ),
@@ -263,7 +270,7 @@ class _TakenHint extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          child: const Text('Aç'),
+          child: Text(context.l10n.budgetEnable),
         ),
       ],
     );

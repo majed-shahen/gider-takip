@@ -22,6 +22,7 @@ import '../../../groups/providers/groups_providers.dart';
 import '../../data/bill.dart';
 import '../../providers/bills_providers.dart';
 import 'day_of_month_picker.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "+" on Faturalar: add a bill or a recurring monthly expense.
 Future<void> showAddBillSheet(BuildContext context) {
@@ -60,8 +61,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
   String? _payerId;
 
   /// A shared recurring item can only be created by the group owner (0012).
-  static const _ownerOnlyHint =
-      'Ortak tekrarlanan gideri yalnızca grup kurucusu ekleyebilir.';
+  static String get _ownerOnlyHint => currentL10n.billOnlyOwnerRecurring;
 
   String? get _myId => ref.read(authProvider)?.id;
 
@@ -197,12 +197,12 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Yeni ekle', style: AppTextStyles.sectionTitle),
-          const SizedBox(height: 16),
+          Text(context.l10n.billAddNew, style: AppTextStyles.sectionTitle),
+          SizedBox(height: 16),
           SegmentedToggle<_Kind>(
-            options: const [
-              (_Kind.bill, 'Fatura'),
-              (_Kind.recurring, 'Tekrarlanan gider'),
+            options: [
+              (_Kind.bill, context.l10n.entryBill),
+              (_Kind.recurring, context.l10n.billRecurringExpense),
             ],
             selected: _kind,
             onChanged: (kind) => setState(() => _kind = kind),
@@ -213,12 +213,14 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
             const SizedBox(height: AppSpacing.sectionGap),
           ] else ...[
             LabeledSection(
-              label: 'Başlık',
+              label: context.l10n.expenseTitleLabel,
               gap: 6,
               child: TextField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Örn. Ev kirası'),
+                decoration: InputDecoration(
+                  hintText: context.l10n.billTitleHint,
+                ),
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -230,7 +232,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           const SizedBox(height: AppSpacing.sectionGap),
           if (_kind == _Kind.bill)
             LabeledSection(
-              label: 'Son ödeme tarihi',
+              label: context.l10n.billDueDate,
               gap: 6,
               child: TextField(
                 controller: _dueDateController,
@@ -270,7 +272,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OwnerToggle(
-          label: 'Kime ait?',
+          label: context.l10n.commonWhoseIsIt,
           // A personal item when no group is allowed (e.g. switched to
           // "Her ay tekrarlanan" without owning a group).
           selected: _isShared ? _owner : ExpenseOwner.me,
@@ -280,7 +282,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           hint: groupsState.isLoading
               ? null
               : groupsState.hasError
-              ? 'Gruplar yüklenemedi.'
+              ? context.l10n.groupsLoadFailed
               : _allGroups.isEmpty
               ? OwnerToggle.noGroupHint
               : _ownerOnlyHint,
@@ -296,8 +298,10 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
         if (_isShared && group != null && forBill) ...[
           const SizedBox(height: 8),
           Text(
-            '${group.group.name} · ${group.currentMembers.length} kişi · '
-            'ödendiğinde eşit bölünür',
+            context.l10n.billSplitWhenPaid(
+              group.group.name,
+              group.currentMembers.length,
+            ),
             style: AppTextStyles.small,
           ),
         ],
@@ -311,9 +315,11 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${group.group.name} · ${group.currentMembers.length} kişi · '
-            '${payerLabel(group, payerOrMe(group, _payerId, myId), myId)}, '
-            'eşit bölünür',
+            context.l10n.billSplitPayer(
+              group.group.name,
+              group.currentMembers.length,
+              payerLabel(group, payerOrMe(group, _payerId, myId), myId) ?? '',
+            ),
             style: AppTextStyles.small,
           ),
         ],
@@ -323,7 +329,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   Widget _buildTypeChips() {
     return LabeledSection(
-      label: 'Tür',
+      label: context.l10n.billType,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -341,7 +347,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
 
   Widget _buildCategoryChips() {
     return LabeledSection(
-      label: 'Kategori',
+      label: context.l10n.commonCategory,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
