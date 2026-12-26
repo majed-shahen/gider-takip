@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/l10n/app_language.dart';
 import 'package:mobile/features/bank/background/bank_sms_background.dart';
 import 'package:mobile/features/bank/data/sms_parser.dart';
 
@@ -65,6 +66,17 @@ void main() {
     expect(
       (text.title, text.body),
       ('Yeni banka harcaması', 'Kent Kart Isletme ₺105'),
+    );
+  });
+
+  test('in English: English text, the amount still read as Turkish', () {
+    appLanguage = AppLanguage.en;
+    addTearDown(() => appLanguage = AppLanguage.tr);
+    final parsed = parseBankSms(ziraatOtp, sender: 'ZIRAAT') as BankPurchase;
+    final text = bankNotificationText(parsed);
+    expect(
+      (text.title, text.body),
+      ('New bank expense', 'Kent Kart Isletme ₺105'),
     );
   });
 

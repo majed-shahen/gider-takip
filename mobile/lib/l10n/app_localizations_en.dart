@@ -2452,4 +2452,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String receiptYourShare(String amount) {
     return 'your share $amount';
   }
+
+  @override
+  String get reminderBillTitle => 'Bill reminder';
+
+  @override
+  String get reminderRecurringTitle => 'Payment reminder';
+
+  @override
+  String reminderBillToday(String title, String amount) {
+    return '$title is due today — $amount';
+  }
+
+  @override
+  String reminderBillInDays(String title, int days, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$title is due in $days days — $amount',
+      one: '$title is due in 1 day — $amount',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get channelReminders => 'Bill reminders';
+
+  @override
+  String get channelRemindersInfo => 'Due-date and rent reminders';
+
+  @override
+  String get channelBankInfo =>
+      'Bank expenses that arrive while the app is closed';
+
+  @override
+  String get channelApprovals => 'Awaiting approval';
+
+  @override
+  String get channelApprovalsInfo => 'Items your roommates added for you';
+
+  @override
+  String approvalsNotifyTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items await your approval',
+      one: '1 item awaits your approval',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get approvalsNotifyBody => 'Approve or reject it in the Shared tab.';
+
+  @override
+  String get bankNotifyTitle => 'New bank expense';
+
+  @override
+  String bankNotifyBody(String merchant, String amount) {
+    return '$merchant $amount';
+  }
 }

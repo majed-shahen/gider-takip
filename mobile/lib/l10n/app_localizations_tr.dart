@@ -2298,4 +2298,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String receiptYourShare(String amount) {
     return 'payın $amount';
   }
+
+  @override
+  String get reminderBillTitle => 'Fatura hatırlatması';
+
+  @override
+  String get reminderRecurringTitle => 'Ödeme hatırlatması';
+
+  @override
+  String reminderBillToday(String title, String amount) {
+    return '$title bugün son gün — $amount';
+  }
+
+  @override
+  String reminderBillInDays(String title, int days, String amount) {
+    return '$title $days gün sonra — $amount';
+  }
+
+  @override
+  String get channelReminders => 'Fatura hatırlatmaları';
+
+  @override
+  String get channelRemindersInfo => 'Son ödeme günü ve kira hatırlatmaları';
+
+  @override
+  String get channelBankInfo => 'Uygulama kapalıyken gelen banka harcamaları';
+
+  @override
+  String get channelApprovals => 'Onay bekleyenler';
+
+  @override
+  String get channelApprovalsInfo =>
+      'Ev arkadaşlarının senin için eklediği kayıtlar';
+
+  @override
+  String approvalsNotifyTitle(int count) {
+    return 'Onay bekleyen $count kayıt var';
+  }
+
+  @override
+  String get approvalsNotifyBody => 'Ortak Ev\'de onayla ya da reddet.';
+
+  @override
+  String get bankNotifyTitle => 'Yeni banka harcaması';
+
+  @override
+  String bankNotifyBody(String merchant, String amount) {
+    return '$merchant $amount';
+  }
 }

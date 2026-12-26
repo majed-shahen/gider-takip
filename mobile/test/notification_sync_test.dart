@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/core/l10n/app_language.dart';
 import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/features/auth/providers/auth_provider.dart';
@@ -9,6 +10,7 @@ import 'package:mobile/features/bills/data/bill.dart';
 import 'package:mobile/features/bills/providers/bills_providers.dart';
 import 'package:mobile/features/groups/providers/groups_providers.dart';
 import 'package:mobile/features/notifications/providers/notification_providers.dart';
+import 'package:mobile/features/profile/providers/language_provider.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
 
 import 'helpers/fake_backend.dart';
@@ -97,6 +99,25 @@ void main() {
       'Elektrik faturası bugün son gün — ₺300',
       'Su faturası bugün son gün — ₺210 (Kuzeykent Evi)',
       'Kira yarın — ₺8.000',
+    ]);
+  });
+
+  testWidgets('a new language plans the reminders again in it', (tester) async {
+    addTearDown(() => appLanguage = AppLanguage.tr);
+    final backend = backendWithData();
+    await tester.runAsync(() async {
+      final container = await start(backend);
+      await container.read(appLanguageProvider.notifier).choose(AppLanguage.en);
+      await settle(container);
+    });
+
+    expect(backend.notifications.scheduledBodies, [
+      'Kira tomorrow — ₺8,000',
+      'Electricity bill is due in 3 days — ₺300',
+      'Water bill is due in 3 days — ₺210 (Kuzeykent Evi)',
+      'Electricity bill is due today — ₺300',
+      'Water bill is due today — ₺210 (Kuzeykent Evi)',
+      'Kira tomorrow — ₺8,000',
     ]);
   });
 

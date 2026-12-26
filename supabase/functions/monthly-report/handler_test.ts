@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { handle, type ReportDb } from "./handler.ts";
-import type { Insight, ReportInput } from "./report.ts";
+import type { Insight, Language, ReportInput } from "./report.ts";
 import { ModelError, type ModelReport } from "./schema.ts";
 
 const NOW = new Date("2026-12-12T09:00:00Z");
@@ -42,12 +42,14 @@ function fakeDb(
 
 function fakeModel(...answers: Array<ModelReport | Error>) {
   const seen: ReportInput[] = [];
-  const generate = (input: ReportInput) => {
+  const languages: Language[] = [];
+  const generate = (input: ReportInput, language: Language) => {
     seen.push(input);
+    languages.push(language);
     const next = answers.shift() ?? new ModelError("model_failed", "no_more");
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   };
-  return { generate, seen };
+  return { generate, seen, languages };
 }
 
 const GOOD: ModelReport = {
@@ -85,6 +87,29 @@ Deno.test("a report is generated, checked and saved", async () => {
   assertEquals(calls.claims, 1);
   assertEquals(calls.saved?.length, 2);
   assertEquals(model.seen[0].total_tl, 2500);
+});
+
+Deno.test("language: \"en\" reaches the model with English labels; else Turkish", async () => {
+  const en = fakeModel({
+    insights: [
+      { kind: "trend", title: "Total.", text: "You spent ₺2,500 this month." },
+      { kind: "saving", title: "Groceries went down.", text: "Groceries fell by ₺500, 17% less." },
+    ],
+  });
+  const { status, body } = await call(
+    post({ month: "2026-11-01", language: "en" }),
+    fakeDb().db,
+    en.generate,
+  );
+  assertEquals(status, 200);
+  assertEquals(body.insights[0].text, "You spent ₺2,500 this month.");
+  assertEquals(en.languages, ["en"]);
+  assertEquals(en.seen[0].categories[0].category, "Groceries");
+
+  const other = fakeModel(GOOD);
+  await call(post({ month: "2026-11-01", language: "de" }), fakeDb().db, other.generate);
+  assertEquals(other.languages, ["tr"]);
+  assertEquals(other.seen[0].categories[0].category, "Market");
 });
 
 Deno.test("daily limit: 429 and the model is not called", async () => {

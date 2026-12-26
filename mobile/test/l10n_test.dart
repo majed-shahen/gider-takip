@@ -9,6 +9,7 @@ import 'package:mobile/core/utils/date_format.dart';
 import 'package:mobile/core/utils/turkish_amount.dart';
 import 'package:mobile/core/widgets/amount_input_card.dart';
 import 'package:mobile/features/bank/data/sms_parser.dart';
+import 'package:mobile/features/report/data/report_repository.dart';
 import 'package:mobile/core/utils/money_format.dart';
 import 'package:mobile/core/widgets/user_avatar.dart';
 
@@ -155,6 +156,15 @@ void main() {
       // Shown in English.
       expect(formatKurus(p.amountKurus), '₺1,234.56');
     });
+  });
+
+  test('the AI report is asked for in the app language', () {
+    expect(reportRequestBody(DateTime(2026, 11)), {
+      'month': '2026-11-01',
+      'language': 'tr',
+    });
+    appLanguage = AppLanguage.en;
+    expect(reportRequestBody(DateTime(2026, 11))['language'], 'en');
   });
 
   group('English smoke tests', () {

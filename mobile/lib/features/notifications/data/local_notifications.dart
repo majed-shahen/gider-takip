@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/router/app_routes.dart';
 import 'notification_ids.dart';
 import 'reminder_planner.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The notification permission on this phone (Android 13+ asks for it).
 enum NotificationPermission { granted, denied, permanentlyDenied, unsupported }
@@ -116,33 +117,35 @@ class PhoneNotifications implements LocalNotifications {
 
   bool get _supported => Platform.isAndroid;
 
-  static const _reminders = NotificationDetails(
+  // Getters: the channel names follow the language (Android renames a
+  // channel when the app posts to it again with a new name).
+  static NotificationDetails get _reminders => NotificationDetails(
     android: AndroidNotificationDetails(
       'bill_reminders',
-      'Fatura hatırlatmaları',
-      channelDescription: 'Son ödeme günü ve kira hatırlatmaları',
+      currentL10n.channelReminders,
+      channelDescription: currentL10n.channelRemindersInfo,
       importance: Importance.high,
       priority: Priority.high,
       visibility: NotificationVisibility.private,
     ),
   );
 
-  static const _bank = NotificationDetails(
+  static NotificationDetails get _bank => NotificationDetails(
     android: AndroidNotificationDetails(
       'bank_sms',
-      'Banka harcamaları',
-      channelDescription: 'Uygulama kapalıyken gelen banka harcamaları',
+      currentL10n.bankTitle,
+      channelDescription: currentL10n.channelBankInfo,
       importance: Importance.high,
       priority: Priority.high,
       visibility: NotificationVisibility.private,
     ),
   );
 
-  static const _approvals = NotificationDetails(
+  static NotificationDetails get _approvals => NotificationDetails(
     android: AndroidNotificationDetails(
       'approvals',
-      'Onay bekleyenler',
-      channelDescription: 'Ev arkadaşlarının senin için eklediği kayıtlar',
+      currentL10n.channelApprovals,
+      channelDescription: currentL10n.channelApprovalsInfo,
       importance: Importance.high,
       priority: Priority.high,
       visibility: NotificationVisibility.private,
@@ -246,8 +249,8 @@ class PhoneNotifications implements LocalNotifications {
     await _ensureInit();
     await _plugin.show(
       id: approvalsNotificationId,
-      title: 'Onay bekleyen $count kayıt var',
-      body: 'Ortak Ev\'de onayla ya da reddet.',
+      title: currentL10n.approvalsNotifyTitle(count),
+      body: currentL10n.approvalsNotifyBody,
       notificationDetails: _approvals,
       payload: approvalsPayload,
     );

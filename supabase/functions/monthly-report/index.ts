@@ -1,5 +1,5 @@
 // monthly-report: the "AI yorumları" on Rapor (task 33). Reads the caller's
-// numbers for one month, asks Gemini for 2–4 short Turkish cards and saves
+// numbers for one month, asks Gemini for 2–4 short cards in the app's language (Turkish or English) and saves
 // them in ai_insights (save_ai_report, 0016). At most 3 per user per day
 // (claim_ai_report_run). Request / answer: see handler.ts.
 //
@@ -15,7 +15,7 @@ Deno.serve((request) => {
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   return handle(request, {
     connect,
-    generate: apiKey ? (input) => writeReport(apiKey, input) : null,
+    generate: apiKey ? (input, language) => writeReport(apiKey, input, language) : null,
     now: () => new Date(),
   });
 });

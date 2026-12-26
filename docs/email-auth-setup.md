@@ -88,7 +88,7 @@ Go to **Authentication → Sign In / Providers → Email**:
 
 Click Save.
 
-## 3. Email templates (Turkish, code only)
+## 3. Email templates (Turkish + English, code only)
 Go to **Authentication → Emails → Templates**. Change only these two templates:
 
 - **Confirm signup** (used by sign-up and "Kodu tekrar gönder")
@@ -97,8 +97,14 @@ Go to **Authentication → Emails → Templates**. Change only these two templat
 Use only `{{ .Token }}`. Don't use `{{ .ConfirmationURL }}`: then there is no link at all,
 and a code can't be "clicked" by link scanners.
 
+**Two languages in one email (task 51c).** The app is in Turkish or English, but Supabase sends
+the same template to everyone, and at sign-up there is no profile language yet. So each email
+has the Turkish text first and a short English line under it, with one code in the middle.
+The subject has both too. Only the texts are new; the code, its length and the 15 minutes
+are unchanged.
+
 ### Confirm signup
-**Subject:** `Payım doğrulama kodun: {{ .Token }}`
+**Subject:** `Payım doğrulama kodun / Your verification code: {{ .Token }}`
 
 **Body (HTML):**
 ```html
@@ -106,8 +112,11 @@ and a code can't be "clicked" by link scanners.
   <div style="max-width:440px;margin:0 auto;background:#FFFFFF;border-radius:16px;padding:32px 28px">
     <div style="font-size:24px;font-weight:700;color:#0E7A5F;margin-bottom:24px">Payım</div>
     <div style="font-size:18px;font-weight:600;color:#12201B;margin-bottom:8px">E-postanı doğrula</div>
-    <div style="font-size:15px;line-height:22px;color:#5B6B65;margin-bottom:24px">
+    <div style="font-size:15px;line-height:22px;color:#5B6B65;margin-bottom:4px">
       Hesabını açmak için bu kodu uygulamaya gir:
+    </div>
+    <div style="font-size:13px;line-height:20px;color:#8A9893;margin-bottom:24px">
+      Verify your email: enter this code in the app to open your account.
     </div>
     <div style="font-size:32px;font-weight:700;letter-spacing:8px;color:#0A5C47;background:#E3F2EC;border-radius:12px;padding:16px;text-align:center">
       {{ .Token }}
@@ -115,16 +124,40 @@ and a code can't be "clicked" by link scanners.
     <div style="font-size:13px;line-height:20px;color:#5B6B65;margin-top:24px">
       Kod 15 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.
     </div>
+    <div style="font-size:13px;line-height:20px;color:#8A9893;margin-top:8px">
+      The code is valid for 15 minutes. If you didn't ask for it, you can ignore this email.
+    </div>
   </div>
 </div>
 ```
 
 ### Reset password
-**Subject:** `Payım şifre sıfırlama kodun: {{ .Token }}`
+**Subject:** `Payım şifre sıfırlama kodun / Your password reset code: {{ .Token }}`
 
-**Body (HTML):** the same as above, with these two text changes:
-- the heading `E-postanı doğrula` → `Şifreni sıfırla`
-- `Hesabını açmak için bu kodu uygulamaya gir:` → `Yeni şifre belirlemek için bu kodu uygulamaya gir:`
+**Body (HTML):**
+```html
+<div style="font-family:Inter,Arial,sans-serif;background:#F6F7F5;padding:32px 16px">
+  <div style="max-width:440px;margin:0 auto;background:#FFFFFF;border-radius:16px;padding:32px 28px">
+    <div style="font-size:24px;font-weight:700;color:#0E7A5F;margin-bottom:24px">Payım</div>
+    <div style="font-size:18px;font-weight:600;color:#12201B;margin-bottom:8px">Şifreni sıfırla</div>
+    <div style="font-size:15px;line-height:22px;color:#5B6B65;margin-bottom:4px">
+      Yeni şifre belirlemek için bu kodu uygulamaya gir:
+    </div>
+    <div style="font-size:13px;line-height:20px;color:#8A9893;margin-bottom:24px">
+      Reset your password: enter this code in the app to set a new password.
+    </div>
+    <div style="font-size:32px;font-weight:700;letter-spacing:8px;color:#0A5C47;background:#E3F2EC;border-radius:12px;padding:16px;text-align:center">
+      {{ .Token }}
+    </div>
+    <div style="font-size:13px;line-height:20px;color:#5B6B65;margin-top:24px">
+      Kod 15 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.
+    </div>
+    <div style="font-size:13px;line-height:20px;color:#8A9893;margin-top:8px">
+      The code is valid for 15 minutes. If you didn't ask for it, you can ignore this email.
+    </div>
+  </div>
+</div>
+```
 
 Click Save on each template. Change templates rarely: mail providers treat frequent changes
 as suspicious.
@@ -170,7 +203,8 @@ removed with it (`on delete cascade`). If the delete is refused, another table s
 the account (e.g. a group). Look at that first; don't force it.
 
 ## 6. Check after setup
-1. Sign up with a real address → a "Payım doğrulama kodun" email arrives within a minute →
+1. Sign up with a real address → a "Payım doğrulama kodun / Your verification code" email
+   arrives within a minute (Turkish text, then the English line) →
    type the code → Home.
 2. Type a wrong code → "Kod hatalı ya da süresi dolmuş…".
 3. Wait 60 s → "Kodu tekrar gönder" → a new email arrives. The old code no longer works.

@@ -1,8 +1,10 @@
-import 'dart:ui' show DartPluginRegistrant;
+import 'dart:ui' show DartPluginRegistrant, PlatformDispatcher;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../../core/l10n/l10n.dart';
+import '../../../core/l10n/language_store.dart';
 import '../../../core/utils/money_format.dart';
 import '../../notifications/data/local_notifications.dart';
 import '../../notifications/data/notification_ids.dart';
@@ -22,6 +24,12 @@ Future<void> runBankSmsBackground(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
   try {
+    // No providers here: the language saved on the phone (task 51c), else
+    // the phone's, as the app would choose before the profile loads.
+    appLanguage = resolveLanguage(
+      saved: await const PrefsLanguageStore().read(),
+      phone: languageForPhone(PlatformDispatcher.instance.locale),
+    );
     await handleBackgroundSms(args, PhoneNotifications());
   } catch (_) {
     // Never log: the error could hold the message.
@@ -64,8 +72,9 @@ Future<bool> handleBackgroundSms(
 /// merchant and the amount, which never hold the code (şifre), balance,
 /// card or account numbers (see parseBankSms).
 ({String title, String body}) bankNotificationText(BankPurchase purchase) => (
-  title: 'Yeni banka harcaması',
-  body:
-      '${merchantTitle(purchase.merchant)} '
-      '${formatKurusCompact(purchase.amountKurus)}',
+  title: currentL10n.bankNotifyTitle,
+  body: currentL10n.bankNotifyBody(
+    merchantTitle(purchase.merchant),
+    formatKurusCompact(purchase.amountKurus),
+  ),
 );

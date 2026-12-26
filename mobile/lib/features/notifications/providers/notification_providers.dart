@@ -7,6 +7,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../bills/providers/bills_providers.dart';
 import '../../groups/data/approval.dart';
 import '../../groups/providers/groups_providers.dart';
+import '../../profile/providers/language_provider.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/local_notifications.dart';
 import '../data/reminder_planner.dart';
@@ -107,6 +108,8 @@ final reminderSyncProvider = Provider<void>((ref) {
   final recurring = ref.watch(recurringExpensesProvider);
   final groups = ref.watch(myGroupsProvider);
   final settings = ref.watch(reminderSettingsProvider);
+  // A new language plans again: the scheduled texts are in the old one.
+  ref.watch(appLanguageProvider);
   // Never plan from half-loaded (or failed) data: it would cancel
   // reminders that are still due.
   if (!bills.hasValue || !recurring.hasValue || !groups.hasValue) return;

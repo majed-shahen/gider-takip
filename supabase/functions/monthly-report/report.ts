@@ -2,6 +2,14 @@
 // the check of what it writes back (every number must come from the input).
 // No database or SDK imports, so the tests run without them.
 
+/** The app's languages (task 51c): the cards are written in one of them. */
+export type Language = "tr" | "en";
+
+/** The request's "language": "en", or Turkish for anything else. */
+export function parseLanguage(value: unknown): Language {
+  return value === "en" ? "en" : "tr";
+}
+
 /** Built-in category keys (0006_seed.sql) → the Turkish names on Rapor. */
 export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   market: "Market",
@@ -16,10 +24,35 @@ export const CATEGORY_LABELS: Readonly<Record<string, string>> = {
   diger: "Diğer",
 };
 
-const MONTH_NAMES = [
-  "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
-];
+/** The same keys → the English names (app_en.arb). */
+export const CATEGORY_LABELS_EN: Readonly<Record<string, string>> = {
+  market: "Groceries",
+  yemeIcme: "Food & drink",
+  ulasim: "Transport",
+  temizlik: "Cleaning",
+  eglence: "Entertainment",
+  fatura: "Bills",
+  kira: "Rent",
+  kisiselBakim: "Personal care",
+  sebzeMeyve: "Fruit & veg",
+  diger: "Other",
+};
+
+const LABELS: Record<Language, Readonly<Record<string, string>>> = {
+  tr: CATEGORY_LABELS,
+  en: CATEGORY_LABELS_EN,
+};
+
+const MONTH_NAMES: Record<Language, string[]> = {
+  tr: [
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+  ],
+  en: [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ],
+};
 
 export const INSIGHT_KINDS = ["trend", "saving", "forecast"] as const;
 export type InsightKind = typeof INSIGHT_KINDS[number];
@@ -102,10 +135,10 @@ export function isReportMonth(value: unknown, now: Date): value is string {
   return value <= `${today.year}-${pad(today.month)}-01` && value >= "2000-01-01";
 }
 
-/** "2026-11-01" → "Kasım 2026". */
-export function monthLabel(month: string): string {
+/** "2026-11-01" → "Kasım 2026" / "November 2026". */
+export function monthLabel(month: string, language: Language = "tr"): string {
   const [y, m] = month.split("-").map(Number);
-  return `${MONTH_NAMES[m - 1]} ${y}`;
+  return `${MONTH_NAMES[language][m - 1]} ${y}`;
 }
 
 /** The month's total in kuruş (0 = nothing to report). */
@@ -128,8 +161,11 @@ export function buildReportInput(args: {
   limits: LimitRow[];
   incomeKurus: number;
   now: Date;
+  /** The names of categories and months; the numbers are the same. */
+  language?: Language;
 }): ReportInput {
   const { month, totals, categories, limits, incomeKurus, now } = args;
+  const language = args.language ?? "tr";
   const lastMonth = previousMonth(month);
 
   const keyOf = new Map<string, string>();
@@ -162,7 +198,7 @@ export function buildReportInput(args: {
       const last = lastByKey.get(k) ?? 0;
       const limit = limitByKey.get(k) ?? null;
       return {
-        category: CATEGORY_LABELS[k],
+        category: LABELS[language][k],
         this_month_tl: tl(now_),
         last_month_tl: tl(last),
         direction: direction(now_, last),
@@ -189,8 +225,8 @@ export function buildReportInput(args: {
 
   const income = incomeKurus > 0 ? incomeKurus : null;
   return {
-    month: monthLabel(month),
-    last_month: monthLabel(lastMonth),
+    month: monthLabel(month, language),
+    last_month: monthLabel(lastMonth, language),
     total_tl: tl(total),
     last_total_tl: tl(lastTotal),
     total_direction: direction(total, lastTotal),
@@ -228,22 +264,27 @@ export function allowedNumbers(input: ReportInput): Set<string> {
 }
 
 /**
- * The numbers in a Turkish text, normalised: "₺1.250" → "1250",
- * "%12" → "12", "13.680,50" → "13680.5". A number the input doesn't have
+ * The numbers in a text, normalised. Turkish: "₺1.250" → "1250",
+ * "%12" → "12", "13.680,50" → "13680.5". English: "₺1,250" → "1250",
+ * "12%" → "12", "13,680.50" → "13680.5". A number the input doesn't have
  * (an invented or recomputed one) won't match.
  */
-export function numbersIn(text: string): string[] {
+export function numbersIn(text: string, language: Language = "tr"): string[] {
   return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((token) => {
     let t = token;
-    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replaceAll(".", "");
-    t = t.replace(",", ".");
+    if (language === "en") {
+      if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replaceAll(",", "");
+    } else {
+      if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replaceAll(".", "");
+      t = t.replace(",", ".");
+    }
     const n = Number(t);
     return Number.isFinite(n) ? String(n) : token;
   });
 }
 
-function hasOnly(text: string, allowed: Set<string>): boolean {
-  return numbersIn(text).every((n) => allowed.has(n));
+function hasOnly(text: string, allowed: Set<string>, language: Language): boolean {
+  return numbersIn(text, language).every((n) => allowed.has(n));
 }
 
 /**
@@ -255,6 +296,7 @@ function hasOnly(text: string, allowed: Set<string>): boolean {
 export function cleanInsights(
   raw: Array<{ kind: string; title: string; text: string }>,
   allowed: Set<string>,
+  language: Language = "tr",
 ): Insight[] {
   const out: Insight[] = [];
   for (const item of raw) {
@@ -263,7 +305,7 @@ export function cleanInsights(
       .trim()
       .split(/(?<=[.!?…])\s+/)
       .map((s) => s.trim())
-      .filter((s) => s !== "" && hasOnly(s, allowed));
+      .filter((s) => s !== "" && hasOnly(s, allowed, language));
     let text = "";
     for (const s of sentences) {
       const next = text === "" ? s : `${text} ${s}`;
@@ -274,7 +316,7 @@ export function cleanInsights(
     const title = item.title.trim();
     out.push({
       kind: item.kind as InsightKind,
-      title: title !== "" && title.length <= MAX_TITLE && hasOnly(title, allowed) ? title : null,
+      title: title !== "" && title.length <= MAX_TITLE && hasOnly(title, allowed, language) ? title : null,
       text,
     });
     if (out.length === 4) break;

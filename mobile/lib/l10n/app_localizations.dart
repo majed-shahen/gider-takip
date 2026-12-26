@@ -4009,6 +4009,84 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'payın {amount}'**
   String receiptYourShare(String amount);
+
+  /// No description provided for @reminderBillTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fatura hatırlatması'**
+  String get reminderBillTitle;
+
+  /// No description provided for @reminderRecurringTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ödeme hatırlatması'**
+  String get reminderRecurringTitle;
+
+  /// No description provided for @reminderBillToday.
+  ///
+  /// In tr, this message translates to:
+  /// **'{title} bugün son gün — {amount}'**
+  String reminderBillToday(String title, String amount);
+
+  /// No description provided for @reminderBillInDays.
+  ///
+  /// In tr, this message translates to:
+  /// **'{title} {days} gün sonra — {amount}'**
+  String reminderBillInDays(String title, int days, String amount);
+
+  /// No description provided for @channelReminders.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fatura hatırlatmaları'**
+  String get channelReminders;
+
+  /// No description provided for @channelRemindersInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son ödeme günü ve kira hatırlatmaları'**
+  String get channelRemindersInfo;
+
+  /// No description provided for @channelBankInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama kapalıyken gelen banka harcamaları'**
+  String get channelBankInfo;
+
+  /// No description provided for @channelApprovals.
+  ///
+  /// In tr, this message translates to:
+  /// **'Onay bekleyenler'**
+  String get channelApprovals;
+
+  /// No description provided for @channelApprovalsInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ev arkadaşlarının senin için eklediği kayıtlar'**
+  String get channelApprovalsInfo;
+
+  /// No description provided for @approvalsNotifyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Onay bekleyen {count} kayıt var'**
+  String approvalsNotifyTitle(int count);
+
+  /// No description provided for @approvalsNotifyBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortak Ev\'de onayla ya da reddet.'**
+  String get approvalsNotifyBody;
+
+  /// No description provided for @bankNotifyTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni banka harcaması'**
+  String get bankNotifyTitle;
+
+  /// No description provided for @bankNotifyBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'{merchant} {amount}'**
+  String bankNotifyBody(String merchant, String amount);
 }
 
 class _AppLocalizationsDelegate

@@ -4,6 +4,7 @@ import '../../bills/data/recurring_logic.dart';
 import '../../groups/data/group.dart';
 import 'notification_ids.dart';
 import 'reminder_settings.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Android keeps a limited number of alarms per app; this is far below it.
 /// The nearest ones are kept; the later ones are scheduled by a later
@@ -153,14 +154,18 @@ String _dateKey(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
 
-const billReminderTitle = 'Fatura hatırlatması';
-const recurringReminderTitle = 'Ödeme hatırlatması';
+String get billReminderTitle => currentL10n.reminderBillTitle;
+String get recurringReminderTitle => currentL10n.reminderRecurringTitle;
 
 /// "Elektrik faturası 3 gün sonra — ₺300" / "Elektrik faturası bugün son
 /// gün — ₺300 (Test evi)".
 String billReminderText(Bill bill, {required int daysLeft, String? groupName}) {
-  final when = daysLeft == 0 ? 'bugün son gün' : '$daysLeft gün sonra';
-  final text =
-      '${paidBillTitle(bill)} $when — ${formatKurusCompact(bill.amountKurus)}';
-  return groupName == null ? text : '$text ($groupName)';
+  final title = paidBillTitle(bill);
+  final amount = formatKurusCompact(bill.amountKurus);
+  final text = daysLeft == 0
+      ? currentL10n.reminderBillToday(title, amount)
+      : currentL10n.reminderBillInDays(title, daysLeft, amount);
+  return groupName == null
+      ? text
+      : currentL10n.recurringReminderGroup(text, groupName);
 }

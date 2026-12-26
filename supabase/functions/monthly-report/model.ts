@@ -2,15 +2,19 @@
 
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { MODEL_ID } from "../_shared/gemini.ts";
-import { REPORT_PROMPT } from "./prompt.ts";
-import type { ReportInput } from "./report.ts";
+import { reportPrompt } from "./prompt.ts";
+import type { Language, ReportInput } from "./report.ts";
 import { isModelReport, ModelError, type ModelReport, REPORT_SCHEMA } from "./schema.ts";
 
 export { MODEL_ID };
 
 const TIMEOUT_MS = 30_000;
 
-export async function writeReport(apiKey: string, input: ReportInput): Promise<ModelReport> {
+export async function writeReport(
+  apiKey: string,
+  input: ReportInput,
+  language: Language,
+): Promise<ModelReport> {
   const ai = new GoogleGenAI({
     apiKey,
     // The free tier answers 503 "overloaded" now and then (see scan-receipt).
@@ -24,7 +28,7 @@ export async function writeReport(apiKey: string, input: ReportInput): Promise<M
       model: MODEL_ID,
       contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
       config: {
-        systemInstruction: REPORT_PROMPT,
+        systemInstruction: reportPrompt(language),
         responseMimeType: "application/json",
         responseJsonSchema: REPORT_SCHEMA,
         temperature: 0.4,

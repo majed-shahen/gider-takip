@@ -5,6 +5,7 @@ import {
   cleanInsights,
   isReportMonth,
   numbersIn,
+  parseLanguage,
   previousMonth,
 } from "./report.ts";
 
@@ -137,6 +138,53 @@ Deno.test("numbers: Turkish formats are normalised", () => {
   assertEquals(numbersIn("13.680,50 TL"), ["13680.5"]);
   assertEquals(numbersIn("Kasım 2026"), ["2026"]);
   assertEquals(numbersIn("rakam yok"), []);
+});
+
+Deno.test("numbers: English formats are normalised (task 51c)", () => {
+  assertEquals(numbersIn("went up to ₺1,250, 12% more", "en"), ["1250", "12"]);
+  assertEquals(numbersIn("₺13,680.50", "en"), ["13680.5"]);
+  assertEquals(numbersIn("November 2026", "en"), ["2026"]);
+  // A Turkish-style "1.250" in an English card is 1.25: not in the input.
+  assertEquals(numbersIn("₺1.250", "en"), ["1.25"]);
+});
+
+Deno.test("language: only \"en\" is English, anything else Turkish", () => {
+  assertEquals(
+    [parseLanguage("en"), parseLanguage("tr"), parseLanguage("de"), parseLanguage(undefined)],
+    ["en", "tr", "tr", "tr"],
+  );
+});
+
+Deno.test("English: the same numbers with English labels", () => {
+  const tr = novemberInput();
+  const en = buildReportInput({
+    month: "2026-11-01",
+    totals: TOTALS,
+    categories: CATEGORIES,
+    limits: [{ category_id: "c-market", limit_kurus: 200000 }],
+    incomeKurus: 1500000,
+    now: NOW,
+    language: "en",
+  });
+  assertEquals([en.month, en.last_month], ["November 2026", "October 2026"]);
+  assertEquals(
+    en.categories.map((c) => c.category),
+    ["Rent", "Groceries", "Food & drink", "Other"],
+  );
+  assertEquals(allowedNumbers(en), allowedNumbers(tr));
+
+  const cards = cleanInsights([
+    {
+      kind: "trend",
+      title: "Food & drink went up.",
+      text: "Food & drink reached ₺1,200, 50% more than last month. That is ₺38 a day.",
+    },
+  ], allowedNumbers(en), "en");
+  assertEquals(cards, [{
+    kind: "trend",
+    title: "Food & drink went up.",
+    text: "Food & drink reached ₺1,200, 50% more than last month.",
+  }]);
 });
 
 Deno.test("validation: a sentence with an invented number is dropped", () => {

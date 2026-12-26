@@ -1,7 +1,8 @@
 // The request flow of monthly-report, with the database and the model passed
 // in (db.ts / model.ts in production, fakes in the tests).
 //
-// Request:  POST {"month": "YYYY-MM-01"}
+// Request:  POST {"month": "YYYY-MM-01", "language": "tr" | "en"}
+//           (language: the cards' language; missing or unknown → "tr")
 //           Authorization: Bearer <the signed-in user's access token>
 // Answer:   200 {"month", "insights": [{kind, title, text}], "created_at"}
 //           or {"error": "<code>"}: 401 not_signed_in, 400 bad_request /
@@ -18,8 +19,10 @@ import {
   cleanInsights,
   type Insight,
   isReportMonth,
+  type Language,
   type LimitRow,
   monthTotalKurus,
+  parseLanguage,
   previousMonth,
   type ReportInput,
   type TotalRow,
@@ -43,7 +46,7 @@ export interface ReportDb {
 export interface Deps {
   connect(token: string): ReportDb;
   /** Null when the Gemini key is missing. */
-  generate: ((input: ReportInput) => Promise<ModelReport>) | null;
+  generate: ((input: ReportInput, language: Language) => Promise<ModelReport>) | null;
   now(): Date;
 }
 
@@ -58,8 +61,11 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     if (!(await db.userId())) return reply(401, { error: "not_signed_in" });
 
     let month: unknown;
+    let language: Language;
     try {
-      month = (await request.json())?.month;
+      const body = await request.json();
+      month = body?.month;
+      language = parseLanguage(body?.language);
     } catch {
       return reply(400, { error: "bad_request" });
     }
@@ -80,10 +86,10 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
     // limit); refunded below if the model fails.
     if (!(await db.claimRun(month))) return reply(429, { error: "daily_limit" });
 
-    const input = buildReportInput({ month, totals, categories, limits, incomeKurus, now });
+    const input = buildReportInput({ month, totals, categories, limits, incomeKurus, now, language });
     let insights: Insight[];
     try {
-      insights = await askWithOneRetry(deps.generate, input);
+      insights = await askWithOneRetry(deps.generate, input, language);
     } catch (error) {
       if (error instanceof ModelError) await refund(db, month);
       throw error;
@@ -108,14 +114,15 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
  * more and keeps the better answer. A failed retry keeps the first answer.
  */
 export async function askWithOneRetry(
-  generate: (input: ReportInput) => Promise<ModelReport>,
+  generate: (input: ReportInput, language: Language) => Promise<ModelReport>,
   input: ReportInput,
+  language: Language = "tr",
 ): Promise<Insight[]> {
   const allowed = allowedNumbers(input);
-  const first = cleanInsights((await generate(input)).insights, allowed);
+  const first = cleanInsights((await generate(input, language)).insights, allowed, language);
   if (first.length >= 2) return first;
   try {
-    const second = cleanInsights((await generate(input)).insights, allowed);
+    const second = cleanInsights((await generate(input, language)).insights, allowed, language);
     return second.length > first.length ? second : first;
   } catch (error) {
     if (first.length > 0) return first;

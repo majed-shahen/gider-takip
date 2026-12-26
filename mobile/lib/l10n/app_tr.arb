@@ -1742,5 +1742,58 @@
         "type": "String"
       }
     }
+  },
+  "reminderBillTitle": "Fatura hatırlatması",
+  "reminderRecurringTitle": "Ödeme hatırlatması",
+  "reminderBillToday": "{title} bugün son gün — {amount}",
+  "@reminderBillToday": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderBillInDays": "{title} {days} gün sonra — {amount}",
+  "@reminderBillInDays": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "channelReminders": "Fatura hatırlatmaları",
+  "channelRemindersInfo": "Son ödeme günü ve kira hatırlatmaları",
+  "channelBankInfo": "Uygulama kapalıyken gelen banka harcamaları",
+  "channelApprovals": "Onay bekleyenler",
+  "channelApprovalsInfo": "Ev arkadaşlarının senin için eklediği kayıtlar",
+  "approvalsNotifyTitle": "Onay bekleyen {count} kayıt var",
+  "@approvalsNotifyTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "approvalsNotifyBody": "Ortak Ev'de onayla ya da reddet.",
+  "bankNotifyTitle": "Yeni banka harcaması",
+  "bankNotifyBody": "{merchant} {amount}",
+  "@bankNotifyBody": {
+    "placeholders": {
+      "merchant": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

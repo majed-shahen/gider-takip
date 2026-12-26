@@ -651,5 +651,18 @@
   "reminderRemoveTime": "Remove the time",
   "splashTagline": "Everyone's share on every receipt.",
   "receiptSaved": "Receipt saved · {count, plural, =1{1 item} other{{count} items}} · {amount}",
-  "receiptYourShare": "your share {amount}"
+  "receiptYourShare": "your share {amount}",
+  "reminderBillTitle": "Bill reminder",
+  "reminderRecurringTitle": "Payment reminder",
+  "reminderBillToday": "{title} is due today — {amount}",
+  "reminderBillInDays": "{days, plural, =1{{title} is due in 1 day — {amount}} other{{title} is due in {days} days — {amount}}}",
+  "channelReminders": "Bill reminders",
+  "channelRemindersInfo": "Due-date and rent reminders",
+  "channelBankInfo": "Bank expenses that arrive while the app is closed",
+  "channelApprovals": "Awaiting approval",
+  "channelApprovalsInfo": "Items your roommates added for you",
+  "approvalsNotifyTitle": "{count, plural, =1{1 item awaits your approval} other{{count} items await your approval}}",
+  "approvalsNotifyBody": "Approve or reject it in the Shared tab.",
+  "bankNotifyTitle": "New bank expense",
+  "bankNotifyBody": "{merchant} {amount}"
 }
