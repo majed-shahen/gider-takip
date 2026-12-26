@@ -35,14 +35,17 @@ class AiReport {
 
 /// Why "AI raporu oluştur" / "Yenile" failed.
 enum ReportError {
-  dailyLimit('Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene.'),
-  noData('Bu ay harcama olmadığı için rapor oluşturulamaz.'),
-  network(networkErrorMessage),
-  failed('Rapor oluşturulamadı. Biraz sonra tekrar dene.');
+  dailyLimit,
+  noData,
+  network,
+  failed;
 
-  const ReportError(this.message);
-
-  final String message;
+  String get message => switch (this) {
+    dailyLimit => 'Bugün en fazla 3 rapor oluşturabilirsin. Yarın tekrar dene.',
+    noData => 'Bu ay harcama olmadığı için rapor oluşturulamaz.',
+    network => networkErrorMessage,
+    failed => 'Rapor oluşturulamadı. Biraz sonra tekrar dene.',
+  };
 }
 
 class ReportException implements Exception {

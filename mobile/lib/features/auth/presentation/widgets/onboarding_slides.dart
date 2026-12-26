@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/date_format.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/l10n/l10n.dart';
 
 // White at the opacities used in docs/design/screens/Onboarding.dc.html.
 final _cardColor = AppColors.surface.withValues(alpha: 0.12);
@@ -33,25 +34,25 @@ class OnboardingSlide extends StatelessWidget {
   final String title;
   final String text;
 
-  static const slides = [
+  /// How many slides [slidesOf] gives.
+  static const count = 3;
+
+  /// The three slides, in the app's language.
+  static List<OnboardingSlide> slidesOf(AppLocalizations l10n) => [
     OnboardingSlide(
-      card: _ReceiptCard(),
-      title: 'Fişini çek, gerisini biz halledelim',
-      text:
-          'Harcamalarını otomatik takip et, ev arkadaşlarınla ortak bütçeyi '
-          'kolayca böl.',
+      card: const _ReceiptCard(),
+      title: l10n.onboardingSlide1Title,
+      text: l10n.onboardingSlide1Text,
     ),
     OnboardingSlide(
-      card: _BudgetCard(),
-      title: 'Maaşını gir, ne kadar kaldığını gör',
-      text: 'Aylık gelirini ve limitlerini belirle, sınırı aşmadan uyarı al.',
+      card: const _BudgetCard(),
+      title: l10n.onboardingSlide2Title,
+      text: l10n.onboardingSlide2Text,
     ),
     OnboardingSlide(
-      card: _SharedHouseCard(),
-      title: 'Ev arkadaşlarınla masrafları adil böl',
-      text:
-          'Faturaları ve ortak alışverişi ekle, kimin kime ne kadar borcu '
-          'olduğunu anında gör.',
+      card: const _SharedHouseCard(),
+      title: l10n.onboardingSlide3Title,
+      text: l10n.onboardingSlide3Text,
     ),
   ];
 
@@ -178,14 +179,18 @@ class _ReceiptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return _GlassCard(
       children: [
-        const _CardHeader(label: 'ŞOK Market fişi', pill: 'AI okudu'),
-        _CardRow('Ekmek', formatKurus(1500)),
-        _CardRow('Süt 1L', formatKurus(3850)),
-        _CardRow('Deterjan', formatKurus(12990)),
+        _CardHeader(
+          label: l10n.onboardingReceiptCard,
+          pill: l10n.onboardingAiRead,
+        ),
+        _CardRow(l10n.onboardingBread, formatKurus(1500)),
+        _CardRow(l10n.onboardingMilk, formatKurus(3850)),
+        _CardRow(l10n.onboardingDetergent, formatKurus(12990)),
         const _Line(),
-        _CardRow('Toplam', formatKurus(18340), style: _totalStyle),
+        _CardRow(l10n.onboardingTotal, formatKurus(18340), style: _totalStyle),
       ],
     );
   }
@@ -197,11 +202,12 @@ class _BudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return _GlassCard(
       children: [
         _CardHeader(
-          label: '${trMonthName(DateTime.now())} bütçen',
-          pill: 'Kalan',
+          label: l10n.onboardingBudgetCard(monthName(DateTime.now())),
+          pill: l10n.onboardingLeft,
         ),
         Text(
           formatKurus(832000, showDecimals: false),
@@ -214,8 +220,14 @@ class _BudgetCard extends StatelessWidget {
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(4),
         ),
-        _CardRow('Maaş', formatKurus(2200000, showDecimals: false)),
-        _CardRow('Harcanan', formatKurus(1368000, showDecimals: false)),
+        _CardRow(
+          l10n.onboardingSalary,
+          formatKurus(2200000, showDecimals: false),
+        ),
+        _CardRow(
+          l10n.onboardingSpent,
+          formatKurus(1368000, showDecimals: false),
+        ),
       ],
     );
   }
@@ -229,14 +241,18 @@ class _SharedHouseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return _GlassCard(
       children: [
-        const _CardHeader(label: 'Ev · 3 kişi', pill: 'Adil bölündü'),
-        for (final name in ['Sen', 'Ahmet', 'Can'])
+        _CardHeader(
+          label: l10n.onboardingHouseCard,
+          pill: l10n.onboardingSplitFairly,
+        ),
+        for (final name in [l10n.onboardingYou, 'Ahmet', 'Can'])
           _CardRow(name, formatKurus(_share), leading: _Initial(name)),
         const _Line(),
         _CardRow(
-          'Elektrik faturası',
+          l10n.onboardingElectricity,
           formatKurus(_share * 3),
           style: _totalStyle,
         ),

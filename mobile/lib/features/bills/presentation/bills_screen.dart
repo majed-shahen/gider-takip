@@ -253,8 +253,8 @@ class BillsScreen extends ConsumerWidget {
     final period = bill.periodMonth;
     // A scanned bill also shows its month: "Kasım 2026 · Son ödeme 28 Kas".
     final due = [
-      if (period != null) formatTrMonth(period),
-      'Son ödeme ${formatTrDayMonth(bill.dueDate)}',
+      if (period != null) formatMonth(period),
+      'Son ödeme ${formatDayMonth(bill.dueDate)}',
     ].join(' · ');
     final company = bill.company;
     // A group bill another member paid: "Ahmet ödedi".

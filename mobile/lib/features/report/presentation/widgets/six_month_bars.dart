@@ -74,11 +74,11 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final monthName = trMonthName(total.month);
+    final name = monthName(total.month);
     return Semantics(
       button: true,
       selected: isSelected,
-      label: '${formatTrMonth(total.month)} ${formatKurusCompact(total.kurus)}',
+      label: '${formatMonth(total.month)} ${formatKurusCompact(total.kurus)}',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -110,7 +110,7 @@ class _Bar extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 // "Kas", "Ağu": the first 3 letters.
-                monthName.substring(0, 3),
+                name.substring(0, 3),
                 style: AppTextStyles.caption.copyWith(
                   color: isSelected
                       ? AppColors.textPrimary

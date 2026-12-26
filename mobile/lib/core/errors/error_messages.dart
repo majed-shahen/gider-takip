@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-/// Turkish messages for failed data loads / saves (expenses, bills...).
-/// The original error is logged by the repositories (core/utils/debug_log.dart).
+import '../l10n/l10n.dart';
 
-const networkErrorMessage =
-    'İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene.';
-const loadErrorMessage = 'Veriler yüklenemedi. Tekrar dene.';
-const saveErrorMessage = 'Kaydedilemedi. Tekrar dene.';
+/// Messages for failed data loads / saves (expenses, bills...), in the
+/// app's language. The original error is logged by the repositories
+/// (core/utils/debug_log.dart).
+
+String get networkErrorMessage => currentL10n.errorNetwork;
+String get loadErrorMessage => currentL10n.errorLoad;
+String get saveErrorMessage => currentL10n.errorSave;
 
 /// Whether [error] means "no connection / no answer".
 ///

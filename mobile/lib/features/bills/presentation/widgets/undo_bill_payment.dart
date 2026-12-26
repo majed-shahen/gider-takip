@@ -19,8 +19,7 @@ Future<void> confirmUndoBillPayment(
   final ok = await showConfirmDialog(
     context,
     title: 'Ödemeyi geri al?',
-    message:
-        'Ortak gider silinir, fatura yeniden ödenmedi olarak görünür.',
+    message: 'Ortak gider silinir, fatura yeniden ödenmedi olarak görünür.',
     action: 'Geri al',
     danger: true,
   );

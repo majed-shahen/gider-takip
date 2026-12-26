@@ -9,6 +9,7 @@ import '../data/auth_repository.dart';
 import '../data/auth_validators.dart';
 import '../providers/auth_provider.dart';
 import 'widgets/auth_scaffold.dart';
+import '../../../core/l10n/l10n.dart';
 
 enum _Step { email, code, password }
 
@@ -111,7 +112,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       case _Step.code:
         _goTo(_Step.password);
       case _Step.password:
-        showAuthMessage(context, 'Şifren güncellendi.');
+        showAuthMessage(context, context.l10n.authPasswordUpdated);
         context.go(AppRoutes.home);
     }
   }
@@ -123,7 +124,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       if (mounted) showAuthMessage(context, authErrorMessage(failure.kind));
       return false;
     }
-    if (mounted) showAuthMessage(context, 'Yeni kod gönderildi.');
+    if (mounted) showAuthMessage(context, context.l10n.authNewCodeSent);
     return true;
   }
 
@@ -131,20 +132,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final (title, subtitle, button) = switch (_step) {
       _Step.email => (
-        'Şifreni sıfırla',
-        'Hesabının e-postasını gir, sana 6 haneli bir kod gönderelim.',
-        'Kod gönder',
+        context.l10n.authResetTitle,
+        context.l10n.authResetSubtitle,
+        context.l10n.authSendCode,
       ),
       _Step.code => (
-        'Kodu gir',
-        '$_email kayıtlıysa 6 haneli bir kod gönderdik. '
-            'Gelmediyse spam klasörüne de bak.',
-        'Devam et',
+        context.l10n.authEnterCodeTitle,
+        context.l10n.authEnterCodeSubtitle(_email),
+        context.l10n.authContinue,
       ),
       _Step.password => (
-        'Yeni şifre',
-        'Hesabın için yeni bir şifre belirle.',
-        'Şifreyi güncelle',
+        context.l10n.authNewPasswordTitle,
+        context.l10n.authNewPasswordSubtitle,
+        context.l10n.authUpdatePassword,
       ),
     };
 
@@ -183,8 +183,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ],
         ),
         footer: AuthFooterLink(
-          question: 'Şifreni hatırladın mı?',
-          action: 'Giriş yap',
+          question: context.l10n.authRememberPassword,
+          action: context.l10n.authSignIn,
           onTap: _leave,
         ),
       ),
@@ -193,9 +193,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Widget _fields() => switch (_step) {
     _Step.email => LabeledTextField(
-      label: 'E-posta',
+      label: context.l10n.commonEmail,
       controller: _emailController,
-      hint: 'ornek@mail.com',
+      hint: context.l10n.commonEmailHint,
       validator: validateEmail,
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.done,
@@ -210,9 +210,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LabeledTextField(
-          label: 'Yeni şifre',
+          label: context.l10n.authNewPasswordTitle,
           controller: _passwordController,
-          hint: 'En az $minPasswordLength karakter',
+          hint: context.l10n.authPasswordHint(minPasswordLength),
           validator: validatePassword,
           isPassword: true,
           textInputAction: TextInputAction.next,
@@ -220,7 +220,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 16),
         LabeledTextField(
-          label: 'Yeni şifre (tekrar)',
+          label: context.l10n.authNewPasswordAgain,
           controller: _confirmController,
           hint: '••••••••',
           validator: (value) =>

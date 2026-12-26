@@ -30,19 +30,20 @@ Future<FakeBackend> _openScan(WidgetTester tester) async {
   return backend;
 }
 
-ScanController _controller(WidgetTester tester) => ProviderScope.containerOf(
-  tester.element(find.byType(ScanScreen)),
-).read(scanControllerProvider.notifier);
+ScanController _controller(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(ScanScreen)))
+        .read(scanControllerProvider.notifier);
 
 /// The shutter's tap handler (null = disabled).
-bool _shutterEnabled(WidgetTester tester) => tester
-    .widget<GestureDetector>(
-      find.descendant(
-        of: find.bySemanticsLabel('Fotoğraf çek'),
-        matching: find.byType(GestureDetector),
-      ),
-    )
-    .onTap !=
+bool _shutterEnabled(WidgetTester tester) =>
+    tester
+        .widget<GestureDetector>(
+          find.descendant(
+            of: find.bySemanticsLabel('Fotoğraf çek'),
+            matching: find.byType(GestureDetector),
+          ),
+        )
+        .onTap !=
     null;
 
 void main() {

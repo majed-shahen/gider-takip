@@ -5,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../providers/home_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Green card with the remaining budget, a progress bar and income / expense.
 class BalanceCard extends StatelessWidget {
@@ -29,7 +30,7 @@ class BalanceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Bu ay kalan',
+            context.l10n.homeLeftThisMonth,
             style: AppTextStyles.labelRegular.copyWith(color: _labelColor),
           ),
           const SizedBox(height: 14),
@@ -50,14 +51,14 @@ class BalanceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _AmountBox(
-                  label: 'Gelir',
+                  label: context.l10n.homeIncome,
                   amountKurus: summary.incomeKurus,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _AmountBox(
-                  label: 'Gider',
+                  label: context.l10n.homeExpense,
                   amountKurus: summary.expenseKurus,
                 ),
               ),

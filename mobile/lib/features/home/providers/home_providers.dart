@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/expense.dart';
 import '../../../core/utils/date_format.dart';
 import '../../expenses/providers/expenses_provider.dart';
+import '../../profile/providers/language_provider.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../../../core/providers/today_provider.dart';
 
@@ -29,11 +30,13 @@ class HomeSummary {
 
 final homeSummaryProvider = Provider<HomeSummary>((ref) {
   final now = ref.watch(currentMonthProvider);
+  // The month name follows the language (task 51).
+  ref.watch(appLanguageProvider);
   final income = ref.watch(monthlyIncomeProvider);
   final spent = ref.watch(monthlySpentProvider);
 
   return HomeSummary(
-    monthLabel: formatTrMonth(now),
+    monthLabel: formatMonth(now),
     userName: ref.watch(displayNameProvider),
     remainingKurus: income - spent,
     spentRatio: income == 0 ? 0 : (spent / income).clamp(0.0, 1.0),

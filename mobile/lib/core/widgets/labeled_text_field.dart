@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../l10n/l10n.dart';
 
 /// Form field with its label above, e.g. "E-posta" on Giriş.
 /// With [isPassword] the text is hidden and an eye icon toggles it.
@@ -75,7 +76,9 @@ class _LabeledTextFieldState extends State<LabeledTextField> {
             ),
             suffixIcon: widget.isPassword
                 ? IconButton(
-                    tooltip: _obscured ? 'Şifreyi göster' : 'Şifreyi gizle',
+                    tooltip: _obscured
+                        ? context.l10n.commonShowPassword
+                        : context.l10n.commonHidePassword,
                     icon: Icon(
                       _obscured
                           ? Icons.visibility_outlined

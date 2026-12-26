@@ -9,6 +9,7 @@ import '../data/auth_repository.dart';
 import '../data/auth_validators.dart';
 import '../providers/auth_provider.dart';
 import 'widgets/auth_scaffold.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Kayıt ol. There is no mockup; it follows the Giriş layout.
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -78,8 +79,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Hesap oluştur',
-      subtitle: 'Harcamalarını takip etmeye birkaç adımda başla.',
+      title: context.l10n.authRegisterTitle,
+      subtitle: context.l10n.authRegisterSubtitle,
       onBack: _back,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,9 +93,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LabeledTextField(
-                    label: 'Ad',
+                    label: context.l10n.commonName,
                     controller: _nameController,
-                    hint: 'Adın',
+                    hint: context.l10n.authNameHint,
                     validator: validateName,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
@@ -102,9 +103,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
                   LabeledTextField(
-                    label: 'E-posta',
+                    label: context.l10n.commonEmail,
                     controller: _emailController,
-                    hint: 'ornek@mail.com',
+                    hint: context.l10n.commonEmailHint,
                     validator: validateEmail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -112,9 +113,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
                   LabeledTextField(
-                    label: 'Şifre',
+                    label: context.l10n.commonPassword,
                     controller: _passwordController,
-                    hint: 'En az $minPasswordLength karakter',
+                    hint: context.l10n.authPasswordHint(minPasswordLength),
                     validator: validatePassword,
                     isPassword: true,
                     textInputAction: TextInputAction.next,
@@ -122,7 +123,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
                   LabeledTextField(
-                    label: 'Şifre (tekrar)',
+                    label: context.l10n.authPasswordAgain,
                     controller: _confirmController,
                     hint: '••••••••',
                     validator: (value) => validatePasswordConfirm(
@@ -139,15 +140,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: AuthScaffold.gap),
           AuthSubmitButton(
-            label: 'Kayıt ol',
+            label: context.l10n.authSignUp,
             loading: _submitting,
             onPressed: _submit,
           ),
         ],
       ),
       footer: AuthFooterLink(
-        question: 'Zaten hesabın var mı?',
-        action: 'Giriş yap',
+        question: context.l10n.authHaveAccount,
+        action: context.l10n.authSignIn,
         onTap: _back,
       ),
     );

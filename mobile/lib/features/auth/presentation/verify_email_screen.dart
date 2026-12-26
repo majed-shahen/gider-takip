@@ -7,6 +7,7 @@ import '../data/auth_error_messages.dart';
 import '../data/auth_repository.dart';
 import '../providers/auth_provider.dart';
 import 'widgets/auth_scaffold.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// E-postanı doğrula: the 6-digit code from the "Confirm signup" email
 /// (task 48). Opened after Kayıt ol, and from Giriş when the email isn't
@@ -71,17 +72,15 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       if (mounted) showAuthMessage(context, authErrorMessage(failure.kind));
       return false;
     }
-    if (mounted) showAuthMessage(context, 'Yeni kod gönderildi.');
+    if (mounted) showAuthMessage(context, context.l10n.authNewCodeSent);
     return true;
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'E-postanı doğrula',
-      subtitle:
-          '${widget.email} adresine 6 haneli bir kod gönderdik. '
-          'Gelmediyse spam klasörüne de bak.',
+      title: context.l10n.authVerifyTitle,
+      subtitle: context.l10n.authVerifySubtitle(widget.email),
       onBack: _back,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,7 +95,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
           ),
           const SizedBox(height: AuthScaffold.gap),
           AuthSubmitButton(
-            label: 'Doğrula',
+            label: context.l10n.authVerify,
             loading: _submitting,
             onPressed: _submit,
           ),
@@ -105,8 +104,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         ],
       ),
       footer: AuthFooterLink(
-        question: 'Farklı bir e-posta mı?',
-        action: 'Geri dön',
+        question: context.l10n.authDifferentEmail,
+        action: context.l10n.authGoBack,
         onTap: _back,
       ),
     );

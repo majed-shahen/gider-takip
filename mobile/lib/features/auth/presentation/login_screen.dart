@@ -11,6 +11,7 @@ import '../data/auth_repository.dart';
 import '../data/auth_validators.dart';
 import '../providers/auth_provider.dart';
 import 'widgets/auth_scaffold.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Giriş — docs/design/screens/Login.dc.html
 class LoginScreen extends ConsumerStatefulWidget {
@@ -93,8 +94,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Tekrar hoş geldin',
-      subtitle: 'Hesabına giriş yap ve harcamalarını takip etmeye devam et.',
+      title: context.l10n.authLoginTitle,
+      subtitle: context.l10n.authLoginSubtitle,
       onBack: _back,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,9 +108,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LabeledTextField(
-                    label: 'E-posta',
+                    label: context.l10n.commonEmail,
                     controller: _emailController,
-                    hint: 'ornek@mail.com',
+                    hint: context.l10n.commonEmailHint,
                     validator: validateEmail,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -117,7 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   LabeledTextField(
-                    label: 'Şifre',
+                    label: context.l10n.commonPassword,
                     controller: _passwordController,
                     hint: '••••••••',
                     validator: validatePassword,
@@ -140,12 +141,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 textStyle: AppTextStyles.link,
               ),
-              child: const Text('Şifremi unuttum'),
+              child: Text(context.l10n.authForgotPassword),
             ),
           ),
           const SizedBox(height: AuthScaffold.gap - 6),
           AuthSubmitButton(
-            label: 'Giriş yap',
+            label: context.l10n.authSignIn,
             loading: _submitting,
             onPressed: _submit,
           ),
@@ -156,8 +157,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
       ),
       footer: AuthFooterLink(
-        question: 'Hesabın yok mu?',
-        action: 'Kayıt ol',
+        question: context.l10n.authNoAccount,
+        action: context.l10n.authSignUp,
         onTap: () => context.push(AppRoutes.register),
       ),
     );
@@ -175,7 +176,7 @@ class _OrDivider extends StatelessWidget {
         line,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text('veya', style: AppTextStyles.labelRegular),
+          child: Text(context.l10n.authOr, style: AppTextStyles.labelRegular),
         ),
         line,
       ],
@@ -221,8 +222,11 @@ class _GoogleButton extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Flexible(
-            child: Text('Google ile devam et', overflow: TextOverflow.ellipsis),
+          Flexible(
+            child: Text(
+              context.l10n.authGoogle,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

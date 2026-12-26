@@ -89,7 +89,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
   BillType? _type;
   DateTime _dueDate = _today();
   late final _dueDateController = TextEditingController(
-    text: formatTrDate(_dueDate),
+    text: formatDate(_dueDate),
   );
 
   // Her ay tekrarlanan
@@ -128,7 +128,7 @@ class _AddBillSheetState extends ConsumerState<AddBillSheet> {
     if (picked == null) return;
     setState(() {
       _dueDate = picked;
-      _dueDateController.text = formatTrDate(picked);
+      _dueDateController.text = formatDate(picked);
     });
   }
 

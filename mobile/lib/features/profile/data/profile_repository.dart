@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/l10n/app_language.dart';
 import '../../../core/utils/debug_log.dart';
 import '../../notifications/data/reminder_settings.dart';
 import 'profile.dart';
@@ -20,6 +21,9 @@ abstract class ProfileRepository {
 
   /// Saves [settings] (already valid; the database checks them again).
   Future<void> updateReminderSettings(String userId, ReminderSettings settings);
+
+  /// The app language (task 51).
+  Future<void> updateLanguage(String userId, AppLanguage language);
 }
 
 /// public.profiles via PostgREST. RLS (0004_rls.sql) lets a user read and
@@ -43,7 +47,7 @@ class SupabaseProfileRepository implements ProfileRepository {
             'display_name, monthly_income_kurus, '
             'bank_reading_enabled, bill_reminders_enabled, '
             'reminder_days_before, reminder_every_days, reminder_times, '
-            'notifications_seen_at',
+            'notifications_seen_at, language',
           )
           .eq('id', userId)
           .single();
@@ -62,6 +66,7 @@ class SupabaseProfileRepository implements ProfileRepository {
           final String at => DateTime.parse(at).toLocal(),
           _ => null,
         },
+        language: AppLanguage.fromCode(row['language'] as String?),
       );
     },
   );
@@ -117,5 +122,11 @@ class SupabaseProfileRepository implements ProfileRepository {
           'reminder_times': settings.times,
         })
         .eq('id', userId),
+  );
+
+  @override
+  Future<void> updateLanguage(String userId, AppLanguage language) => logErrors(
+    'ProfileRepository.updateLanguage',
+    () => _db.from(_table).update({'language': language.code}).eq('id', userId),
   );
 }

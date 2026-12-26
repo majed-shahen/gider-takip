@@ -400,5 +400,5 @@ String relativeTime(DateTime at, DateTime now) {
   if (days == 0) return '${diff.inHours} saat önce';
   if (days == 1) return 'Dün';
   if (days < 7) return '$days gün önce';
-  return formatTrDayMonth(at);
+  return formatDayMonth(at);
 }

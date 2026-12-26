@@ -93,7 +93,7 @@ void main() {
   ) async {
     await openReport(tester, backend: backendWithLastMonth());
 
-    expect(find.text(formatTrMonth(thisMonth)), findsOneWidget);
+    expect(find.text(formatMonth(thisMonth)), findsOneWidget);
     // No future months.
     expect(enabled(tester, arrow('Sonraki ay')), isFalse);
     expect(total('₺13.680'), findsOneWidget);
@@ -115,25 +115,25 @@ void main() {
     await tester.tap(arrow('Önceki ay'));
     await tester.pumpAndSettle();
 
-    expect(find.text(formatTrMonth(lastMonth)), findsOneWidget);
+    expect(find.text(formatMonth(lastMonth)), findsOneWidget);
     expect(total('₺2.000'), findsOneWidget);
     expect(enabled(tester, arrow('Önceki ay')), isFalse);
     expect(enabled(tester, arrow('Sonraki ay')), isTrue);
 
     await tester.tap(arrow('Sonraki ay'));
     await tester.pumpAndSettle();
-    expect(find.text(formatTrMonth(thisMonth)), findsOneWidget);
+    expect(find.text(formatMonth(thisMonth)), findsOneWidget);
   });
 
   testWidgets('a bar of "Son 6 ay" opens its month', (tester) async {
     await openReport(tester, backend: backendWithLastMonth());
 
     // The bars are labelled with the first 3 letters: "Kas".
-    final bar = find.text(trMonthName(lastMonth).substring(0, 3));
+    final bar = find.text(monthName(lastMonth).substring(0, 3));
     await scrollTo(tester, bar);
     await tester.tap(bar);
     await tester.pumpAndSettle();
-    await scrollTo(tester, find.text(formatTrMonth(lastMonth)));
+    await scrollTo(tester, find.text(formatMonth(lastMonth)));
     expect(total('₺2.000'), findsOneWidget);
   });
 

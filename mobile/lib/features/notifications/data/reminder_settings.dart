@@ -97,9 +97,9 @@ class ReminderSettings {
     for (var i = 0; i < days.length; i++) {
       final d = days[i];
       final lastOfMonth = i == days.length - 1 || days[i + 1].month != d.month;
-      parts.add(lastOfMonth ? formatTrDayMonth(d) : '${d.day}');
+      parts.add(lastOfMonth ? formatDayMonth(d) : '${d.day}');
     }
-    return 'Son ödeme ${formatTrDayMonth(due)} ise: ${parts.join(', ')} · '
+    return 'Son ödeme ${formatDayMonth(due)} ise: ${parts.join(', ')} · '
         '${joinTimes(sorted().times)}';
   }
 

@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/brandfetch_config.dart';
 import 'core/config/supabase_config.dart';
+import 'core/l10n/l10n.dart';
+import 'core/l10n/language_store.dart';
 import 'core/providers/today_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/app_routes.dart';
@@ -15,6 +17,7 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/bank/background/bank_sms_background.dart';
 import 'features/bank/providers/bank_providers.dart';
 import 'features/notifications/providers/notification_providers.dart';
+import 'features/profile/providers/language_provider.dart';
 import 'features/splash/providers/splash_image_provider.dart';
 
 /// A bank SMS that arrives while the app is closed (task 35): started by
@@ -43,6 +46,10 @@ Future<void> main() async {
   // still showing), so the Flutter splash can draw it immediately.
   final splashImage = await decodeSplashImage();
 
+  // The language chosen on this phone (task 51), so the first frame is
+  // already in it; null: follow the phone until the profile says otherwise.
+  final savedLanguage = await const PrefsLanguageStore().read();
+
   runApp(
     ProviderScope(
       // No automatic retries of failed loads (Riverpod's default): the
@@ -50,6 +57,7 @@ Future<void> main() async {
       retry: (_, _) => null,
       overrides: [
         splashImageProvider.overrideWithValue(splashImage),
+        savedLanguageProvider.overrideWithValue(savedLanguage),
         // Merchant logos; null (no logos, text badges only) if not in .env.
         brandfetchClientIdProvider.overrideWithValue(
           brandfetchClientIdFromEnv(dotenv.env),
@@ -88,17 +96,19 @@ class App extends ConsumerWidget {
       route == AppRoutes.groups ? router.go(route) : router.push(route);
     });
     return MaterialApp.router(
-      title: 'Payım',
+      title: 'Payım', // the brand, the same in every language
       // Android may kill the app in the background (MIUI "camera boost"…).
       // With this, it comes back on the same screen with its saved state
       // (route stack, Gider Ekle draft, an open scan review), task 49.
       restorationScopeId: 'app',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      // Turkish system widgets (date picker, dialogs).
-      locale: const Locale('tr', 'TR'),
-      supportedLocales: const [Locale('tr', 'TR')],
+      // The app's language (task 51), also for the system widgets (date
+      // picker, dialogs).
+      locale: ref.watch(appLanguageProvider).locale,
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

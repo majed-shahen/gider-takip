@@ -94,7 +94,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         Expanded(child: Text('Geçmiş', style: AppTextStyles.screenTitle)),
         Text.rich(
           TextSpan(
-            text: '${trMonthName(ref.watch(currentMonthProvider))}: ',
+            text: '${monthName(ref.watch(currentMonthProvider))}: ',
             style: labelStyle,
             children: [
               TextSpan(

@@ -38,7 +38,7 @@ class MonthSwitcher extends StatelessWidget {
             onTap: onPrevious,
           ),
           Text(
-            formatTrMonth(month),
+            formatMonth(month),
             style: AppTextStyles.control.copyWith(fontWeight: FontWeight.w600),
           ),
           _Arrow(

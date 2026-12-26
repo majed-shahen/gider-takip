@@ -7,5 +7,5 @@ String timeLabel(DateTime at) =>
 
 /// "8 Aralık 15:58"; just "8 Aralık" when the SMS had no time (midnight).
 String bankDateLabel(DateTime at) => at.hour == 0 && at.minute == 0
-    ? formatTrDayMonth(at)
-    : '${formatTrDayMonth(at)} ${timeLabel(at)}';
+    ? formatDayMonth(at)
+    : '${formatDayMonth(at)} ${timeLabel(at)}';

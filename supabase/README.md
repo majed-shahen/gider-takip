@@ -31,11 +31,12 @@ paste the whole file and press **Run**:
 | 19–25 | `migrations/0019_…` to `0025_…` | Run them too, in order; each file explains itself at the top |
 | 26 | `migrations/0026_security_fixes.sql` | Fixes from [`docs/security-audit.md`](../docs/security-audit.md): payments, receipt items, the scan log and a bill's paid state are written only by functions; links between rows can't be changed; group functions lock the group before checking membership; a removed member's invite code stops working. **Redeploy `scan-receipt` right after it** |
 | 27 | `migrations/0027_approval_bill_id.sql` | `my_approvals()` also returns the expense's `bill_id`, so the payer can undo a group bill that waits for approval or was rejected (task 50) |
+| 28 | `migrations/0028_profile_language.sql` | `profiles.language` (`tr` / `en`, null = follow the phone), task 51 |
 
 - Each file is wrapped in `begin; … commit;`. If a file fails, **nothing** from it is saved:
   fix the problem and run the same file again.
 - 0001–0004 and 0007–0012 are meant to run **once** on a fresh project (running them again fails
-  with "already exists"). 0005, 0006, 0013–0018, 0026 and 0027 are safe to run again.
+  with "already exists"). 0005, 0006, 0013–0018, 0026–0028 are safe to run again.
 - To start over on a test project: **Database → Tables**, delete the tables, or create a new project.
 
 ## Edge Functions

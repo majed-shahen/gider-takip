@@ -22,10 +22,13 @@ import '../../notifications/data/local_notifications.dart';
 import '../../notifications/presentation/notification_permission_flow.dart';
 import '../../notifications/presentation/reminder_settings_sheet.dart';
 import '../../notifications/providers/notification_providers.dart';
+import '../providers/language_provider.dart';
 import '../providers/profile_providers.dart';
 import 'widgets/edit_income_sheet.dart';
 import 'widgets/edit_name_sheet.dart';
+import 'widgets/language_sheet.dart';
 import 'widgets/reset_buttons.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Profil — docs/design/screens/Profile.dc.html
 class ProfileScreen extends ConsumerWidget {
@@ -50,26 +53,21 @@ class ProfileScreen extends ConsumerWidget {
             const SizedBox(height: _gap),
             const _UserCard(),
             const SizedBox(height: _gap),
-            Text('Para', style: AppTextStyles.label),
+            Text(context.l10n.profileMoney, style: AppTextStyles.label),
             const SizedBox(height: _gap),
             const _MoneyCard(),
             const SizedBox(height: _gap),
-            Text('Otomatik takip', style: AppTextStyles.label),
+            Text(context.l10n.profileAutoTracking, style: AppTextStyles.label),
             const SizedBox(height: _gap),
             const _BankReadingCard(),
             const SizedBox(height: _gap),
-            Text('Bildirimler', style: AppTextStyles.label),
+            Text(context.l10n.profileNotifications, style: AppTextStyles.label),
             const SizedBox(height: _gap),
             const _NotificationsCard(),
             const SizedBox(height: _gap),
-            // Display only for now.
-            const _RowsCard(
-              children: [
-                SettingsRow(title: 'Dil', value: 'Türkçe', showDivider: false),
-              ],
-            ),
+            const _LanguageCard(),
             const SizedBox(height: _gap),
-            Text('Veriler', style: AppTextStyles.label),
+            Text(context.l10n.profileData, style: AppTextStyles.label),
             const SizedBox(height: _gap),
             const ResetButtons(),
             const SizedBox(height: _gap),
@@ -85,13 +83,13 @@ class ProfileScreen extends ConsumerWidget {
       children: [
         AppIconButton(
           icon: Icons.arrow_back,
-          semanticLabel: 'Geri',
+          semanticLabel: context.l10n.commonBack,
           onTap: () =>
               context.canPop() ? context.pop() : context.go(AppRoutes.home),
         ),
         Expanded(
           child: Text(
-            'Profil',
+            context.l10n.profileTitle,
             textAlign: TextAlign.center,
             style: AppTextStyles.sectionTitle,
           ),
@@ -176,11 +174,31 @@ class _UserCard extends ConsumerWidget {
                   color: AppColors.textPrimary,
                 ),
               ),
-              child: const Text('Düzenle'),
+              child: Text(context.l10n.commonEdit),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Dil" (task 51): the current language; tapping opens the choice.
+class _LanguageCard extends ConsumerWidget {
+  const _LanguageCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(appLanguageProvider);
+    return _RowsCard(
+      children: [
+        SettingsRow(
+          title: context.l10n.profileLanguage,
+          value: languageName(context, language),
+          showDivider: false,
+          onTap: () => showLanguageSheet(context),
+        ),
+      ],
     );
   }
 }
@@ -197,26 +215,26 @@ class _MoneyCard extends ConsumerWidget {
     return _RowsCard(
       children: [
         SettingsRow(
-          title: 'Aylık gelir (maaş)',
+          title: context.l10n.profileIncome,
           value: formatKurusCompact(income),
           valueStyle: AppTextStyles.bodyBold,
           onTap: () => showEditIncomeSheet(context),
         ),
         SettingsRow(
-          title: 'Bütçe limitleri',
+          title: context.l10n.profileBudgetLimits,
           value: switch (limitCount) {
             null => null,
-            0 => 'Henüz yok',
-            _ => '$limitCount limit',
+            0 => context.l10n.profileNoLimits,
+            final count => context.l10n.profileLimitCount(count),
           },
           onTap: () => context.push(AppRoutes.budget),
         ),
         SettingsRow(
-          title: 'Kategoriler',
+          title: context.l10n.profileCategories,
           onTap: () => context.push(AppRoutes.categories),
         ),
         SettingsRow(
-          title: 'Tekrarlanan giderler ve faturalar',
+          title: context.l10n.profileRecurringAndBills,
           onTap: () => context.push(AppRoutes.bills),
           showDivider: false,
         ),
@@ -248,28 +266,23 @@ Future<bool?> setBankReading(
     case SmsPermission.granted:
       break;
     case SmsPermission.unsupported:
-      snack(
-        "Banka SMS'leri yalnızca Android'de okunabilir. Banka harcamalarında "
-        '"SMS yapıştır" her telefonda çalışır.',
-      );
+      snack(context.l10n.profileBankSmsAndroidOnly);
       return null;
     case SmsPermission.permanentlyDenied:
       final open = await showConfirmDialog(
         context,
-        title: 'SMS izni kapalı',
-        message:
-            'Android bu izni artık sormuyor. Ayarlar › İzinler › SMS '
-            'bölümünden açabilirsin.',
-        action: 'Ayarları aç',
+        title: context.l10n.profileSmsPermissionOffTitle,
+        message: context.l10n.profileSmsPermissionOffMessage,
+        action: context.l10n.commonOpenSettings,
       );
       if (open) await ref.read(smsSourceProvider).openSettings();
       return null;
     case SmsPermission.denied:
       final agreed = await showConfirmDialog(
         context,
-        title: "Banka SMS'lerini oku",
+        title: context.l10n.profileReadBankSms,
         message: bankPermissionExplanation,
-        action: 'İzin ver',
+        action: context.l10n.commonAllow,
       );
       if (!agreed) return null;
       permission = await ref.read(smsPermissionProvider.notifier).request();
@@ -295,15 +308,11 @@ Future<bool?> setBankReading(
 }
 
 /// Shown before Android's permission dialog.
-const bankPermissionExplanation =
-    "Payım banka SMS'lerini sadece telefonunda okur. Mesajın kendisi, "
-    'şifreler, kart ve hesap numaraları asla kaydedilmez; sadece tutar, '
-    'iş yeri, tarih ve banka adı saklanır. Hiçbir şey sen onaylamadan '
-    'harcama olarak eklenmez.';
+String get bankPermissionExplanation =>
+    currentL10n.profileBankPermissionExplanation;
 
-const bankPermissionDeniedMessage =
-    'SMS izni verilmedi. Banka harcamalarında "SMS yapıştır" ile yine '
-    'ekleyebilirsin.';
+String get bankPermissionDeniedMessage =>
+    currentL10n.profileBankPermissionDenied;
 
 class _BankReadingCard extends ConsumerWidget {
   const _BankReadingCard();
@@ -327,7 +336,7 @@ class _BankReadingCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      "Banka SMS'lerini oku",
+                      context.l10n.profileReadBankSms,
                       style: AppTextStyles.bodyStrong,
                     ),
                   ),
@@ -340,16 +349,16 @@ class _BankReadingCard extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                "Sadece banka SMS'leri okunur ve telefonunda işlenir; mesajlar "
-                'sunucuya gönderilmez. Harcamalar sen onaylayınca eklenir. '
-                'Yalnızca Android.',
+                context.l10n.profileBankReadingInfo,
                 style: AppTextStyles.labelRegular.copyWith(height: 1.45),
               ),
               const SizedBox(height: 4),
             ],
             SettingsRow(
-              title: 'Banka harcamaları',
-              value: pending > 0 ? '$pending bekliyor' : null,
+              title: context.l10n.profileBankExpenses,
+              value: pending > 0
+                  ? context.l10n.profileBankPending(pending)
+                  : null,
               showDivider: false,
               onTap: () => context.push(AppRoutes.bankAlert),
             ),
@@ -389,12 +398,12 @@ class _NotificationsCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Son ödeme günü hatırlat',
+                        context.l10n.profileBillReminders,
                         style: AppTextStyles.bodyStrong,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Faturalardan önce bildirim al.',
+                        context.l10n.profileBillRemindersInfo,
                         style: AppTextStyles.labelRegular,
                       ),
                     ],
@@ -412,7 +421,7 @@ class _NotificationsCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Telefon bildirimleri kapalı.',
+                      context.l10n.profilePhoneNotificationsOff,
                       style: AppTextStyles.labelRegular.copyWith(
                         color: AppColors.warningText,
                       ),
@@ -424,7 +433,7 @@ class _NotificationsCard extends ConsumerWidget {
                       ref,
                       deniedMessage: remindersDeniedMessage,
                     ),
-                    child: const Text('İzin ver'),
+                    child: Text(context.l10n.commonAllow),
                   ),
                 ],
               ),
@@ -441,7 +450,7 @@ class _NotificationsCard extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Hatırlatma ayarları',
+                            context.l10n.profileReminderSettings,
                             style: AppTextStyles.bodyStrong,
                           ),
                           const SizedBox(height: 2),
@@ -476,17 +485,17 @@ class _SignOutButton extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Çıkış yapılsın mı?'),
-        content: const Text('Tekrar giriş yaparak devam edebilirsin.'),
+        title: Text(dialogContext.l10n.profileSignOutQuestion),
+        content: Text(dialogContext.l10n.profileSignOutMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(dialogContext.l10n.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Çıkış yap'),
+            child: Text(dialogContext.l10n.profileSignOut),
           ),
         ],
       ),
@@ -516,7 +525,7 @@ class _SignOutButton extends ConsumerWidget {
         side: const BorderSide(color: AppColors.dangerBorder, width: 1.5),
         textStyle: AppTextStyles.bodyBold,
       ),
-      child: const Text('Çıkış yap'),
+      child: Text(context.l10n.profileSignOut),
     );
   }
 }

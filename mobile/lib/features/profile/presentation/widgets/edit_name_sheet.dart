@@ -9,6 +9,7 @@ import '../../../../core/widgets/labeled_text_field.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../../auth/data/auth_validators.dart';
 import '../../providers/profile_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Düzenle" on the Profil card: change the display name.
 Future<void> showEditNameSheet(BuildContext context) {
@@ -72,10 +73,13 @@ class _EditNameSheetState extends ConsumerState<_EditNameSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Adını düzenle', style: AppTextStyles.sectionTitle),
+            Text(
+              context.l10n.profileEditNameTitle,
+              style: AppTextStyles.sectionTitle,
+            ),
             const SizedBox(height: AppSpacing.sectionGap),
             LabeledTextField(
-              label: 'Ad',
+              label: context.l10n.commonName,
               controller: _nameController,
               validator: validateName,
               textCapitalization: TextCapitalization.words,

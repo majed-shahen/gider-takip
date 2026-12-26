@@ -5,6 +5,7 @@ import '../router/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
+import '../l10n/l10n.dart';
 
 /// Bottom navigation bar from docs/design/screens/Home.dc.html:
 /// four tabs plus a raised "Gider ekle" button in the middle.
@@ -49,27 +50,27 @@ class AppBottomNav extends StatelessWidget {
         children: [
           _NavTab(
             icon: Icons.home_outlined,
-            label: 'Ana Sayfa',
+            label: context.l10n.navHome,
             selected: current == 0,
             onTap: () => _onTabTap(0),
           ),
           _NavTab(
             icon: Icons.format_list_bulleted,
-            label: 'Geçmiş',
+            label: context.l10n.navHistory,
             selected: current == 1,
             onTap: () => _onTabTap(1),
           ),
           _AddButton(onTap: () => context.push(AppRoutes.addExpense)),
           _NavTab(
             icon: Icons.group_outlined,
-            label: 'Ortak Ev',
+            label: context.l10n.navGroups,
             badge: groupsBadge,
             selected: current == 2,
             onTap: () => _onTabTap(2),
           ),
           _NavTab(
             icon: Icons.bar_chart,
-            label: 'Rapor',
+            label: context.l10n.navReport,
             selected: current == 3,
             onTap: () => _onTabTap(3),
           ),
@@ -103,7 +104,7 @@ class _NavTab extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      value: badge > 0 ? '$badge onay bekliyor' : null,
+      value: badge > 0 ? context.l10n.navPendingApprovals(badge) : null,
       child: InkResponse(
         onTap: onTap,
         radius: 32,
@@ -155,7 +156,7 @@ class _AddButton extends StatelessWidget {
     return Transform.translate(
       offset: const Offset(0, -13),
       child: Tooltip(
-        message: 'Gider ekle',
+        message: context.l10n.navAddExpense,
         child: Container(
           width: _size,
           height: _size,

@@ -17,6 +17,7 @@ import '../providers/home_providers.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/home_header.dart';
 import 'widgets/quick_action_tile.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Ana Sayfa — docs/design/screens/Home.dc.html
 class HomeScreen extends ConsumerWidget {
@@ -55,7 +56,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: QuickActionTile(
                       icon: Icons.document_scanner_outlined,
-                      label: 'Fiş tara',
+                      label: context.l10n.homeScanReceipt,
                       colors: CategoryColor.market,
                       onTap: () => context.push(AppRoutes.scan),
                     ),
@@ -64,7 +65,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: QuickActionTile(
                       icon: Icons.bolt_outlined,
-                      label: 'Faturalar',
+                      label: context.l10n.homeBills,
                       colors: CategoryColor.fatura,
                       onTap: () => context.push(AppRoutes.bills),
                     ),
@@ -73,7 +74,7 @@ class HomeScreen extends ConsumerWidget {
                   Expanded(
                     child: QuickActionTile(
                       icon: Icons.group_outlined,
-                      label: 'Ortak Ev',
+                      label: context.l10n.homeSharedHouse,
                       colors: CategoryColor.yemeIcme,
                       // go (not push) so it switches to the Ortak Ev tab.
                       onTap: () => context.go(AppRoutes.groups),
@@ -83,8 +84,8 @@ class HomeScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.sectionGap),
               SectionHeader(
-                title: 'Son harcamalar',
-                actionLabel: 'Tümü',
+                title: context.l10n.homeRecentExpenses,
+                actionLabel: context.l10n.homeSeeAll,
                 onAction: () => context.go(AppRoutes.history),
               ),
               const SizedBox(height: 10),
@@ -129,12 +130,12 @@ class _NoExpenses extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 20),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
       child: EmptyState(
         icon: Icons.receipt_long_outlined,
-        title: 'Henüz gider yok',
-        message: '+ butonuyla ilk giderini ekle.',
+        title: context.l10n.homeNoExpensesTitle,
+        message: context.l10n.homeNoExpensesMessage,
       ),
     );
   }

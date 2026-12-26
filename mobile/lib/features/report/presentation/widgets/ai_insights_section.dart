@@ -137,7 +137,7 @@ class _AiInsightsSectionState extends ConsumerState<AiInsightsSection> {
 
 /// "12 Aralık, 14:05"
 String _createdLabel(DateTime at) =>
-    '${formatTrDayMonth(at)}, ${at.hour.toString().padLeft(2, '0')}:'
+    '${formatDayMonth(at)}, ${at.hour.toString().padLeft(2, '0')}:'
     '${at.minute.toString().padLeft(2, '0')}';
 
 /// A design card: the bold title, then the text.

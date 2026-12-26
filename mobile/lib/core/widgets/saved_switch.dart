@@ -41,7 +41,7 @@ class _SavedSwitchState extends State<SavedSwitch> {
     if (saved == false) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(saveErrorMessage)));
+        ..showSnackBar(SnackBar(content: Text(saveErrorMessage)));
     }
   }
 

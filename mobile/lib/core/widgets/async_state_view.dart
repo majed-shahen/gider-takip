@@ -5,6 +5,7 @@ import '../errors/error_messages.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import 'icon_tile.dart';
+import '../l10n/l10n.dart';
 
 /// Shows [builder] once every value in [values] has data, a spinner while
 /// the first load is running, or a Turkish error with "Tekrar dene".
@@ -77,7 +78,10 @@ class ErrorRetryView extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Tekrar dene')),
+          OutlinedButton(
+            onPressed: onRetry,
+            child: Text(context.l10n.commonRetry),
+          ),
         ],
       ),
     );

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_icon_button.dart';
 import '../../../../core/widgets/labeled_text_field.dart';
 import '../../data/auth_validators.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// Shared layout of the auth screens (Giriş, Kayıt, E-postanı doğrula,
 /// Şifremi unuttum): back button, title, subtitle, the form, and a footer
@@ -53,7 +54,7 @@ class AuthScaffold extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: AppIconButton(
                         icon: Icons.arrow_back,
-                        semanticLabel: 'Geri',
+                        semanticLabel: context.l10n.commonBack,
                         onTap: onBack,
                       ),
                     ),
@@ -167,9 +168,9 @@ class AuthCodeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LabeledTextField(
-      label: 'Doğrulama kodu',
+      label: context.l10n.authCodeLabel,
       controller: controller,
-      hint: '$otpCodeLength haneli kod',
+      hint: context.l10n.authCodeHint(otpCodeLength),
       validator: validateOtpCode,
       keyboardType: TextInputType.number,
       textInputAction: TextInputAction.done,
@@ -248,8 +249,8 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
         style: TextButton.styleFrom(textStyle: AppTextStyles.link),
         child: Text(
           waiting
-              ? 'Tekrar gönder (${_secondsLeft ~/ 60}:$seconds)'
-              : 'Kodu tekrar gönder',
+              ? context.l10n.authResendIn('${_secondsLeft ~/ 60}:$seconds')
+              : context.l10n.authResendCode,
         ),
       ),
     );
@@ -257,7 +258,7 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
 }
 
 void showComingSoon(BuildContext context) =>
-    showAuthMessage(context, 'Yakında');
+    showAuthMessage(context, context.l10n.commonComingSoon);
 
 /// Shows [message] (e.g. a Turkish auth error) at the bottom of the screen,
 /// replacing any message that is still visible.

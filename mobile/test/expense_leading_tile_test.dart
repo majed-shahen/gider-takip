@@ -9,6 +9,8 @@ import 'package:mobile/core/models/expense.dart';
 import 'package:mobile/core/models/expense_category.dart';
 import 'package:mobile/core/widgets/expense_leading_tile.dart';
 
+import 'helpers/pump_app.dart';
+
 // The rule: logo → bill icon → receipt badge → category icon.
 // No network: flutter_test fails every HTTP request.
 void main() {
@@ -40,7 +42,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [brandfetchClientIdProvider.overrideWithValue(clientId)],
-        child: MaterialApp(home: Scaffold(body: ExpenseLeadingTile(e))),
+        child: testMaterialApp(home: Scaffold(body: ExpenseLeadingTile(e))),
       ),
     );
   }

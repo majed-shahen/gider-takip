@@ -275,7 +275,7 @@ class _HeroCard extends ConsumerWidget {
       _ => 'Hesaplar denk',
     };
     final total = details.monthTotalKurus;
-    final month = trMonthName(ref.watch(currentMonthProvider));
+    final month = monthName(ref.watch(currentMonthProvider));
     final faded = AppTextStyles.labelRegular.copyWith(
       color: AppColors.surface.withValues(alpha: 0.85),
     );

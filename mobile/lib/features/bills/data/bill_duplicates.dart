@@ -27,7 +27,7 @@ String billSummary(Bill bill) {
   return [
     bill.type.label,
     ?company,
-    if (period != null) formatTrMonth(period),
+    if (period != null) formatMonth(period),
     formatKurus(bill.amountKurus),
   ].join(' · ');
 }

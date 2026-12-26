@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/features/scan/presentation/widgets/mini_owner_toggle.dart';
 
+import 'helpers/pump_app.dart';
+
 void main() {
   /// The toggle on a phone-width item row, with [label] on "Kişi…".
   Future<Size> pumpToggle(WidgetTester tester, String? label) async {
     await tester.pumpWidget(
-      MaterialApp(
+      testMaterialApp(
         home: Scaffold(
           body: SizedBox(
             width: 360,

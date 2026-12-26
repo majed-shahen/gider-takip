@@ -8,6 +8,8 @@ import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/widgets/icon_tile.dart';
 import 'package:mobile/core/widgets/merchant_logo.dart';
 
+import 'helpers/pump_app.dart';
+
 // flutter_test answers every HTTP request with an error, so these tests
 // also cover "offline": no real network is used.
 void main() {
@@ -21,7 +23,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [brandfetchClientIdProvider.overrideWithValue(clientId)],
-        child: MaterialApp(
+        child: testMaterialApp(
           home: Scaffold(
             body: MerchantLogo(
               merchant: merchant,
@@ -46,9 +48,7 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('unknown shop: the text badge, no image request', (
-    tester,
-  ) async {
+  testWidgets('unknown shop: the text badge, no image request', (tester) async {
     await pumpLogo(
       tester,
       clientId: 'test-client',
@@ -79,9 +79,9 @@ void main() {
     expect(find.text('ŞOK'), findsOneWidget);
 
     // Let the (failing) request finish: the badge stays, no broken image.
-    await tester.runAsync(() => Future<void>.delayed(
-      const Duration(milliseconds: 100),
-    ));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump();
     expect(find.text('ŞOK'), findsOneWidget);
     expect(tester.takeException(), isNull);

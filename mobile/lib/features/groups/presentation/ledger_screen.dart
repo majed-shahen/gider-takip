@@ -179,7 +179,7 @@ class _LedgerBody extends ConsumerWidget {
                 collapsedShape: const Border(),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 14),
                 title: Text(
-                  formatTrMonth(m.month),
+                  formatMonth(m.month),
                   style: AppTextStyles.bodyStrong,
                 ),
                 children: [
@@ -253,7 +253,7 @@ class _LedgerBody extends ConsumerWidget {
           children: [
             Text(line.title, style: AppTextStyles.sectionTitle),
             const SizedBox(height: 4),
-            Text(formatTrDate(line.date), style: AppTextStyles.small),
+            Text(formatDate(line.date), style: AppTextStyles.small),
             const SizedBox(height: AppSpacing.sectionGap),
             if (line.kind == LedgerKind.expense) ...[
               _InfoRow('Ödeyen', payer),
@@ -320,7 +320,7 @@ class _LineRow extends StatelessWidget {
               SizedBox(
                 width: _dateWidth,
                 child: Text(
-                  formatTrDayMonth(line.date),
+                  formatDayMonth(line.date),
                   style: AppTextStyles.caption,
                 ),
               ),

@@ -9,10 +9,7 @@ void main() {
     expect(validateEmail('   '), 'E-posta gerekli');
     expect(validateEmail('majed'), 'Geçerli bir e-posta adresi gir');
     expect(validateEmail('majed@mail'), 'Geçerli bir e-posta adresi gir');
-    expect(
-      validateEmail('ma jed@mail.com'),
-      'Geçerli bir e-posta adresi gir',
-    );
+    expect(validateEmail('ma jed@mail.com'), 'Geçerli bir e-posta adresi gir');
     expect(validateEmail('majed@mail.com'), isNull);
     expect(validateEmail('  majed@mail.com  '), isNull);
   });

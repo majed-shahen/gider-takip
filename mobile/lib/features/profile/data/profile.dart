@@ -1,3 +1,4 @@
+import '../../../core/l10n/app_language.dart';
 import '../../notifications/data/reminder_settings.dart';
 
 /// The user's row in public.profiles (only the fields the app uses so far).
@@ -9,6 +10,7 @@ class Profile {
     this.billRemindersEnabled = true,
     this.reminderSettings = ReminderSettings.defaults,
     this.notificationsSeenAt,
+    this.language,
   });
 
   final String displayName;
@@ -29,6 +31,10 @@ class Profile {
   /// (profiles.notifications_seen_at, task 45). Null: never.
   final DateTime? notificationsSeenAt;
 
+  /// The app language the user chose (profiles.language, task 51). Null:
+  /// never chosen, the app follows the phone.
+  final AppLanguage? language;
+
   Profile copyWith({
     String? displayName,
     int? monthlyIncomeKurus,
@@ -36,6 +42,7 @@ class Profile {
     bool? billRemindersEnabled,
     ReminderSettings? reminderSettings,
     DateTime? notificationsSeenAt,
+    AppLanguage? language,
   }) => Profile(
     displayName: displayName ?? this.displayName,
     monthlyIncomeKurus: monthlyIncomeKurus ?? this.monthlyIncomeKurus,
@@ -43,5 +50,6 @@ class Profile {
     billRemindersEnabled: billRemindersEnabled ?? this.billRemindersEnabled,
     reminderSettings: reminderSettings ?? this.reminderSettings,
     notificationsSeenAt: notificationsSeenAt ?? this.notificationsSeenAt,
+    language: language ?? this.language,
   );
 }

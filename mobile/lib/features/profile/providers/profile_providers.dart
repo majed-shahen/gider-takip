@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/l10n/app_language.dart';
+
 import '../../auth/providers/auth_provider.dart';
 import '../../groups/providers/groups_providers.dart';
 import '../../notifications/data/reminder_settings.dart';
@@ -63,6 +65,12 @@ class ProfileNotifier extends AsyncNotifier<Profile?> {
       (profile) => profile.copyWith(reminderSettings: sorted),
     );
   }
+
+  /// The app language (task 51). Returns false if it couldn't be saved.
+  Future<bool> setLanguage(AppLanguage language) => _update(
+    (repo, userId) => repo.updateLanguage(userId, language),
+    (profile) => profile.copyWith(language: language),
+  );
 
   /// Bildirimler was opened: [seenAt] is the server's time of it (task 45).
   void setNotificationsSeenAt(DateTime seenAt) {

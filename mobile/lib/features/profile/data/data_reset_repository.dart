@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/utils/debug_log.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The two reset buttons in Profil (migration 0014). The account (login,
 /// name) always stays, and so does the daily scan log (receipt_scans).
@@ -27,7 +28,7 @@ class SettleBeforeReset implements Exception {
 }
 
 String settleBeforeResetMessage(String groupName) =>
-    'Önce $groupName grubunda hesaplaş';
+    currentL10n.resetSettleFirst(groupName);
 
 /// Task 44b: refused while something waits for approval in [groupName].
 class PendingApprovalsBeforeReset implements Exception {
@@ -40,7 +41,7 @@ class PendingApprovalsBeforeReset implements Exception {
 }
 
 String pendingApprovalsBeforeResetMessage(String groupName) =>
-    '$groupName grubunda onay bekleyen kayıtlar var. Önce onları tamamla.';
+    currentL10n.resetPendingApprovalsFirst(groupName);
 
 /// [SettleBeforeReset] / [PendingApprovalsBeforeReset] for the function's
 /// 'settle_before_reset' / 'pending_approvals_before_leaving' error (its

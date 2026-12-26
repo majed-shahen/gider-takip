@@ -229,7 +229,7 @@ class _Header extends StatelessWidget {
             children: [
               Text(receipt.merchant, style: AppTextStyles.sectionTitleSmall),
               Text(
-                date == null ? count : '${formatTrDate(date)} · $count',
+                date == null ? count : '${formatDate(date)} · $count',
                 style: AppTextStyles.labelRegular,
               ),
             ],

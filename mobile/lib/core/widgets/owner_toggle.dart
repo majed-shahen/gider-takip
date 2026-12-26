@@ -4,6 +4,7 @@ import '../models/expense.dart';
 import '../theme/app_text_styles.dart';
 import 'labeled_section.dart';
 import 'segmented_toggle.dart';
+import '../l10n/l10n.dart';
 
 /// "Sadece bana / Ortak ev" for Gider Ekle and the Yeni ekle sheet.
 ///
@@ -16,7 +17,7 @@ class OwnerToggle extends StatelessWidget {
     required this.label,
     this.selected = ExpenseOwner.me,
     this.onChanged,
-    this.hint = noGroupHint,
+    this.hint,
   });
 
   final String label;
@@ -29,8 +30,7 @@ class OwnerToggle extends StatelessWidget {
   final String? hint;
 
   /// When the user isn't in any group.
-  static const noGroupHint =
-      'Ortak gider için önce Ortak Ev sekmesinden bir gruba katıl.';
+  static String get noGroupHint => currentL10n.ownerToggleNoGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +42,9 @@ class OwnerToggle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegmentedToggle<ExpenseOwner>(
-            options: const [
-              (ExpenseOwner.me, 'Sadece bana'),
-              (ExpenseOwner.shared, 'Ortak Ev'),
+            options: [
+              (ExpenseOwner.me, context.l10n.commonOnlyMe),
+              (ExpenseOwner.shared, context.l10n.commonSharedHouse),
             ],
             selected: enabled ? selected : ExpenseOwner.me,
             disabled: enabled ? const {} : const {ExpenseOwner.shared},

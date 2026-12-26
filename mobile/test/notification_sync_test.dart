@@ -123,7 +123,10 @@ void main() {
     final backend = backendWithData();
     await tester.runAsync(() async {
       final container = await start(backend);
-      final rent = container.read(recurringExpensesProvider).requireValue.single;
+      final rent = container
+          .read(recurringExpensesProvider)
+          .requireValue
+          .single;
       await container
           .read(recurringExpensesProvider.notifier)
           .edit(rent.copyWith(amountKurus: 900000));

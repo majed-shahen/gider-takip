@@ -21,9 +21,7 @@ bool isPastMonth(DateTime date, DateTime now) =>
 /// "Bu fiş 25 Kasım tarihli." / "Bu fiş 25 Kasım 2024 tarihli." (another
 /// year). [noun]: "fiş", "harcama".
 String pastMonthTitle(String noun, DateTime date, DateTime now) {
-  final day = date.year == now.year
-      ? formatTrDayMonth(date)
-      : formatTrDate(date);
+  final day = date.year == now.year ? formatDayMonth(date) : formatDate(date);
   return 'Bu $noun $day tarihli.';
 }
 
@@ -31,7 +29,7 @@ String pastMonthTitle(String noun, DateTime date, DateTime now) {
 /// year's suffix depends on how it's read aloud, so it's left out).
 String pastMonthOriginalLabel(DateTime date, DateTime now) {
   if (date.year != now.year) return 'O tarihe kaydet';
-  final month = trMonthName(date);
+  final month = monthName(date);
   return "$month'${_dativeSuffix(month)} kaydet";
 }
 

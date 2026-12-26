@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_text_styles.dart';
 import 'widgets/onboarding_slides.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// Karşılama — docs/design/screens/Onboarding.dc.html
 class OnboardingScreen extends StatefulWidget {
@@ -19,12 +20,11 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const double _gap = 28;
   static const double _logoSize = 40;
-  static const _slides = OnboardingSlide.slides;
 
   final _pageController = PageController();
   int _page = 0;
 
-  bool get _isLastPage => _page == _slides.length - 1;
+  bool get _isLastPage => _page == OnboardingSlide.count - 1;
 
   @override
   void dispose() {
@@ -71,11 +71,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: PageView(
                     controller: _pageController,
                     onPageChanged: (page) => setState(() => _page = page),
-                    children: _slides,
+                    children: OnboardingSlide.slidesOf(context.l10n),
                   ),
                 ),
                 const SizedBox(height: _gap),
-                _PageDots(count: _slides.length, active: _page),
+                _PageDots(count: OnboardingSlide.count, active: _page),
                 const SizedBox(height: _gap),
                 Padding(padding: sidePadding, child: _buildButtons()),
               ],
@@ -100,7 +100,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           child: Image.asset(
             'assets/splash/splash_logo.png',
-            semanticLabel: 'Payım logosu',
+            semanticLabel: context.l10n.onboardingLogo,
           ),
         ),
         const SizedBox(width: 10),
@@ -122,7 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             backgroundColor: AppColors.surface,
             foregroundColor: AppColors.primaryDark,
           ),
-          child: const Text('Başlayalım'),
+          child: Text(context.l10n.onboardingStart),
         ),
         const SizedBox(height: 12),
         TextButton(
@@ -131,7 +131,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             foregroundColor: AppColors.surface,
             textStyle: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500),
           ),
-          child: const Text('Zaten hesabım var'),
+          child: Text(context.l10n.onboardingHaveAccount),
         ),
       ],
     );
@@ -150,7 +150,7 @@ class _PageDots extends StatelessWidget {
     final inactive = AppColors.surface.withValues(alpha: 0.4);
 
     return Semantics(
-      label: 'Sayfa ${active + 1} / $count',
+      label: context.l10n.onboardingPage(active + 1, count),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

@@ -38,7 +38,7 @@ Future<void> _pumpSheet(
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    MaterialApp(
+    testMaterialApp(
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(

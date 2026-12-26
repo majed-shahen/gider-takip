@@ -4,6 +4,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:mobile/core/l10n/app_language.dart';
+import 'package:mobile/core/l10n/language_store.dart';
 import 'package:mobile/core/providers/today_provider.dart';
 import 'package:mobile/features/auth/data/app_user.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
@@ -20,6 +22,7 @@ import 'package:mobile/features/notifications/providers/notification_providers.d
 import 'package:mobile/features/profile/data/data_reset_repository.dart';
 import 'package:mobile/features/profile/data/profile.dart';
 import 'package:mobile/features/profile/data/profile_repository.dart';
+import 'package:mobile/features/profile/providers/language_provider.dart';
 import 'package:mobile/features/profile/providers/profile_providers.dart';
 import 'package:mobile/features/report/providers/report_providers.dart';
 import 'package:mobile/features/scan/data/receipt_math.dart';
@@ -130,7 +133,16 @@ class FakeBackend {
     shareTextProvider.overrideWithValue((text) async => sharedTexts.add(text)),
     cameraListProvider.overrideWithValue(() => cameraList()),
     clockProvider.overrideWithValue(() => clock()),
+    // Task 51: tests are Turkish (the test platform's locale is en_US)
+    // unless a test sets [phoneLanguage] or chooses English.
+    phoneLanguageProvider.overrideWithValue(phoneLanguage),
+    languageStoreProvider.overrideWithValue(languageStore),
   ];
+
+  /// The phone's language (task 51); Turkish by default.
+  AppLanguage phoneLanguage = AppLanguage.tr;
+
+  final languageStore = FakeLanguageStore();
 
   /// Like the app: no automatic retries, so a failure stays visible (and no
   /// retry timers are left running at the end of a test).
@@ -356,6 +368,12 @@ class FakeProfileRepository implements ProfileRepository {
     if (failWrites) throw StateError('offline');
     rows[userId] = rows[userId]!.copyWith(reminderSettings: settings);
   }
+
+  @override
+  Future<void> updateLanguage(String userId, AppLanguage language) async {
+    if (failWrites) throw StateError('offline');
+    rows[userId] = rows[userId]!.copyWith(language: language);
+  }
 }
 
 /// Like reset_personal_data / reset_everything (0014), on the fakes.
@@ -465,4 +483,15 @@ class FakeDataResetRepository implements DataResetRepository {
       _backend.profiles.rows[userId] = profile.copyWith(monthlyIncomeKurus: 0);
     }
   }
+}
+
+/// The phone's copy of the chosen language (task 51), in memory.
+class FakeLanguageStore implements LanguageStore {
+  AppLanguage? saved;
+
+  @override
+  Future<AppLanguage?> read() async => saved;
+
+  @override
+  Future<void> save(AppLanguage language) async => saved = language;
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:mobile/core/l10n/l10n.dart';
 import 'package:mobile/core/router/app_router.dart';
 import 'package:mobile/core/router/app_routes.dart';
 import 'package:mobile/main.dart';
@@ -57,3 +58,12 @@ Future<FakeBackend> pumpApp(
   }
   return fake;
 }
+
+/// A bare MaterialApp for one widget, in Turkish like the app's tests
+/// (task 51: the widgets read their texts from AppLocalizations).
+MaterialApp testMaterialApp({required Widget home}) => MaterialApp(
+  locale: const Locale('tr'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: home,
+);

@@ -10,17 +10,12 @@ import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/labeled_text_field.dart';
 import '../../data/data_reset_repository.dart';
 import '../../providers/profile_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
-/// What "Her şeyi sıfırla" asks the user to type.
-const resetConfirmWord = 'SIFIRLA';
+/// What "Her şeyi sıfırla" asks the user to type ("SIFIRLA" / "RESET").
+String get resetConfirmWord => currentL10n.resetConfirmWord;
 
-const _resetDoneMessage = 'Verilerin sıfırlandı';
-
-const _personalResetMessage =
-    'Silinecek: kişisel harcamaların, faturaların, tekrarlanan giderlerin, '
-    'bütçe limitlerin, aylık gelirin ve fişlerin (fotoğraflarıyla).\n\n'
-    'Kalacak: hesabın, adın, grupların ve ortak harcamalar. Ortak ürünlü '
-    'fişlerin yalnızca ortak kısmı kalır.';
+String get _resetDoneMessage => currentL10n.resetDone;
 
 /// The Turkish message for a failed reset.
 String resetErrorMessage(Object error) => switch (error) {
@@ -98,9 +93,9 @@ class _PersonalResetButtonState extends ConsumerState<_PersonalResetButton> {
   Future<void> _reset() async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Emin misin?',
-      message: _personalResetMessage,
-      action: 'Sıfırla',
+      title: context.l10n.resetAreYouSure,
+      message: context.l10n.resetPersonalExplanation,
+      action: context.l10n.resetAction,
       danger: true,
     );
     if (!confirmed || !mounted) return;
@@ -120,7 +115,7 @@ class _PersonalResetButtonState extends ConsumerState<_PersonalResetButton> {
   @override
   Widget build(BuildContext context) {
     return _ResetButton(
-      label: _busy ? 'Sıfırlanıyor…' : 'Harcamalarımı sıfırla',
+      label: _busy ? context.l10n.resetResetting : context.l10n.resetPersonal,
       onPressed: _busy ? null : _reset,
       color: AppColors.warningText,
       border: AppColors.warning,
@@ -151,7 +146,7 @@ class _EverythingResetButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _ResetButton(
-      label: 'Her şeyi sıfırla',
+      label: context.l10n.resetEverything,
       onPressed: () => _start(context, ref),
       color: AppColors.dangerText,
       border: AppColors.dangerBorder,
@@ -220,7 +215,7 @@ class _ResetEverythingSheetState extends ConsumerState<_ResetEverythingSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Her şeyi sıfırla',
+            context.l10n.resetEverything,
             style: AppTextStyles.sectionTitle.copyWith(
               color: AppColors.dangerText,
             ),
@@ -233,19 +228,13 @@ class _ResetEverythingSheetState extends ConsumerState<_ResetEverythingSheet> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              'Bu geri alınamaz. Kişisel harcamaların, faturaların, '
-              'tekrarlanan giderlerin, bütçe limitlerin, aylık gelirin ve '
-              'fişlerin silinir; ayrıca tüm gruplarından ayrılırsın.\n\n'
-              'Grup kurucusuysan kuruculuk en eski üyeye geçer; son üyeysen '
-              'grup kapanır. Geçmiş ortak harcamalar diğer üyelerde kalır, '
-              'adın "ayrıldı" olarak görünür.\n\n'
-              'Hesabın ve adın kalır.',
+              context.l10n.resetEverythingExplanation,
               style: AppTextStyles.body.copyWith(color: AppColors.dangerText),
             ),
           ),
           const SizedBox(height: AppSpacing.sectionGap),
           LabeledTextField(
-            label: 'Onaylamak için $resetConfirmWord yaz',
+            label: context.l10n.resetTypeToConfirm(resetConfirmWord),
             controller: _controller,
             textCapitalization: TextCapitalization.characters,
             hint: resetConfirmWord,
@@ -265,7 +254,11 @@ class _ResetEverythingSheetState extends ConsumerState<_ResetEverythingSheet> {
               backgroundColor: AppColors.danger,
               foregroundColor: AppColors.surface,
             ),
-            child: Text(_busy ? 'Sıfırlanıyor…' : 'Her şeyi sıfırla'),
+            child: Text(
+              _busy
+                  ? context.l10n.resetResetting
+                  : context.l10n.resetEverything,
+            ),
           ),
         ],
       ),

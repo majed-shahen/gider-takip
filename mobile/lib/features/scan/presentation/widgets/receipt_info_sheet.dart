@@ -45,7 +45,7 @@ class _ReceiptInfoSheetState extends State<ReceiptInfoSheet> {
   static final _earliest = DateTime(2000);
 
   static String _dateLabel(DateTime? date) =>
-      date == null ? '' : formatTrDate(date);
+      date == null ? '' : formatDate(date);
 
   @override
   void dispose() {

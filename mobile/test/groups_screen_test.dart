@@ -24,7 +24,7 @@ void main() {
 
   testWidgets('lists my groups like the mockup', (tester) async {
     await openGroups(tester);
-    final month = trMonthName(DateTime.now());
+    final month = monthName(DateTime.now());
 
     expect(
       find.text('Ev ve yurt arkadaşlarınla masrafları böl.'),

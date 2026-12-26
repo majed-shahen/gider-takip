@@ -37,7 +37,7 @@ void main() {
     tester,
   ) async {
     await openGroup(tester, 'Kuzeykent Evi');
-    final month = trMonthName(DateTime.now());
+    final month = monthName(DateTime.now());
 
     expect(find.text('Toplamda sana borçlular'), findsOneWidget);
     expect(find.text('₺415,00'), findsOneWidget);

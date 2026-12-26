@@ -1,6 +1,6 @@
 -- supabase/tests/rls_check.sql
 -- Automatic RLS check. Paste the whole file into the Supabase SQL Editor and
--- run it once (after migrations 0001–0027). The last statement shows a table:
+-- run it once (after migrations 0001–0028). The last statement shows a table:
 -- check, expected, actual, passed. Row 0 is the total.
 --
 -- How it works:
@@ -279,6 +279,34 @@ begin
     end;
     res := res || jsonb_build_array(jsonb_build_array(
       'B cannot update A''s profile (rows changed)', '0', coalesce(v, 'NULL')));
+
+    -- 0028: the app language on the profile. A sets their own; an unknown
+    -- code is refused; B can't change A's.
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_a, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles set language = 'en' where id = v_a;
+      select p.language into v from public.profiles p where p.id = v_a;
+      begin
+        update public.profiles set language = 'de' where id = v_a;
+        v := v || '|allowed';
+      exception when others then v := v || '|refused';
+      end;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Language: A sets own to en; ''de'' is refused (value|de)', 'en|refused', coalesce(v, 'NULL')));
+
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_b, 'role', 'authenticated')::text, true);
+      set local role authenticated;
+      update public.profiles set language = 'tr' where id = v_a;
+      get diagnostics v_rows = row_count;
+      v := v_rows::text;
+    exception when others then v := 'ERROR: ' || sqlerrm;
+    end;
+    res := res || jsonb_build_array(jsonb_build_array(
+      'Language: B cannot change A''s language (rows changed)', '0', coalesce(v, 'NULL')));
 
     -- ---- 6. B as an outsider (not joined yet) ---------------------------
     begin

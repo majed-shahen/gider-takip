@@ -85,7 +85,10 @@ void main() {
     });
 
     test('Client ID from env: trimmed, empty means none', () {
-      expect(brandfetchClientIdFromEnv({'BRANDFETCH_CLIENT_ID': ' abc '}), 'abc');
+      expect(
+        brandfetchClientIdFromEnv({'BRANDFETCH_CLIENT_ID': ' abc '}),
+        'abc',
+      );
       expect(brandfetchClientIdFromEnv({'BRANDFETCH_CLIENT_ID': '  '}), isNull);
       expect(brandfetchClientIdFromEnv({}), isNull);
     });

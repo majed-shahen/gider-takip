@@ -687,9 +687,9 @@ class _ReceiptCard extends StatelessWidget {
                       date == null
                           // Task 41: say which date is used instead.
                           ? 'Tarih okunamadı · bugün '
-                                '(${formatTrDayMonth(today)}) kullanılacak · '
+                                '(${formatDayMonth(today)}) kullanılacak · '
                                 '$count'
-                          : '${formatTrDate(date)} · $count',
+                          : '${formatDate(date)} · $count',
                       style: AppTextStyles.labelRegular.copyWith(
                         color: date == null ? AppColors.warningText : null,
                       ),

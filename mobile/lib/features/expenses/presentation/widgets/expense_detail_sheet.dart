@@ -68,7 +68,7 @@ class ExpenseDetailSheet extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpacing.sectionGap),
           _Line(label: 'Kategori', value: expense.category.label),
-          _Line(label: 'Tarih', value: formatTrDate(expense.date)),
+          _Line(label: 'Tarih', value: formatDate(expense.date)),
           _Line(label: 'Kaynak', value: expense.source.label),
           if (groupName != null) _Line(label: 'Grup', value: groupName),
           if (note != null && note != expense.title)

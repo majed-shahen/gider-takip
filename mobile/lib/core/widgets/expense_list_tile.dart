@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/money_format.dart';
 import 'expense_leading_tile.dart';
+import '../l10n/l10n.dart';
 
 /// One expense row: icon tile, title + subtitle, amount on the right.
 /// Meant to be stacked inside a [Card]; set [showDivider] to false on the
@@ -46,7 +47,7 @@ class ExpenseListTile extends StatelessWidget {
   /// null otherwise. For the subtitles on Home and Geçmiş.
   static String? sharedTotalLabel(Expense e) => e.shareKurus == null
       ? null
-      : 'Ortak · toplam ${formatKurusCompact(e.amountKurus)}';
+      : currentL10n.sharedTotalLabel(formatKurusCompact(e.amountKurus));
 
   final Widget leading;
   final String title;

@@ -43,7 +43,7 @@ class GroupCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final members = details.currentMembers;
-    final month = trMonthName(ref.watch(currentMonthProvider));
+    final month = monthName(ref.watch(currentMonthProvider));
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(

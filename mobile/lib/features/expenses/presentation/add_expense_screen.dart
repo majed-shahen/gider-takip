@@ -84,7 +84,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
   final Set<String> _people = {};
 
   late final _noteController = TextEditingController(text: _editing?.title);
-  late final _dateController = TextEditingController(text: formatTrDate(_date));
+  late final _dateController = TextEditingController(text: formatDate(_date));
 
   /// My groups, or none while they load / after an error. (Read here; the
   /// build watches myGroupsProvider in [_buildOwner].)
@@ -185,7 +185,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
       ..clear()
       ..addAll((draft['people'] as List).cast<String>());
     _noteController.text = draft['note'] as String;
-    _dateController.text = formatTrDate(_date);
+    _dateController.text = formatDate(_date);
   }
 
   @override
@@ -218,7 +218,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen>
     setState(() {
       _date = picked;
       _dateChanged = true;
-      _dateController.text = formatTrDate(picked);
+      _dateController.text = formatDate(picked);
     });
   }
 

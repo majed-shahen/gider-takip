@@ -8,6 +8,7 @@ import '../../../../core/widgets/amount_input_card.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/save_button.dart';
 import '../../providers/profile_providers.dart';
+import '../../../../core/l10n/l10n.dart';
 
 /// "Aylık gelir (maaş)": change the monthly income.
 Future<void> showEditIncomeSheet(BuildContext context) {
@@ -60,12 +61,12 @@ class _EditIncomeSheetState extends ConsumerState<_EditIncomeSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Aylık gelir', style: AppTextStyles.sectionTitle),
-          const SizedBox(height: 4),
           Text(
-            'Ana sayfadaki "Bu ay kalan" bu tutara göre hesaplanır.',
-            style: AppTextStyles.small,
+            context.l10n.profileIncomeSheetTitle,
+            style: AppTextStyles.sectionTitle,
           ),
+          const SizedBox(height: 4),
+          Text(context.l10n.profileIncomeSheetInfo, style: AppTextStyles.small),
           const SizedBox(height: AppSpacing.sectionGap),
           AmountInputCard(
             initialKurus: _incomeKurus,

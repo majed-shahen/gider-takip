@@ -62,10 +62,10 @@ void main() {
   test('bankNotificationText uses only the parsed fields', () {
     final parsed = parseBankSms(ziraatOtp, sender: 'ZIRAAT') as BankPurchase;
     final text = bankNotificationText(parsed);
-    expect((text.title, text.body), (
-      'Yeni banka harcaması',
-      'Kent Kart Isletme ₺105',
-    ));
+    expect(
+      (text.title, text.body),
+      ('Yeni banka harcaması', 'Kent Kart Isletme ₺105'),
+    );
   });
 
   test('an incoming havale shows nothing', () async {

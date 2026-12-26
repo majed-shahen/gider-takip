@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/theme/app_colors.dart';
 import 'package:mobile/core/widgets/amount_input_card.dart';
 
+import 'helpers/pump_app.dart';
+
 void main() {
   late int lastKurus;
 
@@ -13,7 +15,7 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
     lastKurus = initialKurus;
     await tester.pumpWidget(
-      MaterialApp(
+      testMaterialApp(
         home: Scaffold(
           body: Column(
             children: [

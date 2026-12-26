@@ -82,5 +82,5 @@ String dayLabel(DateTime day, DateTime today) {
 
   if (d == todayDate) return 'Bugün';
   if (d == yesterday) return 'Dün';
-  return formatTrDate(d);
+  return formatDate(d);
 }

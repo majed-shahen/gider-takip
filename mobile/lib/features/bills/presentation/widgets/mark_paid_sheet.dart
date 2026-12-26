@@ -138,7 +138,7 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
                   children: [
                     Text(_bill.type.label, style: AppTextStyles.sectionTitle),
                     Text(
-                      'Son ödeme ${formatTrDate(_bill.dueDate)}',
+                      'Son ödeme ${formatDate(_bill.dueDate)}',
                       style: AppTextStyles.small,
                     ),
                   ],

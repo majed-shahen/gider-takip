@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../utils/amount_check.dart';
 import '../utils/money_format.dart';
+import '../l10n/l10n.dart';
 
 /// Before saving: for an unusually large amount ([isLargeAmount]) asks
 /// "Tutarı kontrol et". True = save (a normal amount, or "Kaydet"); false =
@@ -11,16 +12,16 @@ Future<bool> confirmLargeAmount(BuildContext context, int kurus) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Tutarı kontrol et'),
-      content: Text('${formatKurus(kurus)} girdin. Doğru mu?'),
+      title: Text(dialogContext.l10n.largeAmountTitle),
+      content: Text(dialogContext.l10n.largeAmountMessage(formatKurus(kurus))),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Düzelt'),
+          child: Text(dialogContext.l10n.largeAmountFix),
         ),
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Kaydet'),
+          child: Text(dialogContext.l10n.commonSave),
         ),
       ],
     ),

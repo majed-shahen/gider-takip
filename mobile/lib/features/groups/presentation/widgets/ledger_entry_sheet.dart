@@ -176,7 +176,7 @@ class _LedgerEntrySheetState extends ConsumerState<_LedgerEntrySheet> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(formatTrDate(_date), style: AppTextStyles.body),
+                    child: Text(formatDate(_date), style: AppTextStyles.body),
                   ),
                   Text('Değiştir', style: AppTextStyles.link),
                 ],

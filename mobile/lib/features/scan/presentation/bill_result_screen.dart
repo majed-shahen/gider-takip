@@ -76,7 +76,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
     _companyController = TextEditingController(text: _draft?.company ?? '');
     final due = _draft?.dueDate;
     _dueDateController = TextEditingController(
-      text: due == null ? '' : formatTrDate(due),
+      text: due == null ? '' : formatDate(due),
     );
     if (_draft == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,7 +107,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
       lastDate: DateTime(today.year + 1, today.month, today.day),
     );
     if (picked == null || !mounted) return;
-    _dueDateController.text = formatTrDate(picked);
+    _dueDateController.text = formatDate(picked);
     _update(_draft!.withDueDate(picked));
   }
 
@@ -382,7 +382,7 @@ class _BillResultScreenState extends ConsumerState<BillResultScreen> {
           ),
           Expanded(
             child: Text(
-              period == null ? 'Seçilmedi' : formatTrMonth(period),
+              period == null ? 'Seçilmedi' : formatMonth(period),
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyStrong,
             ),

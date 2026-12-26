@@ -8,6 +8,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/amount_entry.dart';
 import '../utils/money_format.dart';
+import '../l10n/l10n.dart';
 
 /// Big centered "Tutar" field in the Turkish bank-transfer style, with a
 /// lira zone and a kuruş zone: "₺50,25". Reports the amount in kuruş.
@@ -125,11 +126,14 @@ class _AmountInputCardState extends State<AmountInputCard> {
           padding: const EdgeInsets.all(22),
           child: Column(
             children: [
-              Text('Tutar', style: AppTextStyles.labelRegular),
+              Text(
+                context.l10n.commonAmount,
+                style: AppTextStyles.labelRegular,
+              ),
               const SizedBox(height: 4),
               Semantics(
                 container: true,
-                label: 'Tutar',
+                label: context.l10n.commonAmount,
                 value: formatKurus(_entry.kurus),
                 textField: true,
                 focused: focused,

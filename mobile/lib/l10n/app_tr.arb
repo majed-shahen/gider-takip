@@ -1,0 +1,300 @@
+{
+  "@@locale": "tr",
+  "commonCancel": "Vazgeç",
+  "commonSave": "Kaydet",
+  "commonSaving": "Kaydediliyor…",
+  "commonRetry": "Tekrar dene",
+  "commonBack": "Geri",
+  "commonEdit": "Düzenle",
+  "commonAllow": "İzin ver",
+  "commonOpenSettings": "Ayarları aç",
+  "commonAmount": "Tutar",
+  "commonOnlyMe": "Sadece bana",
+  "commonSharedHouse": "Ortak Ev",
+  "commonEmail": "E-posta",
+  "commonEmailHint": "ornek@mail.com",
+  "commonName": "Ad",
+  "commonPassword": "Şifre",
+  "commonShowPassword": "Şifreyi göster",
+  "commonHidePassword": "Şifreyi gizle",
+  "commonComingSoon": "Yakında",
+  "errorNetwork": "İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene.",
+  "errorLoad": "Veriler yüklenemedi. Tekrar dene.",
+  "errorSave": "Kaydedilemedi. Tekrar dene.",
+  "navHome": "Ana Sayfa",
+  "navHistory": "Geçmiş",
+  "navGroups": "Ortak Ev",
+  "navReport": "Rapor",
+  "navAddExpense": "Gider ekle",
+  "navPendingApprovals": "{count} onay bekliyor",
+  "@navPendingApprovals": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedTotalLabel": "Ortak · toplam {amount}",
+  "@sharedTotalLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "largeAmountTitle": "Tutarı kontrol et",
+  "largeAmountMessage": "{amount} girdin. Doğru mu?",
+  "@largeAmountMessage": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "largeAmountFix": "Düzelt",
+  "ownerToggleNoGroup": "Ortak gider için önce Ortak Ev sekmesinden bir gruba katıl.",
+  "homeScanReceipt": "Fiş tara",
+  "homeBills": "Faturalar",
+  "homeSharedHouse": "Ortak Ev",
+  "homeRecentExpenses": "Son harcamalar",
+  "homeSeeAll": "Tümü",
+  "homeNoExpensesTitle": "Henüz gider yok",
+  "homeNoExpensesMessage": "+ butonuyla ilk giderini ekle.",
+  "homeLeftThisMonth": "Bu ay kalan",
+  "homeIncome": "Gelir",
+  "homeExpense": "Gider",
+  "homeGreeting": "Merhaba, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeProfile": "Profil",
+  "onboardingLogo": "Payım logosu",
+  "onboardingStart": "Başlayalım",
+  "onboardingHaveAccount": "Zaten hesabım var",
+  "onboardingPage": "Sayfa {page} / {count}",
+  "@onboardingPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingSlide1Title": "Fişini çek, gerisini biz halledelim",
+  "onboardingSlide1Text": "Harcamalarını otomatik takip et, ev arkadaşlarınla ortak bütçeyi kolayca böl.",
+  "onboardingSlide2Title": "Maaşını gir, ne kadar kaldığını gör",
+  "onboardingSlide2Text": "Aylık gelirini ve limitlerini belirle, sınırı aşmadan uyarı al.",
+  "onboardingSlide3Title": "Ev arkadaşlarınla masrafları adil böl",
+  "onboardingSlide3Text": "Faturaları ve ortak alışverişi ekle, kimin kime ne kadar borcu olduğunu anında gör.",
+  "onboardingReceiptCard": "ŞOK Market fişi",
+  "onboardingAiRead": "AI okudu",
+  "onboardingBread": "Ekmek",
+  "onboardingMilk": "Süt 1L",
+  "onboardingDetergent": "Deterjan",
+  "onboardingTotal": "Toplam",
+  "onboardingBudgetCard": "{month} bütçen",
+  "@onboardingBudgetCard": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingLeft": "Kalan",
+  "onboardingSalary": "Maaş",
+  "onboardingSpent": "Harcanan",
+  "onboardingHouseCard": "Ev · 3 kişi",
+  "onboardingSplitFairly": "Adil bölündü",
+  "onboardingYou": "Sen",
+  "onboardingElectricity": "Elektrik faturası",
+  "authLoginTitle": "Tekrar hoş geldin",
+  "authLoginSubtitle": "Hesabına giriş yap ve harcamalarını takip etmeye devam et.",
+  "authForgotPassword": "Şifremi unuttum",
+  "authSignIn": "Giriş yap",
+  "authNoAccount": "Hesabın yok mu?",
+  "authSignUp": "Kayıt ol",
+  "authOr": "veya",
+  "authGoogle": "Google ile devam et",
+  "authRegisterTitle": "Hesap oluştur",
+  "authRegisterSubtitle": "Harcamalarını takip etmeye birkaç adımda başla.",
+  "authNameHint": "Adın",
+  "authPasswordHint": "En az {min} karakter",
+  "@authPasswordHint": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "authPasswordAgain": "Şifre (tekrar)",
+  "authHaveAccount": "Zaten hesabın var mı?",
+  "authVerifyTitle": "E-postanı doğrula",
+  "authVerifySubtitle": "{email} adresine 6 haneli bir kod gönderdik. Gelmediyse spam klasörüne de bak.",
+  "@authVerifySubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authVerify": "Doğrula",
+  "authDifferentEmail": "Farklı bir e-posta mı?",
+  "authGoBack": "Geri dön",
+  "authNewCodeSent": "Yeni kod gönderildi.",
+  "authCodeLabel": "Doğrulama kodu",
+  "authCodeHint": "{length} haneli kod",
+  "@authCodeHint": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "authResendIn": "Tekrar gönder ({time})",
+  "@authResendIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "authResendCode": "Kodu tekrar gönder",
+  "authResetTitle": "Şifreni sıfırla",
+  "authResetSubtitle": "Hesabının e-postasını gir, sana 6 haneli bir kod gönderelim.",
+  "authSendCode": "Kod gönder",
+  "authEnterCodeTitle": "Kodu gir",
+  "authEnterCodeSubtitle": "{email} kayıtlıysa 6 haneli bir kod gönderdik. Gelmediyse spam klasörüne de bak.",
+  "@authEnterCodeSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "authContinue": "Devam et",
+  "authNewPasswordTitle": "Yeni şifre",
+  "authNewPasswordSubtitle": "Hesabın için yeni bir şifre belirle.",
+  "authUpdatePassword": "Şifreyi güncelle",
+  "authNewPasswordAgain": "Yeni şifre (tekrar)",
+  "authRememberPassword": "Şifreni hatırladın mı?",
+  "authPasswordUpdated": "Şifren güncellendi.",
+  "authErrorInvalidCredentials": "E-posta veya şifre hatalı.",
+  "authErrorEmailInUse": "Bu e-posta zaten kayıtlı. Giriş yapmayı dene.",
+  "authErrorWeakPassword": "Şifre çok zayıf. Daha uzun ve tahmin edilmesi zor bir şifre seç.",
+  "authErrorEmailNotConfirmed": "E-postanı henüz doğrulamadın.",
+  "authErrorInvalidCode": "Kod hatalı ya da süresi dolmuş. Kontrol et veya yeni kod iste.",
+  "authErrorSamePassword": "Yeni şifren eskisiyle aynı olamaz.",
+  "authErrorEmailNotAuthorized": "Doğrulama e-postası gönderilemedi. Daha sonra tekrar dene.",
+  "authErrorTooManyRequests": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.",
+  "authErrorUnknown": "Bir şeyler ters gitti. Tekrar dene.",
+  "validatorNameRequired": "Ad gerekli",
+  "validatorEmailRequired": "E-posta gerekli",
+  "validatorEmailInvalid": "Geçerli bir e-posta adresi gir",
+  "validatorPasswordRequired": "Şifre gerekli",
+  "validatorPasswordTooShort": "Şifre en az {min} karakter olmalı",
+  "@validatorPasswordTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "validatorCodeRequired": "Kod gerekli",
+  "validatorCodeInvalid": "{length} haneli kodu gir",
+  "@validatorCodeInvalid": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "validatorPasswordAgain": "Şifreyi tekrar gir",
+  "validatorPasswordsDontMatch": "Şifreler eşleşmiyor",
+  "profileTitle": "Profil",
+  "profileMoney": "Para",
+  "profileAutoTracking": "Otomatik takip",
+  "profileNotifications": "Bildirimler",
+  "profileLanguage": "Dil",
+  "profileData": "Veriler",
+  "profileIncome": "Aylık gelir (maaş)",
+  "profileBudgetLimits": "Bütçe limitleri",
+  "profileNoLimits": "Henüz yok",
+  "profileLimitCount": "{count} limit",
+  "@profileLimitCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileCategories": "Kategoriler",
+  "profileRecurringAndBills": "Tekrarlanan giderler ve faturalar",
+  "profileBankSmsAndroidOnly": "Banka SMS'leri yalnızca Android'de okunabilir. Banka harcamalarında \"SMS yapıştır\" her telefonda çalışır.",
+  "profileSmsPermissionOffTitle": "SMS izni kapalı",
+  "profileSmsPermissionOffMessage": "Android bu izni artık sormuyor. Ayarlar › İzinler › SMS bölümünden açabilirsin.",
+  "profileReadBankSms": "Banka SMS'lerini oku",
+  "profileBankPermissionExplanation": "Payım banka SMS'lerini sadece telefonunda okur. Mesajın kendisi, şifreler, kart ve hesap numaraları asla kaydedilmez; sadece tutar, iş yeri, tarih ve banka adı saklanır. Hiçbir şey sen onaylamadan harcama olarak eklenmez.",
+  "profileBankPermissionDenied": "SMS izni verilmedi. Banka harcamalarında \"SMS yapıştır\" ile yine ekleyebilirsin.",
+  "profileBankReadingInfo": "Sadece banka SMS'leri okunur ve telefonunda işlenir; mesajlar sunucuya gönderilmez. Harcamalar sen onaylayınca eklenir. Yalnızca Android.",
+  "profileBankExpenses": "Banka harcamaları",
+  "profileBankPending": "{count} bekliyor",
+  "@profileBankPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileBillReminders": "Son ödeme günü hatırlat",
+  "profileBillRemindersInfo": "Faturalardan önce bildirim al.",
+  "profilePhoneNotificationsOff": "Telefon bildirimleri kapalı.",
+  "profileReminderSettings": "Hatırlatma ayarları",
+  "profileSignOutQuestion": "Çıkış yapılsın mı?",
+  "profileSignOutMessage": "Tekrar giriş yaparak devam edebilirsin.",
+  "profileSignOut": "Çıkış yap",
+  "profileLanguageSaveFailed": "Dil profiline kaydedilemedi; bu telefonda yine de kullanılıyor.",
+  "languageTurkish": "Türkçe",
+  "languageEnglish": "English",
+  "profileIncomeSheetTitle": "Aylık gelir",
+  "profileIncomeSheetInfo": "Ana sayfadaki \"Bu ay kalan\" bu tutara göre hesaplanır.",
+  "profileEditNameTitle": "Adını düzenle",
+  "resetConfirmWord": "SIFIRLA",
+  "resetDone": "Verilerin sıfırlandı",
+  "resetPersonalExplanation": "Silinecek: kişisel harcamaların, faturaların, tekrarlanan giderlerin, bütçe limitlerin, aylık gelirin ve fişlerin (fotoğraflarıyla).\n\nKalacak: hesabın, adın, grupların ve ortak harcamalar. Ortak ürünlü fişlerin yalnızca ortak kısmı kalır.",
+  "resetAreYouSure": "Emin misin?",
+  "resetAction": "Sıfırla",
+  "resetResetting": "Sıfırlanıyor…",
+  "resetPersonal": "Harcamalarımı sıfırla",
+  "resetEverything": "Her şeyi sıfırla",
+  "resetEverythingExplanation": "Bu geri alınamaz. Kişisel harcamaların, faturaların, tekrarlanan giderlerin, bütçe limitlerin, aylık gelirin ve fişlerin silinir; ayrıca tüm gruplarından ayrılırsın.\n\nGrup kurucusuysan kuruculuk en eski üyeye geçer; son üyeysen grup kapanır. Geçmiş ortak harcamalar diğer üyelerde kalır, adın \"ayrıldı\" olarak görünür.\n\nHesabın ve adın kalır.",
+  "resetTypeToConfirm": "Onaylamak için {word} yaz",
+  "@resetTypeToConfirm": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "resetSettleFirst": "Önce {group} grubunda hesaplaş",
+  "@resetSettleFirst": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPendingApprovalsFirst": "{group} grubunda onay bekleyen kayıtlar var. Önce onları tamamla.",
+  "@resetPendingApprovalsFirst": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  }
+}

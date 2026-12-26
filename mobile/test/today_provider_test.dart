@@ -79,7 +79,7 @@ void main() {
     await container.read(expensesProvider.future);
 
     final home = container.read(homeSummaryProvider);
-    expect(home.monthLabel, formatTrMonth(nextMonth));
+    expect(home.monthLabel, formatMonth(nextMonth));
     expect(container.read(monthlySpentProvider), 750000);
     expect(marketSpent(), 0);
     expect(container.read(reportMonthProvider), nextMonth);
