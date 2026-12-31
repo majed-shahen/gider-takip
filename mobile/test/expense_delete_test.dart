@@ -81,6 +81,9 @@ ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
 
 Future<void> _tapRow(WidgetTester tester, String title) async {
+  // Scroll to it first: on a month's last day Home also shows the
+  // "Kira yarın" card, which can push the row below the test screen.
+  await tester.ensureVisible(find.text(title).first);
   await tester.tap(find.text(title).first);
   await tester.pumpAndSettle();
 }

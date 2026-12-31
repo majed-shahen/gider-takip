@@ -76,6 +76,9 @@ void main() {
     expect(find.text(networkErrorMessage), findsOneWidget);
     expect(find.text('ŞOK Market'), findsNothing);
 
+    // Scroll to it first: on a month's last day Home also shows the
+    // "Kira yarın" card, which can push the button below the test screen.
+    await tester.ensureVisible(find.text('Tekrar dene'));
     await tester.tap(find.text('Tekrar dene'));
     await tester.pumpAndSettle();
     expect(find.text(networkErrorMessage), findsNothing);
