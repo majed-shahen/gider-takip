@@ -1,7 +1,8 @@
 # Database design — Payım (Supabase / PostgreSQL)
 
-Status: design only. No SQL, migrations or packages yet.
-Covers all 5 phases of `docs/requirements.md`, so later phases don't need a redesign.
+Status: the final schema after migrations `0001`–`0028` (all applied; `supabase/tests/rls_check.sql`
+195 / 195). 19 tables; `budget_limits` (0001) was replaced by `budgets` + `budget_categories` in 0020.
+The SQL files in `supabase/migrations/` are the source of truth; this page explains them.
 
 ## 0. Principles
 
@@ -39,6 +40,8 @@ One row per user, created automatically by a trigger (`handle_new_user`) when so
 | `reminder_days_before` | `smallint not null default 3` | 0021: first bill reminder, 1–14 days before the due day |
 | `reminder_every_days` | `smallint not null default 3` | 0021: then every N days (1–7, ≤ days before); the due day always gets one |
 | `reminder_times` | `smallint[] not null default '{600}'` | 0021: 1–3 different times, minutes after midnight in 5-minute steps (`valid_reminder_times()`) |
+| `notifications_seen_at` | `timestamptz null` | 0025: when I last opened Bildirimler (server time, `mark_notifications_seen()`); null = everything unread |
+| `language` | `text null` | 0028: `tr` or `en` (`check`); null = never chosen, the app follows the phone's language |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 ### categories
@@ -70,7 +73,8 @@ The central table. Personal and group expenses.
 | Column | Type | Notes |
 |---|---|---|
 | `id` | `uuid` PK | |
-| `user_id` | `uuid not null` | FK → `profiles`. Who created it **and paid it** |
+| `user_id` | `uuid not null` | FK → `profiles`. Who **paid** it (before 0023 also always the creator) |
+| `created_by` | `uuid null default auth.uid()` | 0023: FK → `profiles` on delete set null. Who entered it ("Kim ödedi?" lets another member pay); old rows were set to `user_id` |
 | `group_id` | `uuid null` | FK → `groups` on delete cascade. Null = personal |
 | `title` | `text not null` | |
 | `amount_kurus` | `bigint not null` | `check (> 0)` |
@@ -83,6 +87,9 @@ The central table. Personal and group expenses.
 | `bill_id` | `uuid null` | FK → `bills` on delete set null (0026): the payer's expense outlives the bill |
 | `recurring_id` | `uuid null` | FK → `recurring_expenses` on delete set null |
 | `recurring_month` | `date null` | Which month a recurring expense belongs to |
+| `approval` | `text not null default 'approved'` | 0024: `approved` / `pending` / `rejected`. Pending when someone other than the payer entered a group expense |
+| `reject_reason` | `text null` | 0024: 1–200 characters |
+| `approval_at` | `timestamptz null` | 0025: when the approval state last changed |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 - Unique: `bill_id` (where not null): a paid bill has exactly one expense, the same rule as `BillsNotifier.markPaid` today.
@@ -102,6 +109,7 @@ Only for group expenses: how much of the expense each member owes.
 | `expense_id` | `uuid` | FK → `expenses` on delete cascade |
 | `user_id` | `uuid` | FK → `profiles` |
 | `share_kurus` | `bigint not null` | `check (>= 0)` |
+| `approval`, `reject_reason`, `approval_at` | as on `expenses` | 0024 / 0025: the debtor's consent to their share |
 
 - PK: `(expense_id, user_id)`. Index: `(user_id)`.
 - The shares of an expense always add up to `amount_kurus`. This is guaranteed because group
@@ -145,6 +153,7 @@ A scanned receipt (header data). The line items are in `receipt_items`.
 | `total_kurus` | `bigint not null` | `check (>= 0)` |
 | `category_id` | `uuid not null` | FK → `categories` on delete restrict |
 | `is_shared` | `boolean not null default false` | "Ben / Ortak" on ScanResult |
+| `shared_with` | `uuid[] null` | 0019: who a shared item is for ("Kişi…"); null = the old behaviour (Ortak split equally). Only with `is_shared` and at least one id |
 
 - Unique: `(receipt_id, position)`. Index: `(normalized_name)`.
 - Price comparison (optional feature) needs no new table: `normalized_name` + `receipts.merchant_name` + `purchased_at`.
@@ -271,6 +280,7 @@ Manual Hesap defteri lines ("+ Satır ekle") between two members.
 | `amount_kurus` | `bigint not null` | `check (> 0)` |
 | `note` | `text not null` | ≤ 200 chars, any language |
 | `entry_date` | `date not null` | |
+| `approval`, `reject_reason`, `approval_at` | as on `expenses` | 0024 / 0025: pending for the other party after every insert or edit |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 - RLS: group members read; writes only through `save_ledger_entry` / `delete_ledger_entry`
@@ -509,7 +519,7 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   `auth.uid()`'s rows; only `authenticated` may run them.
 - **`delete_expense(expense_id)`** (migration 0018) → `text`, a receipt photo path to delete, or
   null. Sil in Geçmiş / the expense detail / the receipt detail. Refused: `expense_not_found`,
-  `not_expense_payer` (in a group only the payer, who created the expense, deletes),
+  `not_expense_payer` (only the payer or the person who entered it, `created_by`, since 0023),
   `bill_expense_use_undo` (a paid bill: Faturalar's "Geri al"), `recurring_expense_cannot_delete`.
   A receipt expense: if the receipt's other side (Ben / Ortak) still exists, only this side's
   items go and the receipt keeps the other side's total and discount (same formula as
@@ -537,6 +547,26 @@ All security definer functions set `search_path = ''` and check `auth.uid()` fir
   - `save_ledger_entry(...)` / `delete_ledger_entry(id)` (definer): `not_entry_creator`,
     `line_paid`, `member_not_in_group`.
   - `save_receipt` gets `p_shared_label`.
+- **Approval (0024, times in 0025, bill rule in 0026):** an entry someone else creates about me
+  counts only after I approve it. Only approved parts count in `group_balances`,
+  `my_pair_balances` and `monthly_category_totals`.
+  - Triggers set the starting state: `expense_approval_on_insert` (a group expense entered by
+    someone other than its payer waits for the payer), `share_approval_on_insert` (a share > 0
+    waits for its debtor, except the payer's and the creator's; not for shared recurring items,
+    and a bill only when its payer also added the bill, 0026), `ledger_approval_on_write` (a manual
+    line waits for the other party after every insert or edit).
+  - `my_approvals()` (invoker): what waits for me (incoming) and what I entered that waits or was
+    rejected (outgoing); returns the expense's `bill_id` since 0027.
+  - `respond_approval(kind, id, approve, reason default null)` (definer): only my own part.
+  - `resubmit_expense(id)` (definer): the creator sends a rejected expense again.
+  - `has_pending_approvals(group_id, user)` (definer, not callable by the app): `leave_group` and
+    `reset_everything` refuse while something is pending (`pending_approvals_before_leaving`).
+  - `set_line_paid` refuses a line that isn't approved; `guard_expense_update` keeps the approval
+    columns out of the client's reach.
+- **Notifications (0025):** `my_notifications()` (invoker): the events of the last 30 days in my
+  current groups (approval pending / approved / rejected, line paid, member joined / left).
+  `mark_notifications_seen()` (invoker) sets `profiles.notifications_seen_at` to the server's
+  time. Bills, rent, bank SMS and budget rows are worked out in the app.
 
 ## 2. ER diagram
 
@@ -570,6 +600,11 @@ erDiagram
     bills |o--o| expenses : "paid as"
     recurring_expenses ||--o{ expenses : "generates"
     expenses |o--o{ bank_transactions : "matched by"
+    groups ||--o{ ledger_entries : "has"
+    expenses |o--o{ settlements : "line paid"
+    ledger_entries |o--o| settlements : "line paid"
+    profiles ||--o{ receipt_scans : "scans"
+    profiles ||--o{ ai_report_runs : "runs"
 
     profiles {
         uuid id PK
@@ -580,6 +615,8 @@ erDiagram
         smallint reminder_days_before
         smallint reminder_every_days
         smallint_array reminder_times
+        timestamptz notifications_seen_at
+        text language
     }
     categories {
         uuid id PK
@@ -599,11 +636,14 @@ erDiagram
         uuid bill_id FK
         uuid recurring_id FK
         date recurring_month
+        uuid created_by FK
+        text approval
     }
     expense_shares {
         uuid expense_id PK
         uuid user_id PK
         bigint share_kurus
+        text approval
     }
     receipts {
         uuid id PK
@@ -627,6 +667,7 @@ erDiagram
         text name
         bigint total_kurus
         boolean is_shared
+        uuid_array shared_with
     }
     bills {
         uuid id PK
@@ -677,6 +718,23 @@ erDiagram
         uuid from_user_id FK
         uuid to_user_id FK
         bigint amount_kurus
+        uuid expense_id FK
+        uuid ledger_entry_id FK
+    }
+    ledger_entries {
+        uuid id PK
+        uuid group_id FK
+        uuid creditor_id FK
+        uuid debtor_id FK
+        bigint amount_kurus
+        text approval
+    }
+    ai_report_runs {
+        uuid id PK
+        uuid user_id FK
+        date month
+        timestamptz refunded_at
+        timestamptz saved_at
     }
     bank_transactions {
         uuid id PK
@@ -748,37 +806,40 @@ fail for the items; the app saves the receipt first, then the items.
 | `bank_transactions` | Owner | As yourself | Owner (status, `expense_id`) | Owner |
 | `shopping_list_items` | Members | Any member, as yourself | Any member, not the group or `added_by` (0026) | Any member |
 | `ai_insights` | Owner | Only through `save_ai_report` (0016) | Never | Only through `save_ai_report` / the resets |
+| `ledger_entries` | Members | Only through `save_ledger_entry` (0022) | Only through `save_ledger_entry` (creator, while unpaid; back to pending) / `respond_approval` (the other party) | Only through `delete_ledger_entry` (creator, while unpaid) |
 | `ai_report_runs` | Owner | Only through `claim_ai_report_run` (0016) | Only through `refund_ai_report_run` (0018) / `save_ai_report` (0026) | Never (account deletion only) |
 | Storage `receipts` | Owner's own folder | Owner's own folder | — | Owner's own folder |
 
-## 4. Current Riverpod providers → tables
+## 4. Riverpod providers → tables
 
-| Provider | File | Table(s) |
+Each repository is an abstract class with a Supabase implementation and an in-memory fake for
+tests. The table lists what the Supabase implementation reads and writes (`.from()`, `.rpc()`,
+Storage, `functions.invoke()`).
+
+| Provider(s) | Repository | Tables, views, functions |
 |---|---|---|
-| `authProvider` | `features/auth/providers/auth_provider.dart` | Supabase Auth + `profiles.display_name` |
-| `userSessionProvider` | same | Supabase Auth session (no table) |
-| `expensesProvider` | `features/expenses/providers/expenses_provider.dart` | `expenses` (+ `expense_shares` for group expenses) |
-| `billsProvider` | `features/bills/providers/bills_providers.dart` | `bills` (+ `expenses` on mark paid / undo) |
-| `recurringExpensesProvider` | same | `recurring_expenses` |
-| `budgetLimitsProvider` | `features/budget/providers/budget_providers.dart` | `budget_limits` |
-| `profileProvider` | `features/profile/providers/profile_providers.dart` | `profiles` (name, income, the two switches) |
-| `monthlyIncomeProvider` | same (derived from `profileProvider`) | `profiles.monthly_income_kurus` |
-| `bankReadingEnabledProvider` | same (derived from `profileProvider`) | `profiles.bank_reading_enabled` |
-| `billRemindersProvider` | same (derived from `profileProvider`) | `profiles.bill_reminders_enabled` |
-| `reminderSettingsProvider` | same (derived from `profileProvider`) | `profiles.reminder_*` (0021) |
+| `authProvider`, `userSessionProvider` | `features/auth/data/supabase_auth_repository.dart` | Supabase Auth (sign-up with `display_name` metadata → `handle_new_user` → `profiles`; 6-digit email code) |
+| `profileProvider` (+ derived `displayNameProvider`, `monthlyIncomeProvider`, `bankReadingEnabledProvider`, `billRemindersProvider`, `reminderSettingsProvider`, `notificationsSeenAtProvider`) | `features/profile/data/profile_repository.dart` | `profiles` |
+| `appLanguageProvider` | `profile_repository.dart` + `core/l10n/language_store.dart` | `profiles.language`, and the phone's SharedPreferences |
+| `dataResetRepositoryProvider` | `features/profile/data/data_reset_repository.dart` | `reset_personal_data()`, `reset_everything()`, Storage `receipts` (deletes the returned photos) |
+| `expensesProvider`, `loadedExpensesProvider` | `features/expenses/data/expense_repository.dart` | `expenses` (embeds `categories`, `bills(type)`, `receipts(receipt_items)`, my `expense_shares` row), `add_group_expense()`, `add_group_expense_shares()`, `delete_expense()`, `record_group_recurring()`, Storage `receipts` |
+| `billsProvider`, `recurringExpensesProvider` | `features/bills/data/bills_repository.dart` | `bills`, `recurring_expenses`, `mark_bill_paid()`, `undo_bill_paid()` |
+| `budgetLimitsProvider`, `loadedBudgetLimitsProvider` | `features/budget/data/budget_repository.dart` | `budgets` (embeds `budget_categories(categories)`), `save_budget()` |
+| `customCategoriesProvider` | `features/categories/data/category_repository.dart` | `categories`, `expenses` (how many use a category), `save_category()`, `delete_category()` |
+| (category lookup) | `core/data/category_lookup.dart` | `categories` (key → id) |
+| `myGroupsProvider`, `pairBalancesProvider`, `ledgerProvider`, `approvalsProvider` | `features/groups/data/groups_repository.dart` | `groups`, `expenses`, `group_balances`, `group_member_profiles()`, `create_group()`, `join_group()`, `leave_group()`, `remove_member()`, `my_pair_balances()`, `group_ledger()`, `set_line_paid()`, `save_ledger_entry()`, `delete_ledger_entry()`, `my_approvals()`, `respond_approval()`, `resubmit_expense()` |
+| `scanControllerProvider`, `savedReceiptProvider`, `receiptPhotoUrlProvider` | `features/scan/data/receipt_repository.dart` | Storage `receipts` (upload, signed URL, download, delete), Edge Function `scan-receipt`, `receipts`, `save_receipt()` |
+| `bankTransactionsProvider`, `pendingBankCountProvider` | `features/bank/data/bank_repository.dart` | `bank_transactions`, `save_bank_expense()` |
+| `monthReportProvider`, `aiReportProvider` | `features/report/data/report_repository.dart` | `ai_insights`, Edge Function `monthly-report` |
+| `serverNotificationsProvider`, `notificationsProvider` | `features/notifications/data/notification_center_repository.dart` | `my_notifications()`, `mark_notifications_seen()` |
 
-All of the above are connected (Supabase steps 1–3).
-
-**Derived (no table, logic unchanged):** `monthlySpentProvider`, `homeSummaryProvider`,
-`recentExpensesProvider`, `billsSummaryProvider`, `budgetProgressProvider`, `budgetAlertProvider`,
-`historyGroupsProvider`. Later, Budget and Report can read `monthly_category_totals` instead.
-
-**UI only (no table):** `historySearchProvider`, `historyFilterProvider`, `splashImageProvider`,
-`initialLocationProvider`, `routerProvider`.
-
-**Future providers:** groups → `groups`, `group_members`, `group_balances`, `settlements`,
-`shopping_list_items`; scan → `receipts`, `receipt_items`, Storage; bank → `bank_transactions`;
-report → `monthly_category_totals`, `ai_insights`.
+**No table:** `todayProvider`, `currentMonthProvider` (`core/providers/today_provider.dart`);
+`reminderSyncProvider` and the other providers in `notification_providers.dart` (phone
+notifications); `historySearchProvider`, `historyFilterProvider`; `splashImageProvider`;
+`smsSourceProvider` (the phone's SMS inbox, never sent to the server). Derived from the
+providers above: `monthlySpentProvider`, `homeSummaryProvider`, `recentExpensesProvider`,
+`billsSummaryProvider`, `recurringRemindersProvider`, `budgetProgressProvider`,
+`budgetAlertProvider`, `historyGroupsProvider`.
 
 ### Dart model → column mapping
 
@@ -786,16 +847,21 @@ report → `monthly_category_totals`, `ai_insights`.
 |---|---|
 | `Expense.id` (String) | `expenses.id` (uuid as String) |
 | `Expense.amountKurus` (int) | `amount_kurus` (bigint) |
-| `Expense.category` (`ExpenseCategory` enum) | `category_id`, looked up via `categories.key` |
+| `Expense.category` (`ExpenseCategory`) | `category_id`: built-ins through `categories.key`, custom ones by id |
 | `Expense.date` | `spent_at` |
-| `Expense.owner` (`me` / `shared`) | `group_id` null / not null |
+| `Expense.owner` (`me` / `shared`), `Expense.groupId` | `group_id` null / not null |
+| `Expense.shareKurus` | my `expense_shares.share_kurus` (null for personal expenses) |
+| `Expense.paidBy`, `Expense.createdBy` | `user_id`, `created_by` (0023) |
 | `Expense.source` | `source` |
-| `Expense.billId`, `recurringId` | `bill_id`, `recurring_id` (+ `recurring_month`) |
+| `Expense.billId`, `recurringId`, `receiptId` | `bill_id`, `recurring_id` (+ `recurring_month`), `receipt_id` |
 | `Bill.type` (`BillType`) | `type` (`bill_type`, same value names) |
-| `Bill.paidAt` | `paid_at` (+ `paid_by`) |
-| `RecurringExpense.dayOfMonth` | `day_of_month` |
-| `BudgetLimit.limitKurus` | `limit_kurus` |
-| `AppUser.displayName` | `profiles.display_name` |
+| `Bill.paidAt`, `Bill.paidBy` | `paid_at`, `paid_by` |
+| `Bill.company`, `periodMonth`, `imagePath` | `company`, `period_month`, `image_path` (0015) |
+| `RecurringExpense.dayOfMonth`, `payerId` | `day_of_month`, `payer_id` (0012) |
+| `BudgetLimit.limitKurus`, `name`, `categories` | `budgets.limit_kurus`, `budgets.name`, `budget_categories` (0020) |
+| `Profile.displayName`, `monthlyIncomeKurus` | `profiles.display_name`, `monthly_income_kurus` |
+| `Profile.reminderSettings` | `reminder_days_before`, `reminder_every_days`, `reminder_times` (0021) |
+| `Profile.notificationsSeenAt`, `Profile.language` | `notifications_seen_at` (0025), `language` (0028) |
 
 Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 
@@ -805,8 +871,10 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
    disabled until the user is in a group.
 2. **Receipt with "Ben" and "Ortak" items** becomes two expenses linked by the same `receipt_id`:
    a personal one (Ben items) and a group one (Ortak items). This keeps balances and History simple.
-3. **Split rule:** equal split between current members only. Leftover kuruş go to the payer.
-   `expense_shares` already allows custom amounts later without a schema change.
+3. **Split rule:** equal split between current members by default; leftover kuruş go to the payer.
+   Since 0019 a shared item or expense can be split between chosen members ("Kişi…", Gider Ekle
+   "Kişiye özel") through `add_group_expense_shares` and `receipt_items.shared_with`; the shares
+   still add up to the amount.
 4. **Income:** a single `monthly_income_kurus` on `profiles`. No `incomes` table for now.
 5. **Bank messages:** only parsed fields are stored: bank, merchant, amount, time and kind. **No
    card digits** (`card_last4` was dropped in 0017; a merchant with 6+ digits in a row is
@@ -816,14 +884,17 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
    never leaves the device (privacy / KVKK). Details: `docs/bank-sms.md`.
 6. **Receipt photos** are kept in a private Storage bucket, visible to the owner only.
 7. **AI insights** are cached per month in `ai_insights`, not generated every time Report opens.
-8. **Recurring expenses** are still created by the app (as now). The
+8. **Recurring expenses** are recorded when the app opens: personal ones by the app (upsert),
+   shared ones by `record_group_recurring()` (0012), which the app calls. The
    `(recurring_id, recurring_month)` unique key makes duplicates impossible even if two devices
    run at the same time. A Supabase scheduled job (`pg_cron`) for months the app wasn't opened comes later.
-9. **Deletes are hard deletes.** Personal rows: the owner can delete. Group expenses: only the
-   creator (the payer) can delete. Group members are the exception (soft leave via `left_at`).
+9. **Deletes are hard deletes.** Personal rows: the owner can delete. Group expenses: the payer
+   or the person who entered it (`created_by`, 0023) can delete. Group members are the exception (soft leave via `left_at`).
    In the app, expenses are deleted through `delete_expense` (0018), which keeps a receipt's
    other side; a paid bill's or a recurring item's expense isn't deleted there.
-10. **Budget limits:** one limit per category that applies every month; no history of past limits.
+10. **Budget limits:** one limit for one or more categories (0020: `budgets` + `budget_categories`; a
+    category is in at most one of a user's limits). The same limit applies every month; no history
+    of past limits.
 11. **Bills can be shared** through `group_id` (e.g. internet split 3 ways). Paying a group bill
     creates a group expense split equally.
 12. **Receipt reading model:** Gemini 3.5 Flash-Lite on the **free tier**, called only from the
@@ -845,7 +916,7 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 | §1 Bills with due date and paid status | `bills`, `expenses.bill_id` |
 | §1 Recurring expenses (rent) | `recurring_expenses`, `expenses.recurring_id/recurring_month` |
 | §2 Monthly income, Home balance | `profiles.monthly_income_kurus`, `expenses` |
-| §2 Category limits, 80% / exceeded warnings | `budget_limits`, `monthly_category_totals` |
+| §2 Category limits, 80% / exceeded warnings | `budgets`, `budget_categories`, `monthly_category_totals` |
 | §3 Bank SMS / notification reading | `bank_transactions`, `profiles.bank_reading_enabled` |
 | §3 Duplicate detection and merge | `bank_transactions.status = merged` + `expense_id`, `fingerprint` |
 | §4 Create group / join with invite code | `groups.invite_code`, `group_members`, `create_group`, `join_group` |
@@ -855,5 +926,5 @@ Note: Dart `int` is 64-bit, so `bigint` kuruş fits without any conversion.
 | §4 Shared shopping list (optional) | `shopping_list_items` |
 | §5 Monthly report, by category, vs last month | `monthly_category_totals` |
 | §5 AI insights, savings estimate | `ai_insights` |
-| Optional: bill reminders | `profiles.bill_reminders_enabled`, `bills.due_date` |
+| Optional: bill reminders | `profiles.bill_reminders_enabled`, `reminder_days_before`, `reminder_every_days`, `reminder_times`, `bills.due_date` |
 | Optional: price comparison | `receipt_items.normalized_name`, `receipts.merchant_name` |

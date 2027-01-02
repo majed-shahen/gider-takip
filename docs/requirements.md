@@ -49,6 +49,9 @@
     time; group bills to every current member; shared rent only to its payer, the day before
     (personal recurring items: the day before). Paid → cancelled; changed → rescheduled. The
     "Son ödeme günü hatırlat" switch (Profil and Faturalar) controls them; the in-app card stays.
+  - *Task 40 decisions:* the timing is a setting ("Hatırlatma ayarları", saved on the profile):
+    from 1–14 days before the due day, every 1–7 days, at 1–3 times of day; the due day always
+    gets one. The defaults are the task 35 values (3 days before, 10:00).
 - Price comparison of the same product across markets
 - Web admin panel (postponed)
 

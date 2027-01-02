@@ -34,12 +34,16 @@ hides a suggestion for good.
 - **Inbox:** the last 30 days are read when the app starts and whenever it comes back to the
   foreground. Pull down on BankAlert to read again.
 - **While the app is open:** new SMS arrive through a receiver that is registered only while the
-  app runs.
+  app runs. It accepts only broadcasts sent with `BROADCAST_SMS`, like the manifest receiver
+  (SEC-16).
 - **No plugin:** the Kotlin side is `MainActivity.kt` (MethodChannel `payim/sms`, EventChannel
   `payim/sms/incoming`).
 - **Google Play** restricts the SMS permissions to default SMS apps and a few exceptions. That's
   fine for this project (a sideloaded APK); a Play release would need the notification-listener
   route instead.
+- **SMS-free build:** `flutter build apk --dart-define=SMS=false` merges
+  `src/nosms/AndroidManifest.xml`, which removes `READ_SMS`, `RECEIVE_SMS` and `BankSmsReceiver`,
+  and hides the bank switch (`smsReadingBuild` in `sms_source.dart`). "SMS yapıştır" still works.
 - **While the app is closed or in the background (task 35):** `BankSmsReceiver.kt` is
   registered in the manifest (only the system can send it, `BROADCAST_SMS`). It returns at once
   when the app is on screen (the live stream above handles that) or when the flag
@@ -50,8 +54,10 @@ hides a suggestion for good.
     same `parseBankSms` as the app (`features/bank/background/bank_sms_background.dart`). So
     there is no second set of rules that could drift, and `sms_parser_test.dart` covers both
     paths; `bank_background_test.dart` tests the notification step.
-  - **Only a purchase** shows a notification: title "Yeni banka harcaması", text merchant +
-    amount ("Kent Kart Isletme ₺105"), also on the lock screen. It is built only from the parsed
+  - **Only a purchase** shows a notification: title "Yeni banka harcaması" ("New bank expense" in
+    English, the language saved on the phone), text merchant + amount ("Kent Kart Isletme ₺105").
+    The notification is `private` (SEC-12): on the lock screen Android shows its content only if
+    the user allows sensitive content there. It is built only from the parsed
     merchant and amount, so it can never contain the şifre, reference, balance, card or account
     numbers. Havale, codes without merchant and amount, balance and campaigns show nothing.
   - **The same SMS twice** replaces its notification (the id is a hash of the fingerprint).

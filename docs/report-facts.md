@@ -1,18 +1,18 @@
 # Report facts — Payım (Bitirme Projesi II)
 
-Collected from the repository on 26 December 2026, read-only. Every number below was measured
+Collected from the repository on 26 December 2026 and measured again on 2 January 2027, read-only. Every number below was measured
 in the repo or copied from a doc that is named next to it. "UNKNOWN" means the repo does not say.
 
 Sources: `CLAUDE.md`, `docs/progress.md`, `docs/database.md`, `docs/security-audit.md`,
 `docs/requirements.md`, `mobile/pubspec.yaml`, `mobile/pubspec.lock`, `supabase/config.toml`,
-`supabase/functions/*/deno.json`, the migrations, the tests, and `git log` (70 commits, the
-first on 2026-11-16, the last `4e2b2cd` on 2026-12-26).
+`supabase/functions/*/deno.json`, the migrations, the tests, and `git log` (72 commits, the
+first on 2026-11-16, the last `f07c56a` on 2026-12-31).
 
-> **Doc gaps found while collecting these facts:**
-> - `docs/progress.md` has no rows for tasks 38–45. The facts about them below come from the
->   migrations (0019–0025) and the commit messages.
-> - The 51c row still says "not committed", but it is commit `4e2b2cd`.
-> - Several "Not done yet" items in `docs/progress.md` are stale. See section 9.
+> **Docs synced on 2 January 2027:** `docs/progress.md` now has rows for tasks 38–45, a real
+> commit hash on every row, and no stale "Not done yet" items. `docs/database.md` describes the
+> final schema after 0028. The manual run and deploy steps that are done were confirmed by the
+> developer (all migrations, `rls_check.sql` 195 / 195, the `monthly-report` deploy, the email
+> SMTP setup); the bilingual email templates are still open.
 
 ---
 
@@ -37,10 +37,15 @@ first on 2026-11-16, the last `4e2b2cd` on 2026-12-26).
 | Gemini SDK (Deno) | `npm:@google/genai@3.6.1` | `supabase/functions/*/deno.json` |
 | supabase-js (Deno) | `jsr:@supabase/supabase-js@2.119.2` | `supabase/functions/*/deno.json` |
 | Supabase CLI | 3.4.0, run as `npx.cmd supabase@3.4.0 functions deploy … --use-api` | `docs/progress.md` run steps. It is not pinned in `config.toml` |
+| Deployed `monthly-report` | version 4, deployed 26 December 2026 (Turkish + English) | Stated by the developer; not visible in the repo |
 | Supabase Postgres version (hosted) | UNKNOWN | The security re-check ran `rls_check.sql` on a **local Postgres 17** (`docs/progress.md`, task 46) |
-| Deno version | UNKNOWN (Deno is not installed on the dev machine) | — |
+| Deno version | UNKNOWN. `supabase/README.md` runs the tests with `npx deno@2.9.6 test`, but on 2 January 2027 `npx deno@2.9.6 --version` failed on the dev machine ("The system cannot find the path specified"), and Deno is not installed | — |
 | App version | `1.0.0+1` | `pubspec.yaml` |
 | Android applicationId | `com.majedshahen.payim` | `docs/progress.md` "Before publishing" |
+| Kotlin (Gradle plugin `org.jetbrains.kotlin.android`) | 2.4.0 | `mobile/android/settings.gradle.kts` |
+| Android Gradle Plugin | 9.1.0 | `mobile/android/settings.gradle.kts` |
+| Gradle | 9.3.1 | `mobile/android/gradle/wrapper/gradle-wrapper.properties` |
+| JVM target | 17 | `mobile/android/app/build.gradle.kts` |
 | Native Android code | Kotlin, 4 files, 553 lines (`MainActivity.kt`, `BankSmsReceiver.kt`, `PermissionGate.kt`, …) | `find mobile/android -name '*.kt'` |
 
 `supabase/config.toml` holds only the project id `gider-takip` and `verify_jwt = false` for both
@@ -56,7 +61,7 @@ Line counts are raw `wc -l` (blank lines and comments included).
 | Dart files in `mobile/lib` | 216 |
 | Lines in `mobile/lib` | 38,288, of which 8,988 are in the 3 generated l10n files (`lib/l10n/app_localizations*.dart`). Hand-written: 29,300 |
 | Dart files in `mobile/test` | 84 (72 `*_test.dart` + helpers) |
-| Lines in `mobile/test` | 15,687 |
+| Lines in `mobile/test` | 15,693 |
 | SQL migrations | 28 (`0001_schema.sql` … `0028_profile_language.sql`), 9,171 lines |
 | Edge Functions | 2: `scan-receipt`, `monthly-report` (+ `_shared/gemini.ts`) |
 | TypeScript in `supabase/functions` | 23 files, 3,176 lines (1,940 code + 1,236 tests) |
@@ -66,7 +71,7 @@ Line counts are raw `wc -l` (blank lines and comments included).
 | Shared widgets (`core/widgets/`) | 27 files |
 | Localized strings | 665 keys in `app_tr.arb`, 665 in `app_en.arb` |
 | Database tables | 19 now. 20 were created; `budget_limits` was dropped in 0020 |
-| Commits | 70 |
+| Commits | 72 |
 
 ## 3. Folder structure and architecture
 
@@ -730,9 +735,9 @@ This was a read-only static audit of migrations 0001–0025, the Edge Functions,
 | Deferred | 3 | SEC-06, 10, 22 |
 | False positive | 0 | — |
 
-The task-46 row of `docs/progress.md` gives "12 fixed, 2 partly, 8 deferred". That was the state
-after the database step only. The app-side fixes (SEC-11, 12, 16, 18, 19) came in the next commit,
-`1c91a9a`. The audit doc's table is the final status.
+"12 fixed, 2 partly, 8 deferred" was the state after the database step only. The app-side fixes
+(SEC-11, 12, 16, 18, 19) came in the next commit, `1c91a9a`. The audit doc's table is the final
+status; the task-46 row of `docs/progress.md` now gives both.
 
 **What was fixed (main points):**
 - **SEC-01 (Kritik):** a debtor could insert a settlement and erase their own debt. The direct
@@ -784,13 +789,13 @@ SEC-15 is checked by reading the functions' text. SEC-20 is covered by the Deno 
 
 | Kind | Count | What it tests | Last recorded run |
 |---|---|---|---|
-| Flutter tests (`mobile/test`, 72 files) | **625** (`flutter test`) | Pure logic (money format, AmountEntry, receipt math and discount split, budget progress, reminder planner, SMS parser incl. the Turkish-format rule in English, equal split, l10n key parity and resolution order). Notifiers with fake repositories. Widget and screen tests through `pumpApp` with a fake backend, incl. English smoke tests. All run offline | 625 passed, 26 Dec 2026 (task 51c); `flutter analyze`: no issues |
-| `supabase/tests/rls_check.sql` | **195** checks | Runs in the SQL Editor as test users A/B/C with RLS on. Allowed and forbidden reads and writes per table, every function's rules and error codes, the 0026 attack cases, balances and splits to the kuruş. Everything is rolled back | Repo: "expected 195 / 195" (`docs/progress.md`, 51a). A 195/195 pass was reported by the developer in the task-51b request; the repo itself does not record that run. The last pass written in the repo is 192/192 on a local Postgres 17 (task 46) |
-| Deno tests (`supabase/functions/*/*_test.ts`) | **88** `Deno.test` cases: scan-receipt 64 (receipt 31, bill 16, amounts 9, handler 8), monthly-report 24 (handler 14, report 10) | Amount parsing, dates and the year fix, the receipt and bill contracts, privacy cleaning, handler flows with fake DB/model (auth, path, limits, claim before model, errors), report aggregation, privacy whitelist, number check (TR + EN), retry, refund, language | Last recorded: 84 passing (task 46). The 51c tests were written but **not run** (Deno is not installed on the dev machine) |
+| Flutter tests (`mobile/test`, 72 files) | **625** (`flutter test`) | Pure logic (money format, AmountEntry, receipt math and discount split, budget progress, reminder planner, SMS parser incl. the Turkish-format rule in English, equal split, l10n key parity and resolution order). Notifiers with fake repositories. Widget and screen tests through `pumpApp` with a fake backend, incl. English smoke tests. All run offline | 625 passed, 2 Jan 2027; `flutter analyze`: no issues |
+| `supabase/tests/rls_check.sql` | **195** checks | Runs in the SQL Editor as test users A/B/C with RLS on. Allowed and forbidden reads and writes per table, every function's rules and error codes, the 0026 attack cases, balances and splits to the kuruş. Everything is rolled back | 195 / 195 after 0028 (task 51a), reported by the developer and now recorded in `docs/progress.md`. Before that: 192 / 192 on a local Postgres 17 (task 46) |
+| Deno tests (`supabase/functions/*/*_test.ts`) | **88** `Deno.test` cases: scan-receipt 64 (receipt 31, bill 16, amounts 9, handler 8), monthly-report 24 (handler 14, report 10) | Amount parsing, dates and the year fix, the receipt and bill contracts, privacy cleaning, handler flows with fake DB/model (auth, path, limits, claim before model, errors), report aggregation, privacy whitelist, number check (TR + EN), retry, refund, language | Last recorded: 84 passing (task 46). The 51c tests were written but **not run**: Deno is not installed on the dev machine, and `npx deno@2.9.6` failed there on 2 January 2027 |
 | `scan_accuracy.mjs` | 9 real receipts (3 A101, 3 BİM, 3 ŞOK; one "ŞOK" photo is a Migros receipt), against the deployed function | Read as ok, items add up to the total, date found, time. Also bill checks when `receipt-photos/bills/` exists | See below |
 
-**Flutter count, checked again:** `flutter test` was run again on 26 December 2026 while this
-file was written: "+625: All tests passed!" (about 1 min 14 s). There are 618 `test(` /
+**Flutter count, checked again:** `flutter test` was run again on 2 January 2027 while this
+file was updated: "+625: All tests passed!" (about 1 min). There are 618 `test(` /
 `testWidgets(` calls in the source; some tests are generated in loops, so the run reports 625.
 
 **Scan accuracy (`docs/progress.md`, both runs on 11 December 2026, Gemini 3.5 Flash-Lite free tier):**
@@ -1053,15 +1058,17 @@ From `docs/progress.md` ("Not done yet"), `docs/database.md` and `docs/security-
 - Arabic as a third language: the language code is written so that more than two languages can
   be added.
 
-**Stale items in `docs/progress.md` "Not done yet"** (contradicted by later tasks; don't quote
-them in the report):
+**Removed from `docs/progress.md` "Not done yet" because they are done** (27 December 2026 and
+2 January 2027; don't quote them as limitations):
 - "Only equal split": custom splits came in task 38 (0019).
 - "Şifremi unuttum only shows Yakında": built in task 48.
 - "Dil row is display only": built in task 51a.
 - "Custom categories are disabled": built in task 39 (0020).
 - "A rejected bill that its payer also added… needs a way to undo it later": fixed in task 50
   (0027).
-- "Audit findings not done: … app-side SEC-11, 12, 16, 18, 19": fixed in `1c91a9a`
-  (security-audit.md).
-- "No undo for 'Ödendi' (settlements)": since 0022 a line is unticked through
-  `set_line_paid(…, false)`. Whether the app has a button for it: UNKNOWN (not checked).
+- "Audit findings not done: … app-side SEC-11, 12, 16": fixed in `1c91a9a` (SEC-18 and 19 are
+  partly fixed).
+- "No undo for 'Ödendi' (settlements)": the creditor can untick a Hesap defteri line
+  (`ledger_screen.dart:218` calls `setLedgerLinePaid(…, paid: !line.paid)`, i.e.
+  `set_line_paid(…, false)`).
+- "Reminders: the in-app card and phone notifications": built in tasks 29 and 35.
